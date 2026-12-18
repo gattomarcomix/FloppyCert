@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/public-evidence-artifact.yml'
       - 'tools/floppycert_evidence.py'
+      - 'tools/floppycert_admission.py'
 
 permissions:
   contents: read
@@ -29,9 +30,11 @@ jobs:
           PYTHONPATH=tools python3 - <<'PY'
           import hashlib, os, pathlib, subprocess
           import floppycert_evidence as e
+          from floppycert_admission import admit
           root = pathlib.Path('public-evidence')
           # Public, non-sensitive fixture; never include private inputs.
           package = b'FLCERT01-public-evidence-fixture-v1\n'
+          assert admit('public-demo-v1', package)
           (root / 'public-fixture.bin').write_bytes(package)
           compiler = subprocess.check_output(['gcc', '--version'], text=True).splitlines()[0]
           report = e.create(package, os.environ['SHA'], os.environ['RUN_ID'],
