@@ -43,3 +43,7 @@ Downloaded GitHub Actions artifact `17272785791` from run `50399836804` outside 
 ## Independent Sigstore consumer certification (2026-12-18)
 
 **PASS**: independent consumer workflow `.github/workflows/independent-evidence-consumer.yml`, commit `b32d9ec01823ad17cc4a6101666d92b476f85e78`, GitHub Actions run `50400209807`, job `155500423141`. It downloaded the public artifact from producer run `50399836804`, verified canonical evidence bytes and fixture hash, checked GitHub run metadata and workflow path, then successfully ran `gh attestation verify` against the expected signing workflow. Logs include `INDEPENDENT_CONTENT_AND_RUN_BINDING_PASS` and `INDEPENDENT_SIGSTORE_VERIFICATION_PASS`. This certifies the **public demo** only; private FloppyC source admission and production key lifecycle remain blocked.
+
+## Public admission enforcement integration (2026-12-18)
+
+**PASS**: `tools/floppycert_admission.py` negative-case test run `50400441018`, commit `29f108192e075045a6548af48d945226cf611836`. Public evidence producer now calls `admit('public-demo-v1', package)` before evidence generation; integrated run `50400555695` on commit `2f1354f5cd15a51a5cf20a989fbeb5f113bbc8db` completed successfully, including Sigstore signing, CLI verification and artifact publication. This is a local public-fixture allowlist, not a repository-wide enforcement boundary or authorization to admit private sources.
