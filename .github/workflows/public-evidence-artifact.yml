@@ -1,0 +1,48 @@
+name: FloppyCert public evidence artifact
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/public-evidence-artifact.yml'
+      - 'tools/floppycert_evidence.py'
+
+permissions:
+  contents: read
+
+jobs:
+  publish-public-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Produce and verify canonical public evidence
+        shell: bash
+        env:
+          SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p public-evidence
+          PYTHONPATH=tools python3 - <<'PY'
+          import hashlib, os, pathlib, subprocess
+          import floppycert_evidence as e
+          root = pathlib.Path('public-evidence')
+          # Public, non-sensitive fixture; never include private inputs.
+          package = b'FLCERT01-public-evidence-fixture-v1\n'
+          (root / 'public-fixture.bin').write_bytes(package)
+          compiler = subprocess.check_output(['gcc', '--version'], text=True).splitlines()[0]
+          report = e.create(package, os.environ['SHA'], os.environ['RUN_ID'],
+                            'public-demo-v1', compiler, 'PASS')
+          encoded = e.encode(report)
+          (root / 'evidence.json').write_bytes(encoded)
+          assert e.verify(encoded, package, os.environ['SHA'], os.environ['RUN_ID']) == report
+          print('PUBLIC_EVIDENCE_ARTIFACT_READY', hashlib.sha256(encoded).hexdigest())
+          PY
+      - name: Publish public evidence artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: floppycert-public-evidence
+          path: public-evidence/
+          if-no-files-found: error
+          retention-days: 7
