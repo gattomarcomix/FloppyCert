@@ -1,0 +1,54 @@
+name: FloppyCert GitHub evidence verifier
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/floppycert_github_verify.py'
+      - '.github/workflows/github-evidence-verifier.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify published PASS and reject forged outcomes
+        shell: bash
+        run: |
+          set -euo pipefail
+          PYTHONPATH=tools python3 - <<'PY'
+          import copy
+          import floppycert_evidence as e
+          import floppycert_github_verify as v
+          repository = 'gattomarcomix/FloppyCert'
+          run_id = '50398880060'
+          sha = '46a206327d751c1b4503d5c9040ea7475e71f7a7'
+          fixture = b'public-example-only'
+          report = e.create(fixture, sha, run_id, 'public-demo-v1', 'gcc-public-fixture', 'PASS')
+          run = v.fetch_run(repository, run_id)
+          assert v.check_run(report, repository, run)
+          forged = dict(report, result='FAIL')
+          try:
+              v.check_run(forged, repository, run)
+              raise AssertionError('forged outcome accepted')
+          except ValueError:
+              pass
+          forged = dict(report, workflow_sha='0'*40)
+          try:
+              v.check_run(forged, repository, run)
+              raise AssertionError('forged SHA accepted')
+          except ValueError:
+              pass
+          modified = dict(run, status='in_progress')
+          try:
+              v.check_run(report, repository, modified)
+              raise AssertionError('incomplete run accepted')
+          except ValueError:
+              pass
+          print('GITHUB_RUN_METADATA_CROSSCHECK_PASS')
+          print('NOT_A_CRYPTOGRAPHIC_ATTESTATION')
+          PY
