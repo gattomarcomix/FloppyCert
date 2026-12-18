@@ -80,6 +80,26 @@ jobs:
               except ValueError: pass
               assert not (root/'oversize-pkg').exists()
               (src/'oversized.bin').unlink()
+              # Exercise a source tree with thousands of distinct files and nested paths.
+              tree=src/'nested'
+              tree.mkdir()
+              for i in range(1800):
+                  sub=tree/f'dir{i//100:02}'
+                  sub.mkdir(exist_ok=True)
+                  (sub/f'header{i:04}.h').write_text(f'#define HEADER_{i} {i}\\n')
+              tree_meta=p.pack(src,root/'tree-pkg',key,sha)
+              assert tree_meta['files']==2103
+              tree_out=root/'tree-out'
+              assert p.unpack(root/'tree-pkg',tree_out,key,sha,tree_meta['ciphertext_sha256'])['files']==2103
+              for i in (0,99,100,899,1799):
+                  rel=f'nested/dir{i//100:02}/header{i:04}.h'
+                  assert (tree_out/rel).read_bytes()==(src/rel).read_bytes()
+              # Ensure an invalid digest cannot create a destination.
+              try:
+                  p.unpack(root/'tree-pkg',root/'bad-tree-digest',key,sha,'0'*64)
+                  raise AssertionError('bad digest accepted')
+              except ValueError: pass
+              assert not (root/'bad-tree-digest').exists()
               (src/'symlink').symlink_to('main.c')
               try:
                   p.pack(src,root/'bad-package',key,sha)
