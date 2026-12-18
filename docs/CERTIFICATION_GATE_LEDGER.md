@@ -14,7 +14,7 @@ Updated: 2026-12-18 (UTC). Scope: public, non-sensitive fixtures only.
 | EVIDENCE_FORMAT | PASS | 46a206327d751c1b4503d5c9040ea7475e71f7a7 | 50398880060 | Canonical metadata binding only |
 | GITHUB_EVIDENCE_CROSSCHECK | PASS | 38b460110df0ee14142adcd36270c757efbc8e29 | 50399027583 | GitHub run metadata cross-check |
 | WORKFLOW_IDENTITY_CROSSCHECK | PASS | 5c2cf430cc91248d44a6b7769d72dad120c531cc | 50399128790 | Workflow path and ID checks |
-| PUBLIC_EVIDENCE_ARTIFACT | PASS | 74fc12ea34a7419fd5e3a06771238a24eba2ffca | 50399291084 | Downloaded artifact 17272076229; JSON run/SHA and fixture SHA-256 matched |\n| SIGNED_ATTESTATION | OPEN | — | — | No cryptographic signature or independently trusted attestation |
+| PUBLIC_EVIDENCE_ARTIFACT | PASS | 74fc12ea34a7419fd5e3a06771238a24eba2ffca | 50399291084 | Downloaded artifact 17272076229; JSON run/SHA and fixture SHA-256 matched |\n| SIGNED_ATTESTATION | PASS | ea7d0b06fb81d02ca71e9e6332c532a2f69a2483 | 50399836804 | Sigstore attestation 83706835; gh attestation verify PASS; Rekor index 4473534383; public fixture only |
 | PERSISTENT_KEY_LIFECYCLE | OPEN | — | — | Key provisioning, rotation, revocation and trust boundary |
 | PRIVATE_SOURCE_ADMISSION | BLOCKED | — | — | No approval or safe execution guarantee for private inputs |
 | FLOPPYC_FULL_MATRIX | NOT_RUN | — | — | No private FloppyC source was transferred |
@@ -34,4 +34,4 @@ An unsigned evidence record may be altered and reserialized. Cross-checking agai
 
 ## Next bounded gate
 
-Build a verifiable evidence publication path using a publicly auditable GitHub Actions artifact or an official attestation mechanism, with the exact source SHA, run ID and workflow identity. Keep all inputs public and non-sensitive. Do not claim cryptographic authenticity until the mechanism is implemented and independently checked.
+The public evidence artifact is now signed through GitHub Actions Sigstore provenance and verified with gh attestation verify. Next: independently download and verify the attested artifact outside the producing workflow; retain the private-input admission block pending explicit approval and a defensible trust model.
