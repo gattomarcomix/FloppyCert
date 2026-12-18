@@ -53,5 +53,22 @@ jobs:
                               str(root/'src/main.c'), str(root/'src/calc.c'),
                               '-I'+str(root/'src'), '-o', str(root/'demo')], check=True)
               assert subprocess.check_output([str(root/'demo')], text=True).strip() == 'LIBRARY_PASS'
+          with tempfile.TemporaryDirectory() as tmp:
+              base = pathlib.Path(tmp)
+              occupied = base / 'occupied'
+              occupied.mkdir()
+              (occupied / 'keep.txt').write_text('keep')
+              for destination in (occupied, base / 'link', base / 'regular.txt'):
+                  if destination.name == 'link':
+                      destination.symlink_to(occupied, target_is_directory=True)
+                  elif destination.name == 'regular.txt':
+                      destination.write_text('keep')
+                  try:
+                      p.unpack(p.decrypt(encrypted, key), destination)
+                      raise AssertionError('unsafe destination accepted')
+                  except ValueError:
+                      pass
+              assert (occupied / 'keep.txt').read_text() == 'keep'
+              assert (base / 'regular.txt').read_text() == 'keep'
           print('PUBLIC_PACKAGE_LIBRARY_PASS')
           PY
