@@ -35,3 +35,7 @@ An unsigned evidence record may be altered and reserialized. Cross-checking agai
 ## Next bounded gate
 
 The public evidence artifact is now signed through GitHub Actions Sigstore provenance and verified with gh attestation verify. Next: independently download and verify the attested artifact outside the producing workflow; retain the private-input admission block pending explicit approval and a defensible trust model.
+
+## External artifact inspection (2026-12-18)
+
+Downloaded GitHub Actions artifact `17272785791` from run `50399836804` outside the producing workflow. Its ZIP contains `evidence.json` and `public-fixture.bin`. Independently computed SHA-256 of fixture equals evidence `package_sha256` (`dfe93239b642f89730a86634aa21ac74d210ca623ced30ae9f67f82b39104bf7`). SHA-256 of downloaded `evidence.json` equals Sigstore-attested subject digest `e8efadd02b3fde198364aa42a9651389cfcda5d81e9f6ff36bfaeccacb3dc392`. Evidence run ID `50399836804` and commit `ea7d0b06fb81d02ca71e9e6332c532a2f69a2483` match GitHub metadata. Cryptographic signature verification was separately executed by `gh attestation verify` in the producing workflow; this external inspection independently checked artifact bytes and subject digest, **not** the signature itself. No private inputs were involved.
