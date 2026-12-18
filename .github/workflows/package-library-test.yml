@@ -70,5 +70,37 @@ jobs:
                       pass
               assert (occupied / 'keep.txt').read_text() == 'keep'
               assert (base / 'regular.txt').read_text() == 'keep'
+          # Reject wrong keys, altered nonces, and malformed authenticated archives.
+          try:
+              p.decrypt(encrypted, AESGCM.generate_key(bit_length=256))
+              raise AssertionError('wrong key accepted')
+          except InvalidTag:
+              pass
+          changed_nonce = encrypted[:9] + bytes([encrypted[9] ^ 1]) + encrypted[10:]
+          try:
+              p.decrypt(changed_nonce, key)
+              raise AssertionError('altered nonce accepted')
+          except InvalidTag:
+              pass
+          with tempfile.TemporaryDirectory() as tmp:
+              try:
+                  p.unpack(p.archive({'src/main.c': b'int main(void){return 0;}'}).replace(b'manifest.json', b'manifest.bak'), pathlib.Path(tmp))
+                  raise AssertionError('missing manifest accepted')
+              except ValueError:
+                  pass
+          # A regular-file/symlink tar entry must never be extracted.
+          import io, tarfile
+          buffer = io.BytesIO()
+          with tarfile.open(fileobj=buffer, mode='w') as tar:
+              info = tarfile.TarInfo('bad-link')
+              info.type = tarfile.SYMTYPE
+              info.linkname = '../outside'
+              tar.addfile(info)
+          with tempfile.TemporaryDirectory() as tmp:
+              try:
+                  p.unpack(buffer.getvalue(), pathlib.Path(tmp))
+                  raise AssertionError('symlink archive accepted')
+              except ValueError:
+                  pass
           print('PUBLIC_PACKAGE_LIBRARY_PASS')
           PY
