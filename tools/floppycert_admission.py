@@ -27,3 +27,12 @@ def admit(profile, payload, *, private=False, key_material=None):
     if payload != PUBLIC_FIXTURE:
         raise ValueError("unapproved fixture")
     return True
+
+# Separate, explicitly reviewed public C smoke fixture.
+ENCRYPTED_DEMO_PROFILE = "public-encrypted-c-demo-v1"
+ENCRYPTED_DEMO_SOURCE = b'#include <stdio.h>\\nint main(void){puts("FLOPPYCERT_ENCRYPTED_DEMO_PASS");return 0;}\\n'.replace(b'\\n', b'\n')
+
+def admit_encrypted_demo(source):
+    if type(source) is not bytes or source != ENCRYPTED_DEMO_SOURCE:
+        raise ValueError("unapproved encrypted public demo source")
+    return True
