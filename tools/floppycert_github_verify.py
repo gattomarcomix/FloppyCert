@@ -12,9 +12,18 @@ from floppycert_evidence import validate
 REPOSITORY = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
 
-def check_run(report, repository, run):
+def check_run(report, repository, run, expected_workflow_path):
     validate(report)
     if not REPOSITORY.fullmatch(repository):
+        raise ValueError("invalid repository")
+    if (not isinstance(expected_workflow_path, str)
+            or not expected_workflow_path.startswith(".github/workflows/")
+            or not expected_workflow_path.endswith((".yml", ".yaml"))
+            or ".." in expected_workflow_path.split("/")):
+        raise ValueError("invalid workflow path")
+    if run.get("path") != expected_workflow_path:
+        raise ValueError("workflow path mismatch")
+    if not isinstance(run.get("workflow_id"), int) or run["workflow_id"] <= 0:
         raise ValueError("invalid repository")
     if not isinstance(run, dict):
         raise ValueError("invalid run metadata")
@@ -48,5 +57,5 @@ def fetch_run(repository, run_id):
         return json.load(response)
 
 
-def verify_live(report, repository):
-    return check_run(report, repository, fetch_run(repository, report["run_id"]))
+def verify_live(report, repository, expected_workflow_path):
+    return check_run(report, repository, fetch_run(repository, report["run_id"]), expected_workflow_path)
