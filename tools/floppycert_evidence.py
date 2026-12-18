@@ -8,6 +8,7 @@ import json
 import re
 
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
+GIT_SHA = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
 RUN_ID = re.compile(r"^[1-9][0-9]*$")
 ALLOWED = {"schema", "package_sha256", "workflow_sha", "run_id",
            "profile", "compiler", "result"}
@@ -38,7 +39,7 @@ def validate(report):
         raise ValueError("non-string evidence field")
     if not HEX64.fullmatch(report["package_sha256"]):
         raise ValueError("invalid package digest")
-    if not HEX64.fullmatch(report["workflow_sha"]):
+    if not GIT_SHA.fullmatch(report["workflow_sha"]):
         raise ValueError("invalid workflow SHA")
     if not RUN_ID.fullmatch(report["run_id"]):
         raise ValueError("invalid run ID")
