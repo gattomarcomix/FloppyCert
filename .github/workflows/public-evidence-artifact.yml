@@ -46,6 +46,8 @@ jobs:
         with:
           subject-path: public-evidence/evidence.json
       - name: Verify Sigstore provenance independently
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
