@@ -9,7 +9,7 @@
 | Independent C compilation and execution | 2b2eff212307211c2d96ddb8f63484bf9b4bd080 | 50395114954 | success |
 | Independent C compilation and execution | 2b2eff212307211c2d96ddb8f63484bf9b4bd080 | 50395217421 | success |
 
-These results certify only the public workflows and their self-contained test inputs. They are **not** evidence of FloppyC compilation or functional correctness.
+| Independent public ASan/UBSan smoke (initial fixture error) | d24abcc4e0ddc5f3c37f94bf544c9e33196230b2 | 50395465032 | failure — incorrect expected value 12 vs 13 |\n| Independent public ASan/UBSan smoke (corrected fixture) | d5516095bf095f341717ed6e0502dc4c71a7bec2 | 50395823028 | success |\n\nThese results certify only the public workflows and their self-contained test inputs. They are **not** evidence of FloppyC compilation or functional correctness.
 
 ## Future acceptance criteria
 
@@ -26,5 +26,5 @@ A candidate may be marked PUBLIC_TEST_CERTIFIED only if:
 
 - Public runner diagnostics: 2 PASS.
 - Independent public C smoke test: 2 PASS.
-- Private FloppyC certification: NOT RUN.
+- Independent public ASan/UBSan smoke: 1 PASS after correction of fixture error (prior 1 FAIL retained).\n- Private FloppyC certification: NOT RUN.
 - Confidentiality review for future test material: REQUIRED.
