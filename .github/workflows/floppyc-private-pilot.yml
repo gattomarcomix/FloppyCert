@@ -30,6 +30,6 @@ jobs:
           echo "Private pilot delivery configured (no source fetched in this gate)."
       - name: Hold execution until private package profile is certified
         run: |
-          echo "BLOCKED_PRIVATE_PROFILE: current floppycert_package.py permits only a 4 MiB public demo profile."
-          echo "No private payload downloaded or decrypted."
+          echo "BLOCKED_PRIVATE_EXECUTION: package v2 is available, but this public runner is not authorized to decrypt or execute private FloppyC sources."
+          echo "No private payload downloaded or decrypted. Run full certification only in an approved private execution environment."
           exit 1
