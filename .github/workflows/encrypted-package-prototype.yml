@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - '.github/workflows/encrypted-package-prototype.yml'
+      - 'tools/floppycert_admission.py'
 
 permissions:
   contents: read
@@ -14,6 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4
       - name: Install public prototype dependency
         run: python3 -m pip install --user 'cryptography>=43,<48'
       - name: Encrypt, authenticate, decrypt, compile, verify
@@ -27,8 +29,12 @@ jobs:
           import subprocess
           import tempfile
           from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+          import sys
+          sys.path.insert(0, 'tools')
+          from floppycert_admission import admit_encrypted_demo
 
           source = b'#include <stdio.h>\nint main(void){puts("FLOPPYCERT_ENCRYPTED_DEMO_PASS");return 0;}\n'
+          assert admit_encrypted_demo(source)
           key = AESGCM.generate_key(bit_length=256)
           nonce = os.urandom(12)
           aad = b'FloppyCert-demo-v1'
