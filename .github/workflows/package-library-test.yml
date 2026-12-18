@@ -82,14 +82,20 @@ jobs:
               raise AssertionError('altered nonce accepted')
           except InvalidTag:
               pass
+          import io, tarfile
+          missing_manifest = io.BytesIO()
+          with tarfile.open(fileobj=missing_manifest, mode='w') as tar:
+              info = tarfile.TarInfo('src/main.c')
+              data = b'int main(void){return 0;}'
+              info.size = len(data)
+              tar.addfile(info, io.BytesIO(data))
           with tempfile.TemporaryDirectory() as tmp:
               try:
-                  p.unpack(p.archive({'src/main.c': b'int main(void){return 0;}'}).replace(b'manifest.json', b'manifest.bak'), pathlib.Path(tmp))
+                  p.unpack(missing_manifest.getvalue(), pathlib.Path(tmp))
                   raise AssertionError('missing manifest accepted')
               except ValueError:
                   pass
           # A regular-file/symlink tar entry must never be extracted.
-          import io, tarfile
           buffer = io.BytesIO()
           with tarfile.open(fileobj=buffer, mode='w') as tar:
               info = tarfile.TarInfo('bad-link')
