@@ -14,7 +14,7 @@ Updated: 2026-12-18 (UTC). Scope: public, non-sensitive fixtures only.
 | EVIDENCE_FORMAT | PASS | 46a206327d751c1b4503d5c9040ea7475e71f7a7 | 50398880060 | Canonical metadata binding only |
 | GITHUB_EVIDENCE_CROSSCHECK | PASS | 38b460110df0ee14142adcd36270c757efbc8e29 | 50399027583 | GitHub run metadata cross-check |
 | WORKFLOW_IDENTITY_CROSSCHECK | PASS | 5c2cf430cc91248d44a6b7769d72dad120c531cc | 50399128790 | Workflow path and ID checks |
-| SIGNED_ATTESTATION | OPEN | — | — | No cryptographic signature or independently trusted attestation |
+| PUBLIC_EVIDENCE_ARTIFACT | PASS | 74fc12ea34a7419fd5e3a06771238a24eba2ffca | 50399291084 | Downloaded artifact 17272076229; JSON run/SHA and fixture SHA-256 matched |\n| SIGNED_ATTESTATION | OPEN | — | — | No cryptographic signature or independently trusted attestation |
 | PERSISTENT_KEY_LIFECYCLE | OPEN | — | — | Key provisioning, rotation, revocation and trust boundary |
 | PRIVATE_SOURCE_ADMISSION | BLOCKED | — | — | No approval or safe execution guarantee for private inputs |
 | FLOPPYC_FULL_MATRIX | NOT_RUN | — | — | No private FloppyC source was transferred |
