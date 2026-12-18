@@ -1,0 +1,35 @@
+name: FloppyC private pilot (manual, gated)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: floppy-c-private-pilot
+  cancel-in-progress: false
+
+jobs:
+  private-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Require independently provisioned delivery credentials
+        env:
+          PACKAGE_URL: ${{ secrets.FLOPPYC_PILOT_PACKAGE_URL }}
+          PACKAGE_SHA256: ${{ secrets.FLOPPYC_PILOT_PACKAGE_SHA256 }}
+          PACKAGE_KEY_B64: ${{ secrets.FLOPPYC_PILOT_KEY_B64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$PACKAGE_URL" || -z "$PACKAGE_SHA256" || -z "$PACKAGE_KEY_B64" ]]; then
+            echo "BLOCKED_SECURE_DELIVERY: missing private pilot secrets"
+            exit 1
+          fi
+          echo "Private pilot delivery configured (no source fetched in this gate)."
+      - name: Hold execution until private package profile is certified
+        run: |
+          echo "BLOCKED_PRIVATE_PROFILE: current floppycert_package.py permits only a 4 MiB public demo profile."
+          echo "No private payload downloaded or decrypted."
+          exit 1
