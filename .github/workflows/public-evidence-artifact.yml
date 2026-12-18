@@ -9,6 +9,8 @@ on:
 
 permissions:
   contents: read
+  id-token: write
+  attestations: write
 
 jobs:
   publish-public-evidence:
@@ -39,6 +41,10 @@ jobs:
           assert e.verify(encoded, package, os.environ['SHA'], os.environ['RUN_ID']) == report
           print('PUBLIC_EVIDENCE_ARTIFACT_READY', hashlib.sha256(encoded).hexdigest())
           PY
+      - name: Attest public evidence provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: public-evidence/evidence.json
       - name: Publish public evidence artifact
         uses: actions/upload-artifact@v4
         with:
