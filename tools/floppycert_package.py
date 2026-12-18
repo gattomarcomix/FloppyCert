@@ -91,6 +91,8 @@ def unpack(plaintext, destination):
             }):
         raise ValueError("manifest mismatch")
     root = Path(destination)
+    if root.is_symlink() or (root.exists() and not root.is_dir()):
+        raise ValueError("unsafe destination")
     if root.exists() and any(root.iterdir()):
         raise ValueError("destination must be empty")
     root.mkdir(parents=True, exist_ok=True)
