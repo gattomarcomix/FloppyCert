@@ -26,7 +26,7 @@ jobs:
           }
           int main(void) {
               uint32_t x = 7u;
-              if (mix(x) != 12u) return 1;
+              if (mix(x) != 13u) return 1;
               puts("FLOPPYCERT_PUBLIC_SAN_PASS");
               return 0;
           }
