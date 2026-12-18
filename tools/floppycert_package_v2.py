@@ -56,12 +56,26 @@ def pack(root,output,key,source_sha):
                     st=os.fstat(fd)
                     if not stat.S_ISREG(st.st_mode) or st.st_size!=size or st.st_nlink!=1:
                         raise ValueError('source changed')
-                    with os.fdopen(os.dup(fd),'rb') as src: data=src.read(size+1)
-                    if len(data)!=size: raise ValueError('source changed')
+                    class HashingReader:
+                        def __init__(self, stream, expected):
+                            self.stream=stream
+                            self.remaining=expected
+                            self.hash=hashlib.sha256()
+                        def read(self, n=-1):
+                            if self.remaining==0: return b''
+                            n=min(self.remaining, CHUNK if n is None or n<0 else n, CHUNK)
+                            data=self.stream.read(n)
+                            if not data: raise ValueError('source changed during read')
+                            self.remaining-=len(data)
+                            self.hash.update(data)
+                            return data
+                    with os.fdopen(os.dup(fd),'rb') as src:
+                        reader=HashingReader(src,size)
+                        info=tarfile.TarInfo('src/'+rel); info.size=size; info.mode=0o600
+                        tar.addfile(info,reader)
+                        if reader.remaining or src.read(1): raise ValueError('source changed')
+                        hashes[rel]=reader.hash.hexdigest()
                 finally: os.close(fd)
-                hashes[rel]=hashlib.sha256(data).hexdigest()
-                info=tarfile.TarInfo('src/'+rel); info.size=size; info.mode=0o600
-                tar.addfile(info,io.BytesIO(data))
             manifest={'schema':'floppycert-source-v2','source_sha':source_sha,'files':hashes}
             data=(json.dumps(manifest,sort_keys=True,separators=(',',':'))+'\n').encode()
             info=tarfile.TarInfo('manifest.json'); info.size=len(data); info.mode=0o600
