@@ -51,8 +51,9 @@ jobs:
               with tarfile.open(fileobj=io.BytesIO(blob), mode='r:') as archive:
                   for entry in archive:
                       path = pathlib.PurePosixPath(entry.name)
-                      if (not entry.isfile() or path.is_absolute() or '..' in path.parts
-                          or entry.name.startswith('/') or entry.name in seen
+                      if (not entry.isfile() or not entry.name or '\\' in entry.name
+                          or any(part in ('', '.', '..') for part in entry.name.split('/'))
+                          or path.is_absolute() or entry.name in seen
                           or len(path.parts) > 8 or entry.size > 1048576):
                           raise ValueError('unsafe archive entry')
                       seen.add(entry.name)
@@ -91,7 +92,7 @@ jobs:
                               str(root/'src/main.c'), str(root/'src/calc.c'),
                               '-I'+str(root/'src'), '-o', str(root/'demo')], check=True)
               assert subprocess.check_output([str(root/'demo')], text=True).strip() == 'MULTIFILE_PASS'
-          for bad in ['../escape.c', '/absolute.c']:
+          for bad in ['../escape.c', '/absolute.c', './relative.c', 'src//double.c', 'src/./dot.c', 'src\\windows.c']:
               try:
                   with tempfile.TemporaryDirectory() as tmp:
                       unpack(pack({bad: b'x', 'manifest.json': b'{}'}), pathlib.Path(tmp))
