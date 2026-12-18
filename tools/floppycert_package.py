@@ -93,11 +93,33 @@ def unpack(plaintext, destination):
     root = Path(destination)
     if root.is_symlink() or (root.exists() and not root.is_dir()):
         raise ValueError("unsafe destination")
-    if root.exists() and any(root.iterdir()):
-        raise ValueError("destination must be empty")
     root.mkdir(parents=True, exist_ok=True)
-    for name, data in entries.items():
-        target = root.joinpath(*PurePosixPath(name).parts)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(data)
+    # Anchor every subsequent operation to an open directory descriptor.
+    # This avoids following swapped symlinks inside the extraction tree.
+    directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    root_fd = os.open(root, directory_flags)
+    try:
+        if os.listdir(root_fd):
+            raise ValueError("destination must be empty")
+        for name, data in entries.items():
+            parts = PurePosixPath(name).parts
+            current_fd = os.dup(root_fd)
+            try:
+                for component in parts[:-1]:
+                    try:
+                        os.mkdir(component, mode=0o700, dir_fd=current_fd)
+                    except FileExistsError:
+                        pass
+                    next_fd = os.open(component, directory_flags, dir_fd=current_fd)
+                    os.close(current_fd)
+                    current_fd = next_fd
+                fd = os.open(parts[-1],
+                             os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                             0o600, dir_fd=current_fd)
+                with os.fdopen(fd, "wb") as stream:
+                    stream.write(data)
+            finally:
+                os.close(current_fd)
+    finally:
+        os.close(root_fd)
     return sorted(entries)
