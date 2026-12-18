@@ -60,6 +60,26 @@ jobs:
                   raise AssertionError('tamper accepted')
               except InvalidTag: pass
               assert not (root/'bad-tamper').exists()
+              # Exercise a near-limit source file without retaining its bytes in memory.
+              big=src/'large-source.c'
+              with big.open('wb') as f:
+                  f.write(b'/*')
+                  f.write(b'x'*(63*1024*1024))
+                  f.write(b'*/\\n')
+              large_meta=p.pack(src,root/'large-pkg',key,sha)
+              assert large_meta['files']==304
+              assert p.unpack(root/'large-pkg',root/'large-out',key,sha,large_meta['ciphertext_sha256'])['files']==304
+              assert p.digest(big)==p.digest(root/'large-out'/'large-source.c')
+              big.unlink()
+              # Reject an oversized file before creating a package.
+              with (src/'oversized.bin').open('wb') as f:
+                  f.truncate(65*1024*1024)
+              try:
+                  p.pack(src,root/'oversize-pkg',key,sha)
+                  raise AssertionError('oversized file accepted')
+              except ValueError: pass
+              assert not (root/'oversize-pkg').exists()
+              (src/'oversized.bin').unlink()
               (src/'symlink').symlink_to('main.c')
               try:
                   p.pack(src,root/'bad-package',key,sha)
