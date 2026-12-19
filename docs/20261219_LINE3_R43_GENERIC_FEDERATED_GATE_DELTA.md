@@ -1,0 +1,7 @@
+# Federated certification gate delta — 2026-12-19 (analysis only)
+Protocollo Federato Rev.2. This public record reports generic certification states without private source, branch identifiers, source SHAs, credentials, or internal handoff mappings.
+An authenticated real-source package transport and integrity roundtrip completed successfully in an authorized pilot. A separate GCC compilation gate failed. The first causal compiler diagnostic must be preserved in the authorized private coordination channel and independently triaged; compiler compatibility is not established by this failure alone.
+Independent second-toolchain compatibility is NOT_RUN. Functional LIGHT/FULL, ABI, database, sanitizer and runtime tests are NOT_RUN. Static workflow readiness and source transfer PASS are not build PASS, runtime PASS or certification. No integration promotion.
+Next gate: independently classify the build failure using pinned evidence and toolchain comparison, assign one owner and one cause, and separately authorize any new test. Keep unrelated native/callback and FFI certification boundaries independent.
+STATUS SOURCE_ROUNDTRIP_PASS / GCC_BUILD_FAIL / DUAL_TOOLCHAIN_NOT_RUN / FUNCTIONAL_NOT_RUN / NO_PROMOTION.
+This documentation-only note does not trigger workflows, execute source, or certify private code.
