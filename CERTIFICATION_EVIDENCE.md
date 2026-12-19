@@ -405,3 +405,26 @@ LINE 7 next actions: verify each branch's actual postimage and ancestry; disting
 - Do not inherit Group B integrated candidate `612a8a876353c717897b260a0d1d73d32cab2e6f` R3 PASS run `50516531992`; that run's exact FloppyCert head SHA is `ec690a7c574d12eff6eb5d22dd7ba500d8251452`, not B011.
 - GCC 15.2 PASS for Group B is candidate-specific; GCC 14.2 NOT_RUN. B011 own SHA remains NOT_RUN; owner UNASSIGNED pending poller dispatch/result.
 - No NO_FP/token/tree certification, no promotion. LINE 0 exclusive authority; WIN034/FFI030 separate. No FloppyC source changes; `.expect` and `sqlite3.c` untouched.
+
+
+## PLAN 001.C — R68 exact R3 recheck / B1-S0..S5 alignment (2026-12-19 19:17 Europe/Rome)
+
+- Canonical FCP v1.1 remains `docs/FEDERATED_CERTIFICATION_PROTOCOL.md` at commit `5be5f5fd19374fedf93650365c0d5b4a7d3ffd2d`. FloppyChat is notification only.
+- PLAN 001.C source exact SHA remains `af7f370e9ec0f4ea7376fef2f8637bb1d2f681ea` on `plan/001-c-abi-ffi`. Exact-SHA R3 rechecked across workflow_dispatch, push, schedule and pull_request: **NOT_RUN**, zero matching runs; no run URL/diagnostic. Do not infer Group B result.
+- 0.B/Group B `612a8a876353c717897b260a0d1d73d32cab2e6f`: **R3 PASS**, run [50516531992](https://github.com/gattomarcomix/FloppyCert/actions/runs/50516531992), GCC 15.2, `-std=gnu17`; GCC 14.2 NOT_RUN, dual-GCC NOT_RUN. Separate SHA and gate only.
+
+### Alignment with PLAN 002.C FloppyChat R84 (commit prefix 090860c2)
+- Blocker 1 B1-S0..S5 is owned by LINE 0.C / PLAN 002.C: S0 caller/root/GIL/nonlocal-exit inventory; S1 per-instance NONE/ARMED/RETIRED/FAILED state; S2 PicocCleanup explicit COMPLETED/REFUSED/NOT_CERTIFIED; S3 standalone free(pc) only on COMPLETED; S4 embedded binding/HostArgvRangeN/GIL release only on shared COMPLETED; S5 static call-graph/negative regressors.
+- B1 is a **host teardown/retirement propagation** contract. It does not itself pin borrowed ValueType or prove PLAN 001.C R49-L1/L2. Do not fold the workstreams or claim L1/L2 solved by PicocCleanup.
+- PLAN 001.C ABI S0-S5 remains separate: identify exact callee identity+generation and complete ArgTypes/RetType ValueType dependency closure; acquire one coalesced invocation hold before metadata exposure; VariableFree logical invalidation/deferred physical reclaim; TypeCleanup defers pinned types/signature dependencies; one exactly-once release on normal and nonlocal exits; static regressors.
+
+### Static closure verdict
+- Registry: **NOT_CLOSED**. No concrete shared registry/token API, identity/generation contract, nested-hold accounting or ownership of complete ValueType dependency closure is proven.
+- Destruction: **NOT_CLOSED**. VariableFree and TypeCleanup retirement sinks are not shown to consult the same hold registry; recursive/shared/derived type dependencies and all physical-free paths remain unenumerated.
+- Nonlocal cleanup: **NOT_CLOSED**. Exact cleanup owner and every ProgramFail/PlatformExit/longjmp/nested-unwind transfer site are not mapped to an exactly-once ABI hold release. B1's PicocCleanup result propagation has separate standalone/embedded sinks and R84 explicitly says one hunk is insufficient.
+- Therefore neither B1-S0..S5 nor ABI L1/L2 is statically closed by this review. CODE HOLD; NO_PROMOTION.
+
+### LINE 3 hot-path constraints
+No TLS lookup, atomic RMW, mutex, allocation, scan/logging or per-ValueType barrier in instruction dispatch. Coalesced hold only at native invocation boundary, centralized out-of-line; deferred destruction cold path; preserve legal nested callbacks; no global/nonrecursive lock across native call. This is not a zero-cost proof: native-call-/callback-heavy benchmark, disassembly and optimizer report remain required.
+
+Dual-GCC NOT_RUN; never certify NO_FP/token/tree. WIN034/FFI030 separate. `.expect` and `sqlite3.c` untouched. No CODE/CI/ZIP/push/merge/promotion.
