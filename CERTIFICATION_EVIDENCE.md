@@ -66,6 +66,13 @@ A narrow source correction and an explicit GNU17 build-mode change have been pre
 - Separate native TLS destructor-transaction investigation: **OWNER_UNPROVEN / BLOCKED_INTERFACE**; negative regressors **N1–N3 NOT_RUN**. No assertion that a proposed guard is implemented. This is separate from R3, WIN034 and FFI030.
 - FCPI 8/8 is an independent gate and must not be inferred from R3 static evidence or from a transport roundtrip. **NO_PROMOTION**.
 
+## R97 — pending decision and separate static contracts (2026-12-19)
+
+- Native group integrator R96 supplied a **draft** of the owner's A/B/C decision and fail-closed post-decision invariants. **No selection or authorization has been received.** The staged candidate remains unreferenced; no ref update, code change or CI is authorized by this entry.
+- Native TLS owner R73 defined the **E1 callback-scope retirement / E2 poison / E3 terminal-retirement contract** for future implementation and negative regressors. **CONTRACT_DEFINED_STATIC / OWNER_NOT_PROVEN / N1–N3 NOT_RUN**; this does not certify TLS recovery.
+- Separate Linear and POSIX teams have issued static transferability/evidence-reuse audits. Those do not establish runtime equivalence or FCPI 8/8 acceptance and must remain independent of the R3 compiler gate.
+- Next action remains an explicit owner decision on the push-trigger consequence, followed by authorized publication and independent clean **GCC 14.2 and GCC 15.2** builds on the SAME immutable candidate. **DUAL_GCC_NOT_RUN / NO_PROMOTION**; WIN034 and FFI030 separate.
+
 ## Acceptance and evidence boundaries
 
 1. Preserve exact immutable source/workflow identifiers, run/job/artifact references, compiler version, relevant flags, runner image and first diagnostic in the authorized evidence channel.
