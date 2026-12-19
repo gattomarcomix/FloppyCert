@@ -79,7 +79,7 @@ For a repeated failure or shared correction, LINE 7 MUST:
 
 **Worked case (2026-12-19):** LINE 6 fix `9d5eb093b03b5799925f983f457ea2c44f8f4807` replaces deprecated `ATOMIC_VAR_INIT` in `winapi/src/wprivate.c`. The corrected file is present on `line/6-winapi` and `ci/group-b-platform-native`; it was absent on `ci/group-a-core-executors`, `ci/group-c-abi-ffi` and `ci/fci-common-base` at inspection. LINE 7 coordinates intake with 0.A, 0.C and the common-base custodian, then tracks **new** SHA-pinned R3 runs; no repeated LINE 6 implementation and no promotion by inference.
 
-## 10. Gate semantics
+## 6. Gate semantics
 
 - **R3:** private-source checkout by exact SHA, package integrity roundtrip and real-source GCC build as configured in `.github/workflows/floppyc-private-pilot.yml`. R3 PASS is **not** FULL/LIGHT/ABI/SQLite/SAN or dual-GCC certification.
 - **Further gates:** FULL, LIGHT, ABI, SQLite E2E, sanitizer, dual-GCC and domain-specific gates require separately implemented jobs, named evidence and their own PASS for the exact candidate.
@@ -87,7 +87,7 @@ For a repeated failure or shared correction, LINE 7 MUST:
 - No modification of `sqlite3.c` or `.expect` is authorized by this protocol.
 - No automatic merge or promotion.
 
-## 6. Transport and execution
+## 7. Transport and execution
 
 **Implemented as of v1.0:**
 - FloppyCert `.github/workflows/floppycert-federated-poller.yml` runs on a 15-minute schedule and supports manual start.
@@ -103,7 +103,7 @@ For a repeated failure or shared correction, LINE 7 MUST:
 - Persistent, unbounded SHA deduplication: the current poller inspects bounded GitHub run history; old SHA requests may recur after history falls outside the scan.
 - Guaranteed 15-minute start: GitHub scheduled workflows can be delayed or skipped; backlog is bounded to four dispatches per run.
 
-## 7. Evidence example (2026-12-19)
+## 8. Evidence example (2026-12-19)
 
 | Candidate | R3 | Run |
 |---|---|---|
@@ -114,13 +114,13 @@ For a repeated failure or shared correction, LINE 7 MUST:
 
 The common-base build failed at `winapi/src/wprivate.c:10` on `ATOMIC_VAR_INIT`; initial corrective owner LINE 6, integration follow-up LINE 0.B / PLAN 002.B. This is a gate-specific diagnosis, not evidence that other failures have the same cause.
 
-## 8. Change control
+## 9. Change control
 
 **Single source of truth:** all normative changes, additions, corrections and exceptions to the federated certification process MUST first be written to this FCP document in FloppyCert and published in a versioned Git commit. FloppyChat MUST NOT reproduce or maintain parallel normative specifications; it carries **only a short update notice** with FCP version, canonical document URL, commit SHA and an instruction to read the revised protocol. Detailed rationale, changed requirements and migration instructions belong in FCP and its changelog, not in the notification.
 
 **Publication sequence:** (1) edit FCP; (2) increment its version and append a changelog entry; (3) commit to FloppyCert; (4) post only the update notice to FloppyChat; (5) at their next turn, LINE/PLAN participants read the canonical updated FCP before taking further action. A FloppyChat discussion or an individual chat's inference cannot silently alter this contract. Tooling must be compared against this document; discrepancies are tracked as implementation gaps rather than assumed complete.
 
-## 9. Changelog
+## 10. Changelog
 
 - **v1.2 — 2026-12-19:** Formalized LINE 7 as accountable coordinator for cross-branch fix propagation, verified intake, integrator handoffs, new-SHA recertification tracking and escalation; documented authority limits and unimplemented automation.\n- **v1.1 — 2026-12-19:** Established FCP as the sole normative specification. FloppyChat notifications are restricted to version, canonical URL, commit SHA and read instruction; no duplicate specifications or change details in notifications.
 - **v1.0 — 2026-12-19:** Initial federated certification lifecycle, ownership, gate semantics and implementation-status contract.
