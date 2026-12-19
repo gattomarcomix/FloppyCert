@@ -1,4 +1,4 @@
-# FloppyCert — Federated Certification Protocol (FCP) v1.2
+# FloppyCert — Federated Certification Protocol (FCP) v1.3
 
 **Status:** Normative operating contract; implementation coverage is explicitly recorded below.  
 **Effective:** 2026-12-19.  
@@ -82,7 +82,7 @@ For a repeated failure or shared correction, LINE 7 MUST:
 ## 6. Gate semantics
 
 - **R3:** private-source checkout by exact SHA, package integrity roundtrip and real-source GCC build as configured in `.github/workflows/floppyc-private-pilot.yml`. R3 PASS is **not** FULL/LIGHT/ABI/SQLite/SAN or dual-GCC certification.
-- **Further gates:** FULL, LIGHT, ABI, SQLite E2E, sanitizer, dual-GCC and domain-specific gates require separately implemented jobs, named evidence and their own PASS for the exact candidate.
+- **Further gates:** FULL, LIGHT, ABI, SQLite E2E, sanitizer and applicable domain-specific gates require separately implemented jobs, named evidence and their own PASS for the exact candidate.\n- **Toolchain policy (v1.3):** A successful real-source build on the GCC toolchain supplied by the active GitHub Actions FloppyCert runner is sufficient for the **compiler-version dimension of R3**. Record the actual compiler version and language mode (for example GCC 15.2, `-std=gnu17`). GCC 14.2, dual-GCC, or another unavailable compiler is an **optional compatibility extension**, never a promotion blocker solely because it was not run. Do not claim compatibility with an untested compiler. A genuine failure on the active required toolchain remains blocking for that gate. This change does not waive independent functional, regression, safety or domain-specific gates applicable to the candidate.
 - No certification of NO_FP, token/tree, WIN034 or FFI030 is implied by an R3 PASS.
 - No modification of `sqlite3.c` or `.expect` is authorized by this protocol.
 - No automatic merge or promotion.
@@ -122,5 +122,6 @@ The common-base build failed at `winapi/src/wprivate.c:10` on `ATOMIC_VAR_INIT`;
 
 ## 10. Changelog
 
-- **v1.2 — 2026-12-19:** Formalized LINE 7 as accountable coordinator for cross-branch fix propagation, verified intake, integrator handoffs, new-SHA recertification tracking and escalation; documented authority limits and unimplemented automation.\n- **v1.1 — 2026-12-19:** Established FCP as the sole normative specification. FloppyChat notifications are restricted to version, canonical URL, commit SHA and read instruction; no duplicate specifications or change details in notifications.
+- **v1.3 — 2026-12-19:** The actual GCC toolchain on GitHub Actions is authoritative for the R3 compiler gate; GCC 14.2 and dual-GCC are optional non-blocking compatibility extensions. Other applicable gates are unchanged.\n- **v1.2 — 2026-12-19:** Formalized LINE 7 as accountable coordinator for cross-branch fix propagation, verified intake, integrator handoffs, new-SHA recertification tracking and escalation; documented authority limits and unimplemented automation.
+- **v1.1 — 2026-12-19:** Established FCP as the sole normative specification. FloppyChat notifications are restricted to version, canonical URL, commit SHA and read instruction; no duplicate specifications or change details in notifications.
 - **v1.0 — 2026-12-19:** Initial federated certification lifecycle, ownership, gate semantics and implementation-status contract.
