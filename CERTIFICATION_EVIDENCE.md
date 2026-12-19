@@ -220,3 +220,16 @@ STATUS: R3_NOT_RUN_EXACT_SHA / ABI_S0-S5_DESIGN_ONLY / L1-L2_OPEN / HOLD_CODE / 
 - **PLAN 002.B** FloppyChat R3 recheck `083d42f3f7e97cb472fa05c447af833f299b7f69` recorded NOT_RUN at 18:28; this is superseded by later exact-SHA run 50516531992 PASS. Its independent POSIX gaps remain OPEN.
 
 **Gate:** **NO_PROMOTION** until consolidated exact-candidate evidence is green **and** GCC 14.2 + GCC 15.2 PASS on the required same candidate. GCC 14.2 NOT_RUN. FCPI 8/8 not established. Never certify NO_FP/token/tree. WIN034 and FFI030 separate. LINE 0 exclusive promotion authority. LINE 6 TLS remains HOLD CODE. No `sqlite3.c` or `.expect` changes.
+
+
+## PLAN 002.B / LINE 0.B — exact-SHA R3 PASS (2026-12-19 18:33 Europe/Rome)
+
+- Source repository/branch/SHA: `gattomarcomix/FloppyC`, `ci/group-b-platform-native`, exact candidate `612a8a876353c717897b260a0d1d73d32cab2e6f`.
+- R3 GCC build: **PASS**, FloppyCert run [50516531992](https://github.com/gattomarcomix/FloppyCert/actions/runs/50516531992). Workflow display title pins exact requested source SHA; job `155872202070` completed success. Log confirms `R3_BUILD_PASS`, `-std=gnu17 -Wall -O2`, GCC 15.2 build, source checkout identity, package roundtrip and uploaded build-log artifact [17321436108](https://github.com/gattomarcomix/FloppyCert/actions/runs/50516531992/artifacts/17321436108). FloppyCert workflow's own head SHA is `ec690a7c574d12eff6eb5d22dd7ba500d8251452`; source SHA is the pinned value in display title/log.
+- This is one GCC 15.2 R3 build only. GCC 14.2 **NOT_RUN**; dual-GCC PASS absent. R3 PASS is not FCPI 8/8 and not runtime/regression certification.
+- FCPI 8/8 independent package: **NOT ESTABLISHED** in this checkpoint; requires eight separately identified exact-SHA evidence items and manifest, with independent verification. Do not label R3 itself as FCPI.
+- POSIX LINE 5: two qualification gaps remain OPEN/non-equivalent (heap-cell retirement observer coverage; run_hybrid fail-closed marker/timeout contract). LINE 5 R3 PASS on its own SHA is not transferable as Group B qualification.
+- LINE 2: R69 4/5 historical VM preimage match; ir_vm.c mismatch is confined to historical VM patch chain, not a Group B R3 blocker. No fuzzy patch or widened scope.
+- LINE 3: TLS N1-N3 OPEN; zero-cost not demonstrated. WIN034/TLS and FFI030 remain separate.
+- Conditional intake: LINE 0 may consider Group B as an independent R3-PASS candidate, with both POSIX gaps explicitly OPEN and all independent gates listed. Notify 0.A/0.C that LINE 6 owner fix is available, but their historical FAILs remain immutable until their own corrected SHA receives exact-SHA R3 PASS.
+- NO_PROMOTION; LINE 0 exclusive authority. Dual-GCC 14.2/15.2 required before promotion; GCC 14.2 NOT_RUN. Never certify NO_FP/token/tree. `sqlite3.c` and `.expect` untouched. No CODE/push/merge by 002.B.
