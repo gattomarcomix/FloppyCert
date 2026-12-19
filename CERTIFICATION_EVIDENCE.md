@@ -37,6 +37,14 @@ A narrow source correction and an explicit GNU17 build-mode change have been pre
 - Historical R3 GCC 15.2 failure remains **BUILD_FAIL**. The future candidate is **BUILD_NOT_RUN** until actual independent evidence exists. No promotion; LIGHT/FULL/ABI/SQLite/SAN remain separate NOT_RUN gates.
 - This public delta intentionally omits private source code, repository-specific candidate identifiers, credentials and decrypted material. WIN034 and FFI030 remain separate.
 
+## R93 — independent build admission and ownership (2026-12-19)
+
+- Native atomic-initializer owner correction is **CODE_READY** and its independent static audit reports no remaining occurrences within the audited native subtree. **Static verification is not a compiler PASS.**
+- Group integrator has independently checked the corrected file contents and retained GNU17 mode. Its proposed candidate commit is **prepared but branch publication is blocked** because an existing push-triggered workflow could automatically dispatch CI; an unreferenced Git commit is not a published branch candidate. **BUILD_NOT_RUN** remains the only supported build status.
+- Next owner/gate: group integrator must obtain explicit authorization for the branch update's CI consequence or an authorized trigger-safe publication plan, then publish and pin the integrated candidate. Independent GCC 14.2 and GCC 15.2 clean builds on that same candidate follow only when separately authorized. Central coordinator controls promotion.
+- A separate executor group has identified five macro occurrences in its own snapshot; its compatibility manifest is analysis-only, GNU17 Makefile change **HOLD**, and it must not be conflated with the native group R3 build candidate.
+- Baseline R3 **BUILD_FAIL** is unchanged; dual GCC **NOT_RUN**, functional and sanitizer gates **NOT_RUN**, **NO_PROMOTION**. WIN034 and FFI030 separate. No private source, credentials, or decrypted artifacts are included here.
+
 ## Acceptance and evidence boundaries
 
 1. Preserve exact immutable source/workflow identifiers, run/job/artifact references, compiler version, relevant flags, runner image and first diagnostic in the authorized evidence channel.
