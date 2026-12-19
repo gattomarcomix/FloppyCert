@@ -687,3 +687,17 @@ To avoid leaving the candidate outside automated certification, the exact same o
 - Only changed path: `winapi/src/wfiles.c`; same exact owner postimage blob `f6ff4e0c02b8e3699088024244be7a49c10d1faa`.
 
 R3 status for eligible SHA `ca29a9f...`: **NOT_RUN** at the immediate post-commit check; no run ID/URL yet. The earlier mirror SHA `5f557c6b...` is also NOT_RUN and is not poller eligible. The canonical candidate to track for automated R3 is `line/0-ci001-fcpi-intake@ca29a9f20703b8a49288c03153023cd1aaf634a1`. No manual dispatch. The first commit remains immutable on its original branch.
+
+
+### Correction — LINE 0 WIN034 exact integrated R3 result (2026-12-19 21:11 Europe/Rome)
+
+The previous pending receipt for `line/0-ci001-fcpi-intake` SHA `ca29a9f20703b8a49288c03153023cd1aaf634a1` is superseded by this observed result:
+- R3: **PASS**, run ID `50538553173`, https://github.com/gattomarcomix/FloppyCert/actions/runs/50538553173
+- Job `private-pilot`, job ID `155940901000`, conclusion SUCCESS.
+- Log proves requested candidate SHA and checked-out private FloppyC SHA both `ca29a9f20703b8a49288c03153023cd1aaf634a1`.
+- Private source package roundtrip: PASS, 19,402 files, 126,644,275 bytes.
+- GCC `15.2.0`; command `make -j2 all WITH_SQLITE=0 WITH_INIH=1 GCC_OPT=-O2`; compiler invocation uses `-std=gnu17 -Wall -O2`; terminal marker `R3_BUILD_PASS`.
+- Nine non-fatal `-Wunused-result` warnings for ignored `write()` return values, in `winapi/src/wfile_handles.c`, `winapi/src/wprocess.c`, and `winapi/src/wserial.c`. The R3 workflow does not use `-Werror`; zero-warning O2 remains a separate gate.
+- Scope remains R3 only. This does not certify WIN034 failure injection/runtime, FCPI, FULL/LIGHT/ABI/SQLite/SAN, or promotion.
+
+A subsequent LINE 0 documentation/ledger commit is `c6e4cac16b21c5fc10e06470a6d246812f6fdb36`; that new exact SHA has not yet been R3-tested. The source commit `ca29a9f...` remains the certified code candidate.
