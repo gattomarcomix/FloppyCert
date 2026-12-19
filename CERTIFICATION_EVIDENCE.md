@@ -199,3 +199,24 @@ STATUS: R3_NOT_RUN_EXACT_SHA / ABI_S0-S5_DESIGN_ONLY / L1-L2_OPEN / HOLD_CODE / 
 - Cross-unit context: LINE 6 `46869a50760ff3444d4b5853e904d8fe6b652f04` R3 **PASS**, run [50508112092](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508112092), owner branch only. LINE 0.B `612a8a87` remains NOT_RUN. LINE 0.A/0.C triage at `wprivate.c:10` remains under LINE 6 ownership; no retroactive result transfer.
 - PLAN 001.D owner: UNASSIGNED (no own-SHA failure). Wait for poller exact-SHA dispatch; no manual retry requested.
 - D024 **HOLD** pending explicit Marco authorization; CODE HOLD. Dual-GCC 14.2/15.2 **NOT_RUN**. **NO_PROMOTION**; LINE 0 exclusive authority. Never certify NO_FP/token/tree. WIN034/FFI030 separate. `sqlite3.c` and `.expect` untouched.
+
+
+## LINE 0 #3.5 — refreshed poller and federated evidence (2026-12-19 18:33 Europe/Rome)
+
+### Exact-SHA R3 update — supersedes the earlier 18:28 NOT_RUN checkpoint for Group B only
+
+- **LINE 0.B / Group B** candidate `612a8a876353c717897b260a0d1d73d32cab2e6f`: **R3 PASS**, run [50516531992](https://github.com/gattomarcomix/FloppyCert/actions/runs/50516531992). Run title and job environment bind requested FloppyC candidate SHA exactly; job `155872202070` verified checkout identity, source roundtrip and real-source GCC build; log records `R3_SOURCE_SHA=612a8a876353c717897b260a0d1d73d32cab2e6f` and `R3_BUILD_PASS`. Toolchain: GCC 15.2.0, GNU Make 4.4.1, `-std=gnu17 -Wall -O2`, `WITH_SQLITE=0 WITH_INIH=1 GCC_OPT=-O2`. This replaces prior NOT_RUN for this exact SHA; no manual dispatch was made by LINE 0.
+- This is **one GCC 15.2 R3 build only**. GCC 14.2 remains **NOT_RUN**; no dual-GCC PASS, no FCPI 8/8, no runtime/regression qualification, no promotion.
+- **LINE 6 owner** `46869a50760ff3444d4b5853e904d8fe6b652f04`: R3 PASS [50508112092](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508112092), owner SHA only. The corrected owner postimage is present in Group B, but other branches' historical FAILs are not retroactively cleared.
+- **LINE 5** `894e0f697dd8398bfb4435ec3f6c449ab5b53791`: R3 PASS [50508107639](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508107639). LINE 5 reconciled the workflow API head SHA vs requested candidate SHA; exact requested SHA validation and private checkout identity passed. Two POSIX gates remain open: heap-cell retirement observer coverage and run_hybrid fail-closed/marker/timeout contract. Not FCPI 8/8.
+- **LINE 1** `ab825ce48f23d798de5829ae6e1ff002b90e123f`, **LINE 2** `d467b78203a53ab775bd7d8d1aca787f456c879d`, **LINE 4** `afddfc76eaf1bbc1397a71adf44a1ce1ea181d19`: exact-SHA R3 FAILs remain immutable at `winapi/src/wprivate.c:10 / ATOMIC_VAR_INIT`, single owner LINE 6. No retroactive pass. LINE 0.A `7dc13bed...` and LINE 0.C `670aa96c...` likewise remain historical FAIL/TRIAGE until each has a new exact SHA and poller result.
+
+### Independent readiness evidence (does not alter R3 result)
+
+- **LINE 7** FloppyCert readiness/R3 ownership matrix commit `03744a4df5f1d3eda8610a33232630d3003cb31e`: matrix still reflected the pre-run Group B NOT_RUN snapshot at 17:52; this R103 ledger entry supersedes that row with exact run 50516531992 PASS. LINE 1, 0.A/0.C failures and single-owner LINE 6 routing remain.
+- **LINE 3** FloppyCert R51 commit `44d0c16564f26b4cbc8390a5c3985166bd407756` and R52 commit `ef5c7723df86f1e6f6e854390b3e18442b842215`: TLS N1-N3 OPEN; E3 native termination owner unproven; restore completion receipt absent and restore census partial. ValueType lifetime L1-L2 OPEN, multi-owner design only. Zero-cost NOT DEMONSTRATED. G0-G7 NOT CERTIFIED. HOLD CODE TLS.
+- **LINE 4** FloppyChat R81 `9305d47a185d352c17428fc29f79565ce16a6c73`: five Linear candidate blobs equal Group B 612a8a87 exactly, but semantic equivalence **NOT_ESTABLISHED**; LIN-EXP-039 absent in candidate. No runtime/performance transfer.
+- **LINE 2** FloppyChat R69 `16d656740cacdd12f5e45aa3770f07cc8c0382c8`: historical VM preimage set 4/5; `ir_vm.c` mismatch belongs to the old VM patch chain, not a generic Group B R3 blocker. No fuzzy patch or Group B widening.
+- **PLAN 002.B** FloppyChat R3 recheck `083d42f3f7e97cb472fa05c447af833f299b7f69` recorded NOT_RUN at 18:28; this is superseded by later exact-SHA run 50516531992 PASS. Its independent POSIX gaps remain OPEN.
+
+**Gate:** **NO_PROMOTION** until consolidated exact-candidate evidence is green **and** GCC 14.2 + GCC 15.2 PASS on the required same candidate. GCC 14.2 NOT_RUN. FCPI 8/8 not established. Never certify NO_FP/token/tree. WIN034 and FFI030 separate. LINE 0 exclusive promotion authority. LINE 6 TLS remains HOLD CODE. No `sqlite3.c` or `.expect` changes.
