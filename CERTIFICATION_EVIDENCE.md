@@ -23,3 +23,11 @@
 - LINE 1 R87: `70dcdeeb99c06c900d497f8a277848037c8a2c4a`; Night1556 two-file static audit. LINE 4 R79: `c421cdffff42e492b7cf8c98f0e3ffafcfca9fe3`; five-file Linear functional-equivalence audit, no runtime PASS. LINE 2 R67: `c4fb7aa1061739c7c1401beca33cd086f44e5472`; runner/VM preimage static review. LINE 3 R49: `ea1df3ed4216ccd01309aecb15b787aaf405486e`; TLS/ABI hot-path cost audit. LINE 7 R8: `f737f131fa0861a3b62e6ac4e20188674ab16f4b`; federated readiness delta.
 - Additional current PLAN 001.B R87 `1352144032a257b5fcfd4366d9bc7822c33daa7e` retains B011 static checklist; **NO_FP remains HOLD / NOT CERTIFIED**.
 - Marco A/B/C on trigger for unreferenced `cce81837` remains **PENDING**. No push, CODE, CI or merge. GCC 14.2/15.2 **NOT_RUN**; **NO_PROMOTION**. FCPI 8/8 independent; WIN034/FFI030 separate.
+
+
+## R102 — latest static handoffs (2026-12-19)
+
+- PLAN 002.B R102 `6c380e4bc4a053df75c610f435457db83d449302`: POSIX retirement and hybrid-runner semantic gaps identified; candidate remains unreferenced. No runtime failure inferred, but equivalence cannot be claimed.
+- LINE 6 R78 `fd9a5882d1691843b0470d506dfd352f243fd5ae` and R79 `79710f00280eaeb8c3f784f02747a216151e2ea3`: TLS snapshot restore helpers are void; fatal restore can abort before post-restore notification. E2 must precede fallible restore; E1 only after verified complete snapshot pop/release. Proposed status contract is design-only; E3 owner and N1–N3 remain unproven/not run.
+- PLAN 002.A R104 `201acafff63de1a3023a84f6fc494f6279d48b3a`: Night1556 two-file intake remains draft-only; five VM preimages, R29 push-trigger and external asset integrity prerequisites remain unresolved. No CODE authorization.
+- Marco A/B/C for cce81837 remains **PENDING**. HOLD push/ref update/CODE/CI. Dual GCC 14.2/15.2 **NOT_RUN**; **NO_PROMOTION**. NO_FP HOLD/NOT_CERTIFIED; FCPI 8/8 independent; WIN034/FFI030 separate.
