@@ -1,10 +1,17 @@
-name: FloppyC real-source pilot (manual)
+name: FloppyC real-source pilot (SHA-pinned)
 on:
   workflow_dispatch:
+    inputs:
+      source_sha:
+        description: 'Full 40-character FloppyC commit SHA (required)'
+        required: true
+        type: string
+  repository_dispatch:
+    types: [floppyc_candidate_ready]
 permissions:
   contents: read
 concurrency:
-  group: floppy-c-private-pilot
+  group: floppy-c-private-pilot-${{ github.event.client_payload.source_sha || inputs.source_sha || github.run_id }}
   cancel-in-progress: false
 jobs:
   private-pilot:
@@ -29,14 +36,31 @@ jobs:
             echo "BLOCKED_SOURCE_ACCESS: configure FLOPPYC_REPO_TOKEN with read-only access to private gattomarcomix/FloppyC"
             exit 1
           fi
+      - name: Validate requested candidate SHA
+        env:
+          CANDIDATE_SHA: ${{ github.event.client_payload.source_sha || inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo 'BLOCKED_INVALID_SOURCE_SHA: require full lowercase 40-hex commit SHA'
+            exit 1
+          fi
+          echo "CANDIDATE_SHA=$CANDIDATE_SHA" >> "$GITHUB_ENV"
       - name: Checkout real private FloppyC
         uses: actions/checkout@v4
         with:
           repository: gattomarcomix/FloppyC
-          ref: ci/fci-common-base
+          ref: ${{ env.CANDIDATE_SHA }}
           token: ${{ secrets.FLOPPYC_REPO_TOKEN }}
           path: floppyc-real
           persist-credentials: false
+      - name: Verify checked-out SHA identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C floppyc-real rev-parse HEAD)"
+          test "$actual" = "$CANDIDATE_SHA" || { echo "BLOCKED_SHA_MISMATCH actual=$actual expected=$CANDIDATE_SHA"; exit 1; }
+          echo "CERTIFIED_SOURCE_SHA=$actual" >> "$GITHUB_STEP_SUMMARY"
       - name: Install package dependency
         run: python3 -m pip install --user 'cryptography>=43,<48'
       - name: Encrypt, decrypt and verify real FloppyC source tree
