@@ -1,4 +1,4 @@
-# FloppyCert — Federated Certification Protocol (FCP) v1.0
+# FloppyCert — Federated Certification Protocol (FCP) v1.1
 
 **Status:** Normative operating contract; implementation coverage is explicitly recorded below.  
 **Effective:** 2026-12-19.  
@@ -99,4 +99,11 @@ The common-base build failed at `winapi/src/wprivate.c:10` on `ATOMIC_VAR_INIT`;
 
 ## 8. Change control
 
-Changes to this protocol require a versioned Git commit in FloppyCert, a changelog entry, and notification to FloppyChat. A FloppyChat discussion or an individual chat's inference cannot silently alter this contract. Tooling must be compared against this document; discrepancies are tracked as implementation gaps rather than assumed complete.
+**Single source of truth:** all normative changes, additions, corrections and exceptions to the federated certification process MUST first be written to this FCP document in FloppyCert and published in a versioned Git commit. FloppyChat MUST NOT reproduce or maintain parallel normative specifications; it carries **only a short update notice** with FCP version, canonical document URL, commit SHA and an instruction to read the revised protocol. Detailed rationale, changed requirements and migration instructions belong in FCP and its changelog, not in the notification.
+
+**Publication sequence:** (1) edit FCP; (2) increment its version and append a changelog entry; (3) commit to FloppyCert; (4) post only the update notice to FloppyChat; (5) at their next turn, LINE/PLAN participants read the canonical updated FCP before taking further action. A FloppyChat discussion or an individual chat's inference cannot silently alter this contract. Tooling must be compared against this document; discrepancies are tracked as implementation gaps rather than assumed complete.
+
+## 9. Changelog
+
+- **v1.1 — 2026-12-19:** Established FCP as the sole normative specification. FloppyChat notifications are restricted to version, canonical URL, commit SHA and read instruction; no duplicate specifications or change details in notifications.
+- **v1.0 — 2026-12-19:** Initial federated certification lifecycle, ownership, gate semantics and implementation-status contract.
