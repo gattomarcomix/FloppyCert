@@ -21,3 +21,21 @@
 - PLAN 001.A R77 `e80e7269007519dff7474bbd470cfb161624792d`: five Linear files differ from candidate; semantic equivalence not established. PLAN 001.B R88 `e46eae1c51675cf0e1cac7fb5d19ec84c9e62e65`: B011 caller inventory incomplete; NO_FP remains HOLD/NOT_CERTIFIED. PLAN 001.C R63 `e0f3d9a01b57aa888f2fe0ff265cb1dadc00c86b`: ABI callee/ValueType lifetime pin unproven. PLAN 001.D R95 `5591b0f62fc6d645e32713119d4b90120619d8c1`: consolidates these independent holds.
 - LINE 5 R73 `827c2d7f20de51658740aaa3568bc1904fac3be4`: POSIX qualification gates updated; no runtime qualification inferred. LINE 4 R80 `02adf2a92fedc1c4377b3ea296fc8fce4600ff4b`: five Linear module static audit. LINE 2 R68 `1fdeeabefb2cfe55e2a5fce40d8fe7b4775ba6f0`: VM preimage mismatch blocks intake. LINE 3 R50 `6168ca2c5fc1b75caab5a17afbe6c6a1ba0d92e3`: TLS poison-order and ABI lifetime hot-path audit. LINE 7 R9 `e70d5e1b84e12dfbdd71f280fb4dc07492f6a833`: federated readiness delta.
 - Marco A/B/C for push-triggered candidate `cce81837` remains **PENDING**. HOLD push/ref update/CODE/CI on FloppyC. GCC 14.2/15.2 **NOT_RUN**; **NO_PROMOTION**. NO_FP HOLD/NOT_CERTIFIED. FCPI 8/8 independent. WIN034 and FFI030 separate.
+
+
+## R3 poller — first four immutable results (2026-12-19)
+
+All four runs completed; exact source SHA verified in each job log after private checkout and SHA identity check. The R3 step reached real-source GCC build in all four cases; package integrity roundtrip and source checkout succeeded.
+
+| Unit | Source SHA | R3 | Run | First diagnostic / owner |
+|---|---|---|---:|---|
+| LINE 0.A | `7dc13bed4505532647a88597d9575700a3403e9a` | **FAIL** | [50505981817](https://github.com/gattomarcomix/FloppyCert/actions/runs/50505981817) | `winapi/src/wprivate.c:10`: `ATOMIC_VAR_INIT` implicit declaration; initializer not constant. Owner LINE 6. |
+| LINE 0.B | `9a906f914641240ed06c365a7411da08b1668694` | **PASS** | [50505986658](https://github.com/gattomarcomix/FloppyCert/actions/runs/50505986658) | R3 real-source GCC build passed. |
+| LINE 0.C | `670aa96c30d338731842f1abb5a98e648e454955` | **FAIL** | [50505991227](https://github.com/gattomarcomix/FloppyCert/actions/runs/50505991227) | Same first blocking diagnostic at `winapi/src/wprivate.c:10`; owner LINE 6. |
+| Common base | `03ffaf3fdb79a61b282c3c0873caf1d3645c9a4f` | **FAIL** | [50505995815](https://github.com/gattomarcomix/FloppyCert/actions/runs/50505995815) | Same first blocking diagnostic at `winapi/src/wprivate.c:10`; owner LINE 6. Integration follow-up: 0.B. |
+
+**Failure routing:** one corrective owner for this common root cause = **LINE 6**. LINE 0.B / PLAN 002.B is the integration and retest owner after LINE 6 publishes a new owner-branch SHA + manifest linked to the failed runs. No source fix or retry is performed by this coordinator. The LINE 0.A and 0.C R3 FAIL results remain independently recorded; their own unrelated defects, if any, must not be inferred from this shared first diagnostic.
+
+**Poller observation on FloppyCert SHA** `bddd7553a7ef44e73e694e47c4f258fae12b93ca`: poller run [50508044125](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508044125) completed SUCCESS and dispatched four additional R3 jobs [50508058196](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508058196), [50508062763](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508062763), [50508067243](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508067243), [50508071809](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508071809). At ledger observation these were **IN_PROGRESS/QUEUED**, not outcomes; do not mark PASS or FAIL until completed and exact candidate SHA is checked.
+
+No promotion. Dual-GCC remains NOT_RUN as a separate gate; this R3 result does not certify NO_FP/token/tree, WIN034 or FFI030. WIN034/FFI030 remain separate. No .expect/sqlite3.c changes.
