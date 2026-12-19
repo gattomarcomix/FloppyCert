@@ -190,3 +190,12 @@ Tight dependent steps, not independently safe patches:
 S0 precedes S1-S3; S1 token contract precedes S2/S3; S4 must be designed with S1; S5 last. This is a multi-owner cross-file design (`ir_lin_exec.c`, `variable.c`, `type.c`, nonlocal cleanup owner), not yet decomposable into independently safe 1-file changes. Existing FnBind refs pin only interned rows; VmActiveExecutions selected guards are not a global pointee hold.
 
 STATUS: R3_NOT_RUN_EXACT_SHA / ABI_S0-S5_DESIGN_ONLY / L1-L2_OPEN / HOLD_CODE / NO_PROMOTION. No source changes, CI dispatch, push, merge or promotion; `.expect` and `sqlite3.c` untouched.
+
+
+## PLAN 001.D — exact-SHA R3 poll recheck (2026-12-19 18:22 Europe/Rome)
+
+- Source branch `plan/001-d-certification`, exact HEAD `8ba32115d220ff04350a332163a40d4085c01b71`.
+- Gate `R3_GCC_BUILD`: **NOT_RUN**. Rechecked FloppyCert Actions latest 100 runs; zero exact-SHA matches by run title/display title or head SHA. No run URL and no diagnostic. Do not infer from LINE 6 owner PASS or other PLAN/LINE candidates.
+- Cross-unit context: LINE 6 `46869a50760ff3444d4b5853e904d8fe6b652f04` R3 **PASS**, run [50508112092](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508112092), owner branch only. LINE 0.B `612a8a87` remains NOT_RUN. LINE 0.A/0.C triage at `wprivate.c:10` remains under LINE 6 ownership; no retroactive result transfer.
+- PLAN 001.D owner: UNASSIGNED (no own-SHA failure). Wait for poller exact-SHA dispatch; no manual retry requested.
+- D024 **HOLD** pending explicit Marco authorization; CODE HOLD. Dual-GCC 14.2/15.2 **NOT_RUN**. **NO_PROMOTION**; LINE 0 exclusive authority. Never certify NO_FP/token/tree. WIN034/FFI030 separate. `sqlite3.c` and `.expect` untouched.
