@@ -73,7 +73,7 @@ jobs:
               big.unlink()
               # Reject an oversized file before creating a package.
               with (src/'oversized.bin').open('wb') as f:
-                  f.truncate(65*1024*1024)
+                  f.truncate((192*1024*1024)+1)
               try:
                   p.pack(src,root/'oversize-pkg',key,sha)
                   raise AssertionError('oversized file accepted')
