@@ -659,3 +659,17 @@ No `.expect`/`sqlite3.c` changes, no NO_FP certification, WIN034/FFI030 separate
 - This confirms FloppyC Actions execution environment remains blocked at job startup. R3 remains available on FloppyCert's independent public runner, but the new SHA has not yet been polled/certified.
 
 Status: `d849916 R3_PASS`; `09f07ab3 R3_NOT_RUN`; `R28_BLOCKED_NO_STEPS`; source candidate committed and manifest verified; no promotion. No .expect/sqlite3.c changes; no NO_FP; WIN034/FFI030 remain separate; LINE 0 alone promotes.
+
+
+## LINE 0 — selective WIN034 intake (2026-12-19 21:38 Europe/Rome)
+
+- Central branch: `ci/line0-phase2-fcpi-intake`.
+- Parent candidate: `9eb56275f52fccb2690a6ee8ac7d64c1bc7d3491`.
+- New integrated source SHA: `5f557c6b2a18a4f0902178881bdb250b59aad697`.
+- Commit: https://github.com/gattomarcomix/FloppyC/commit/5f557c6b2a18a4f0902178881bdb250b59aad697
+- Manifest: only `winapi/src/wfiles.c`; old blob `239b5c5ec75f43af0030446fdcf57701e666d6cc` exactly matched LINE 6 owner fix parent `ca7e3d619e8b36076292767f17e4aef5c09a125e`; acquired postimage blob `f6ff4e0c02b8e3699088024244be7a49c10d1faa` from LINE 6 owner commit `3ee7955f9f918bd84231215d122f412a8fe21b3b`.
+- Semantic delta: `FindFirstFile` builds the first `WIN32_FIND_DATA` in a private local result, handles every fallible allocation/token/list-registration step, then copies the output to the guest only after successful handle registration. Failure before success leaves caller output untouched. This is the exact single-file owner postimage; no adjacent source was overwritten.
+- Scope is WIN034 provider atomic-publication fix only. No journal/ABI generalization, no FFI030 implication.
+- R3 gate: **NOT_RUN** for exact integrated SHA `5f557c6b2a18a4f0902178881bdb250b59aad697`; latest FloppyCert Actions history checked immediately after commit and no matching run exists. `run_id=null`, `run_url=null`; do not claim a CI proof or infer PASS from the owner commit or the prior central R3.
+- Required next action: allow the FloppyCert poller to request R3 for this exact integrated SHA; record the actual run ID and source SHA, inspect the real-source GCC result. WIN034 failure-injection/runtime regressors and all other promotion gates remain separate.
+- `sqlite3.c` and `.expect` untouched. NO_FP not certified. NO_PROMOTION; LINE 0 remains the only promotion authority.
