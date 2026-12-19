@@ -1,4 +1,5 @@
 name: FloppyC real-source pilot (SHA-pinned)
+run-name: 'R3 SHA ${{ github.event.client_payload.source_sha || inputs.source_sha }}'
 on:
   workflow_dispatch:
     inputs:
