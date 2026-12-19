@@ -673,3 +673,17 @@ Status: `d849916 R3_PASS`; `09f07ab3 R3_NOT_RUN`; `R28_BLOCKED_NO_STEPS`; source
 - R3 gate: **NOT_RUN** for exact integrated SHA `5f557c6b2a18a4f0902178881bdb250b59aad697`; latest FloppyCert Actions history checked immediately after commit and no matching run exists. `run_id=null`, `run_url=null`; do not claim a CI proof or infer PASS from the owner commit or the prior central R3.
 - Required next action: allow the FloppyCert poller to request R3 for this exact integrated SHA; record the actual run ID and source SHA, inspect the real-source GCC result. WIN034 failure-injection/runtime regressors and all other promotion gates remain separate.
 - `sqlite3.c` and `.expect` untouched. NO_FP not certified. NO_PROMOTION; LINE 0 remains the only promotion authority.
+
+
+### LINE 0 poller-eligibility correction (2026-12-19 21:40 Europe/Rome)
+
+The initial selective intake commit `5f557c6b2a18a4f0902178881bdb250b59aad697` was published on `ci/line0-phase2-fcpi-intake`. Inspection of the actual FCP v1.3 poller source `tools/federated_poller.py` (blob `d609d98e2f2a84a2dfde0e32c6347e2fab24dfb4`) showed that this branch name is **not eligible**: the poller admits `line/*`, `plan/*`, the three `ci/group-*` names, `ci/plan002-*` and `ci/fci-*`, but not `ci/line0-*`.
+
+To avoid leaving the candidate outside automated certification, the exact same one-file postimage was therefore committed on the poller-eligible LINE 0 branch:
+- Branch: `line/0-ci001-fcpi-intake`
+- Parent: `9eb56275f52fccb2690a6ee8ac7d64c1bc7d3491`
+- New exact source SHA: `ca29a9f20703b8a49288c03153023cd1aaf634a1`
+- Commit: https://github.com/gattomarcomix/FloppyC/commit/ca29a9f20703b8a49288c03153023cd1aaf634a1
+- Only changed path: `winapi/src/wfiles.c`; same exact owner postimage blob `f6ff4e0c02b8e3699088024244be7a49c10d1faa`.
+
+R3 status for eligible SHA `ca29a9f...`: **NOT_RUN** at the immediate post-commit check; no run ID/URL yet. The earlier mirror SHA `5f557c6b...` is also NOT_RUN and is not poller eligible. The canonical candidate to track for automated R3 is `line/0-ci001-fcpi-intake@ca29a9f20703b8a49288c03153023cd1aaf634a1`. No manual dispatch. The first commit remains immutable on its original branch.
