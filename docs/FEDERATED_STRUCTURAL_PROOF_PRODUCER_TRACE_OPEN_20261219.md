@@ -1,0 +1,4 @@
+# Compiler structural proof currentness — incomplete producer trace
+Date: 2026-12-19 (Europe/Rome)
+Status: STATIC_ANALYSIS_ONLY / POSITIVE_POSTCONDITION_NOT_VERIFIED
+The reviewed compiler pipeline places a descriptive proof publisher after structural proof publication succeeds. The exact producer assignment connecting the proof generation to the current source generation has not yet been independently traced across the complete source tree. No failure is demonstrated, but a successful static certification cannot be claimed. Follow-up requires locating the implementation, checking the generation assignment and verifying the order relative to downstream proof consumers. No code or CI was executed. No private source, paths, identifiers, fixtures, logs or SHA mapping are published.
