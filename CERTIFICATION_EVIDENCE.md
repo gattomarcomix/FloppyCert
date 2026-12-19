@@ -605,7 +605,7 @@ Canonical GNU17 Makefile postimage `f24496f93175781068c56a853f49b86f5e005f5c`; s
 | `plan/001-a-linear` | `fde2a52707f68a2ae87986103db3f67b952ed77f` | YES | canonical / canonical / canonical | 0 / 0 / 0 | NOT_RUN |
 | `plan/001-b-jsonb100` | `a6e17e58f59f625a3ef614da1c882c93846cdbea` | YES | canonical / canonical / canonical | 0 / 0 / 0 | NOT_RUN |
 | `plan/001-c-abi-ffi` | `0fd84035b52f0a4ce562a899276248c383bdb23d` | YES | canonical / canonical / canonical | 0 / 0 / 0 | NOT_RUN |
-| `plan/001-d-certification` | `4186c5a51e6f91352e1476cb2d8353390594a00d` | YES | reported complete by owner; awaiting independent re-fetch in this pass | 0 / 0 / 0 per owner receipt | NOT_RUN |
+| `plan/001-d-certification` | `4186c5a51e6f91352e1476cb2d8353390594a00d` | YES | canonical / canonical / canonical | 0 / 0 / 0 (independently re-fetched) | NOT_RUN |
 
 LINE 5 is the only inspected active line branch missing GNU17. Its `wshmem.c` is a distinct byte-level postimage but has zero deprecated initializers; do not overwrite it blindly. LINE 5 owner must add GNU17, prove the distinct implementation's semantic equivalence to the LINE 6 correction or explain its deliberate alternative, publish a new SHA and request exact-SHA R3. Its POSIX host runtime gaps remain independent.
 
