@@ -292,3 +292,11 @@ Integrates LINE 3 R51/R52 hot-path limits and PLAN 002.C R82 single-owner retire
 S0 exact identity/dependency closure and all allocation owners; S1 token/registry API and acquire-before-exposure/release-after-last-use; S2 VariableFree deferred physical reclaim; S3 TypeCleanup deferred dependency reclaim; S4 nonlocal cleanup integration plus PicocCleanup sole-owner propagation; S5 static closure audit and regressors (nested legal callback, callee retirement while held, type cleanup while held, normal return, ProgramFail, PlatformExit, longjmp, duplicate/stale release). S0 precedes S1-S3; S1 contract precedes S2/S3; S4 must be designed with S1; S5 last.
 
 **Not code-ready:** shared contract is now stated, but exact identity registry, dependency closure, all free paths, all nonlocal unwind sites, PicocCleanup/caller propagation and exactly-once release are not statically closed. It remains a multi-file/multi-hunk design; no one-file patch can safely implement S1-S4. R49-L1/L2 OPEN. No CODE/CI/push/merge; NO_PROMOTION; LINE 0 only. Dual-GCC NOT_RUN. Never certify NO_FP/token/tree. WIN034/FFI030 separate. `.expect`/`sqlite3.c` untouched.
+
+
+## PLAN 001.D — FCP v1.1 R3 checkpoint (2026-12-19 18:38 Europe/Rome)
+
+- **LINE 0.B integrated source SHA** `612a8a876353c717897b260a0d1d73d32cab2e6f`: **R3 PASS**, run [50516531992](https://github.com/gattomarcomix/FloppyCert/actions/runs/50516531992), completed success; reported compiler GCC 15.2.0. GCC 14.2: **NOT_RUN**. This is a single-compiler R3 result, not dual-GCC certification.
+- **PLAN 001.D own source branch** `plan/001-d-certification`, exact HEAD `8ba32115d220ff04350a332163a40d4085c01b71`: **R3 NOT_RUN**. Rechecked FloppyCert latest 100 Actions runs; no run with this exact source SHA. The run 50516531992 is for LINE 0.B SHA 612a8a87 and is not attributable to PLAN 001.D. No own-SHA run URL/diagnostic.
+- **D024: HOLD**, awaiting explicit Marco authorization. **CODE HOLD**.
+- **Dual-GCC 14.2/15.2: NOT_RUN** (0.B only GCC 15.2 reported). **NO_PROMOTION**, LINE 0 exclusive authority. Never certify NO_FP/token/tree. WIN034 and FFI030 separate. `sqlite3.c` and `.expect` untouched.
