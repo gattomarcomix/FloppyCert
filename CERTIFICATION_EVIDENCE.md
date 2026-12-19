@@ -564,3 +564,59 @@ The previous #3.10 status above is superseded for R3 only by the later FloppyCha
 - LINE 6 WIN034 staged-output fix `3ee7955f9f918bd84231215d122f412a8fe21b3b` is a separate owner delivery with R3 NOT_RUN; do not intake it into POSIX/FCPI or conflate it with WIN034 certification.
 
 FCP v1.3: R3 PASS is a narrow source-build check, not FCPI 8/8, not POSIX runtime certification, not WIN034, and not promotion. LINE 0 remains the sole promotion authority. `.expect` and `sqlite3.c` untouched; NO_FP never certified.
+
+
+## R3 poller — four new exact-SHA PASS results and cross-line receipt audit (2026-12-19 20:40 Europe/Rome)
+
+FCP v1.3, canonical protocol blob `9fe7dd29b3520545263f97155e885f0bff264aea`. Poller run [50531038608](https://github.com/gattomarcomix/FloppyCert/actions/runs/50531038608) completed SUCCESS and dispatched four SHA-pinned R3 jobs. Each job log independently records the exact source SHA after private checkout, GCC 15.2.0, GNU Make 4.4.1, and `R3_BUILD_PASS`. These are R3-only results; no functional gate or promotion is implied.
+
+| Candidate | Exact source SHA | R3 | Run |
+|---|---|---|---|
+| LINE 0 / central intake | `9eb56275f52fccb2690a6ee8ac7d64c1bc7d3491` | **PASS** | [50531079211](https://github.com/gattomarcomix/FloppyCert/actions/runs/50531079211) |
+| PLAN 002.A / Group A | `d8499164297a87c8945b9aad40b81d9f0d188902` | **PASS** | [50531062403](https://github.com/gattomarcomix/FloppyCert/actions/runs/50531062403) |
+| PLAN 002.B / Group B | `5d3b21dccb9979c6c7d0daf3532e5f5282867b41` | **PASS** | [50531068257](https://github.com/gattomarcomix/FloppyCert/actions/runs/50531068257) |
+| PLAN 002.C / Group C | `70ac00b17f6b2b7c404c67489dcdc95f7847e25e` | **PASS** | [50531073707](https://github.com/gattomarcomix/FloppyCert/actions/runs/50531073707) |
+
+For central SHA `9eb56275...`, job log explicitly records `CANDIDATE_SHA=9eb56275...`, checkout ref `9eb56275...`, `R3_SOURCE_SHA=9eb56275...`, `R3_GCC_VERSION=15.2.0`, and the build command `make -j2 all WITH_SQLITE=0 WITH_INIH=1 GCC_OPT=-O2`; artifact `floppyc-r3-build-log` ID `17327381205` contains the real-source compiler transcript. The three WINAPI translation units compiled and the full configured build produced the executable. GNU17 was present in the Makefile and every compiler invocation.
+
+## Cross-line exact-HEAD receipt audit (2026-12-19 21:06 Europe/Rome)
+
+The following file blobs were re-fetched from each current branch HEAD. The three counts refer to literal `ATOMIC_VAR_INIT` occurrences in the respective source file. GNU17 is checked in the branch's `Makefile`.
+
+Canonical LINE 6 source postimages:
+- `winapi/src/wprivate.c` `f67914ff004b5f03194bae2821c8b6cb22619736` (0 occurrences), owner commit `624ff81ea3097e81bac4f323f5ebc70f6e49a764`.
+- `winapi/src/wshmem.c` `e7cd19c8fd7c753197816ee515cb33788886ea09` (0 occurrences), owner commit `9d5eb093b03b5799925f983f457ea2c44f8f4807`.
+- `winapi/src/wthreads.c` `495644b50283d1748dbb3ee4f7b06bc3a8d11a52` (0 occurrences), owner commit `9d5eb093b03b5799925f983f457ea2c44f8f4807`.
+Canonical GNU17 Makefile postimage `f24496f93175781068c56a853f49b86f5e005f5c`; some branches use byte-distinct Makefiles that were checked to contain `-std=gnu17`.
+
+| Current FloppyC branch | Exact HEAD SHA | Makefile GNU17 | wprivate / wshmem / wthreads blobs | ATOMIC_VAR_INIT counts | R3 exact-HEAD |
+|---|---|---|---|---|---|
+| `ci/line0-phase2-fcpi-intake` | `9eb56275f52fccb2690a6ee8ac7d64c1bc7d3491` | YES | canonical / canonical / canonical | 0 / 0 / 0 | PASS [50531079211](https://github.com/gattomarcomix/FloppyCert/actions/runs/50531079211) |
+| `ci/group-a-core-executors` | `d8499164297a87c8945b9aad40b81d9f0d188902` | YES | canonical / canonical / canonical | 0 / 0 / 0 | PASS [50531062403](https://github.com/gattomarcomix/FloppyCert/actions/runs/50531062403) |
+| `ci/group-b-platform-native` | `5d3b21dccb9979c6c7d0daf3532e5f5282867b41` | YES | canonical / canonical / canonical | 0 / 0 / 0 | PASS [50531068257](https://github.com/gattomarcomix/FloppyCert/actions/runs/50531068257) |
+| `ci/group-c-abi-ffi` | `70ac00b17f6b2b7c404c67489dcdc95f7847e25e` | YES | canonical / canonical / canonical | 0 / 0 / 0 | PASS [50531073707](https://github.com/gattomarcomix/FloppyCert/actions/runs/50531073707) |
+| `line/1-core` | `01c5c2d52e5eda9ada396b6289e718d63b3ece82` | YES | canonical / canonical / canonical | 0 / 0 / 0 | NOT_RUN |
+| `line/2-bytecode` | `b0b3e35e03cc3396e72409023ae68cf21a40a3f0` | YES | canonical / canonical / canonical | 0 / 0 / 0 | NOT_RUN |
+| `line/3-runtime` | `fa12985ed0f6f7535f3ea9aa62ba3ed594fab8a1` | YES | canonical / canonical / canonical | 0 / 0 / 0 | NOT_RUN |
+| `line/4-linear` | `20606292bd9f3671987d4967cb5d74f78ee3166c` | YES | canonical / canonical / canonical | 0 / 0 / 0 | NOT_RUN |
+| `line/5-posix` | `2297364726c78253e3460a84eab39bac0e23d945` | NO | canonical / byte-distinct / canonical | 0 / 0 / 0 | NOT_RUN |
+| `line/6-winapi` | `aecc3ff257090b871d9ccdd8e3217eb025ed8e34` | YES | canonical / canonical / canonical | 0 / 0 / 0 | NOT_RUN |
+| `line/7-docs` | `c84014d1fc8f5df7194f491f343bc62a58adf530` | YES | canonical / canonical / canonical | 0 / 0 / 0 | NOT_RUN; FloppyC dispatch failed before R3 |
+| `plan/001-a-linear` | `fde2a52707f68a2ae87986103db3f67b952ed77f` | YES | canonical / canonical / canonical | 0 / 0 / 0 | NOT_RUN |
+| `plan/001-b-jsonb100` | `a6e17e58f59f625a3ef614da1c882c93846cdbea` | YES | canonical / canonical / canonical | 0 / 0 / 0 | NOT_RUN |
+| `plan/001-c-abi-ffi` | `0fd84035b52f0a4ce562a899276248c383bdb23d` | YES | canonical / canonical / canonical | 0 / 0 / 0 | NOT_RUN |
+| `plan/001-d-certification` | `4186c5a51e6f91352e1476cb2d8353390594a00d` | YES | reported complete by owner; awaiting independent re-fetch in this pass | 0 / 0 / 0 per owner receipt | NOT_RUN |
+
+LINE 5 is the only inspected active line branch missing GNU17. Its `wshmem.c` is a distinct byte-level postimage but has zero deprecated initializers; do not overwrite it blindly. LINE 5 owner must add GNU17, prove the distinct implementation's semantic equivalence to the LINE 6 correction or explain its deliberate alternative, publish a new SHA and request exact-SHA R3. Its POSIX host runtime gaps remain independent.
+
+LINE 7 has all four source prerequisites but its FloppyC dispatch workflow failed before R3: run [50529803753](https://github.com/gattomarcomix/FloppyC/actions/runs/50529803753), exact source SHA `c84014d1...`; job log was unavailable (404), so the failure cause is NOT_VERIFIED. No FloppyCert R3 exists for that SHA. Diagnose dispatch infrastructure without misclassifying it as a source/build FAIL.
+
+PLAN 001.D's four-file receipt exists in FloppyChat; re-fetch all four blobs at exact current HEAD before upgrading this row from owner-reported to independently verified.
+
+## Current decision
+
+- Four exact-SHA R3 PASS results above establish the first real GCC 15.2 compile candidates on the three federated integration groups and LINE 0 intake.
+- The other current line/plan heads remain NOT_RUN until their own exact-SHA R3 appears. No result is transferable across branches or SHAs.
+- Group B's independent FCPI 8/8 job on SHA `5d3b21dccb9979c6c7d0daf3532e5f5282867b41` did not execute its steps: FloppyC run [50530360229](https://github.com/gattomarcomix/FloppyC/actions/runs/50530360229) failed before steps. FCPI therefore remains BLOCKED/NOT_RUN, not PASS or source FAIL.
+- R3 PASS is only the first compiler gate. FULL/LIGHT/ABI/SQLite/SAN, POSIX and other unit-specific gates remain separate. GCC 14.2 is optional compatibility evidence under FCP v1.3, not a blocker solely because unavailable.
+- **NO_PROMOTION.** LINE 0 alone promotes. No NO_FP/token/tree claims. WIN034 and FFI030 separate. `sqlite3.c` and `.expect` untouched.
