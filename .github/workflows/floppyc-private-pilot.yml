@@ -9,7 +9,7 @@ concurrency:
 jobs:
   private-pilot:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout FloppyCert
         uses: actions/checkout@v4
@@ -56,6 +56,8 @@ jobs:
               meta=p.pack(source,package,key,sha)
               result=p.unpack(package,restored,key,sha,meta['ciphertext_sha256'])
               originals=p.files_from(source)
+              if len(originals) < 100:
+                  raise ValueError('BLOCKED_INCOMPLETE_SOURCE: fewer than 100 files')
               recovered=p.files_from(restored)
               if meta['files']!=result['files'] or len(originals)!=len(recovered):
                   raise ValueError('file count mismatch')
@@ -69,3 +71,23 @@ jobs:
                     'source_sha='+sha, 'files='+str(len(originals)),
                     'source_bytes='+str(sum(n for _,_,n in originals)))
           PY
+      - name: R3 - GCC real-source build
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "R3_SOURCE_SHA=$(git -C floppyc-real rev-parse HEAD)"
+          echo "R3_GCC_VERSION=$(gcc -dumpfullversion -dumpversion)"
+          echo "R3_MAKE_VERSION=$(make --version | head -n 1)"
+          cd floppyc-real
+          make clean
+          make -j2 all WITH_SQLITE=0 WITH_INIH=1 GCC_OPT=-O2 2>&1 | tee ../r3-build.log
+          test -s babyc
+          echo "R3_BUILD_PASS"
+      - name: R3 - Publish build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: floppyc-r3-build-log
+          path: r3-build.log
+          if-no-files-found: ignore
+          retention-days: 7
