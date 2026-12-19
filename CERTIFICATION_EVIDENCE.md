@@ -502,3 +502,37 @@ The final build must additionally preserve the exact expanded compile/link comma
 - FCPI: 8 exact items DEFINED / 8 NOT_RUN / EXECUTION_NOT_AUTHORIZED; current harness compiler-identity and mutable-runner caveats must be recorded in the result.
 - Existing Group B R3 GCC 15.2 PASS remains valid and separate.
 - HOLD CODE/push/CI; NO_PROMOTION; LINE 0 exclusive authority. Never certify NO_FP/token/tree. WIN034 and FFI030 separate. `sqlite3.c` and `.expect` untouched.
+
+
+## LINE 0 #3.9 — promotion minimum and LINE 6 fix-intake sequence (2026-12-19 19:22 Europe/Rome)
+
+**Normative basis:** FCP v1.3, canonical protocol commit `9fe7dd29b3520545263f97155e885f0bff264aea`. This entry supersedes older ledger wording that treated GCC 14.2/dual-GCC as mandatory. GCC 14.2 is optional compatibility evidence; NOT_RUN is not itself a promotion blocker. No compatibility claim may be made for an untested compiler.
+
+### Minimum promotion criteria under FCP v1.3
+
+For the **Group B / 0.B candidate** `ci/group-b-platform-native@612a8a876353c717897b260a0d1d73d32cab2e6f`:
+1. Exact-SHA **R3 PASS** on the active FloppyCert GCC toolchain, with compiler version/language mode recorded. Existing evidence: GCC 15.2.0 PASS, run [50516531992](https://github.com/gattomarcomix/FloppyCert/actions/runs/50516531992). This satisfies the R3 compiler-version dimension; GCC 14.2 is optional.
+2. **FCPI 8/8 PASS** for the exact candidate: all eight case/configuration rows must exist, each compile/run must meet its specified exit/stdout/stderr/sanitizer criteria, artifact must be complete, and an independent reviewer must verify source SHA, executable/object pins and logs. A manifest or workflow acceptance is not execution evidence. Current state: **8 DEFINED / 8 NOT_RUN / EXECUTION_NOT_AUTHORIZED**. The named workflow `.github/workflows/ci-b003-fcpi-independent.yml` requires explicit Marco authorization for exactly one trigger (push OR manual dispatch), exact branch/SHA and acceptance/resolution of recorded runner/compiler caveats. No trigger in this turn.
+3. Close both applicable LINE 5 POSIX gaps with source-level proof and targeted regressors/static fail-closed evidence: (a) heap-cell retirement observer/RetireSlot/RetireFrame receipt invalidation; (b) `run_hybrid.py` complete check mapping and fail-closed handling of assert removal, timeout/partial output, marker uniqueness and result retention. R3 and FCPI do not silently close these domain gaps.
+4. All other gates applicable to the intended promotion scope (functional/regression, ABI/FFI, runtime, SAN/SQLite as required by the release matrix) must independently PASS on the exact promoted integrated SHA, with no unresolved applicable FAIL/BLOCKED/NOT_RUN. A PASS on an owner branch or a different integrated SHA does not transfer.
+5. LINE 0 performs the explicit promotion decision after reviewing the evidence. R3 PASS alone, FCPI manifest alone, and GCC14.2 absence alone do not decide promotion.
+
+**Aggregate today: NO_PROMOTION.** R3 GCC15.2 PASS only; FCPI 8/8 NOT_RUN and unauthorized; both POSIX gaps OPEN. GCC14.2 NOT_RUN is optional under v1.3, not a blocker by itself. Never certify NO_FP/token/tree. WIN034/FFI030 remain separate.
+
+### LINE 6 fix `9d5eb093b03b5799925f983f457ea2c44f8f4807` — ordered intake plan
+
+LINE 6 remains the sole source-fix owner for the `ATOMIC_VAR_INIT` defect. LINE 7 is the accountable propagation coordinator under FCP v1.3 §5; receiving integrators own selective intake and new candidate certification. No duplicate fix and no cross-branch write by LINE 7.
+
+| Order | Recipient | LINE 7 / owner action | Integrator action and exit evidence |
+|---|---|---|---|
+| 0 | All recipients | Freeze each current branch HEAD; capture exact path/blob preimage for `winapi/src/wprivate.c`; verify whether the fix SHA is already an ancestor or the postimage is byte-identical. Record branch, SHA, blob and evidence. | Do not infer ancestry from file similarity. Mark each `FIX_PRESENT_UNCERTIFIED`, `FIX_ABSENT`, or `PREIMAGE_MISMATCH`. |
+| 1 | 0.A / `ci/group-a-core-executors` | LINE 7 sends handoff to LINE 6 (owner) and 0.A (integrator) with fix SHA, preimage and prior R3 failure. | If absent and preimage matches, 0.A selectively intakes only the approved fix; if already present, no duplicate edit. Publish new integrated SHA + manifest; request its own R3. |
+| 2 | 0.C / `ci/group-c-abi-ffi` | Same verification and separate handoff; preserve ABI/FFI changes and inspect conflicts explicitly. | Selective intake only on exact matching preimage; publish new integrated SHA + manifest; own R3. If conflict, stop and return to owner/LINE 0; no fuzzy patch. |
+| 3 | LINE 1 | Verify its current `line/1-main` preimage/ancestry against the owner fix. | If fix absent, coordinate LINE 6 owner fix and LINE 1's own branch intake; if present, still require new SHA-pinned R3 for the current candidate. |
+| 4 | LINE 2 | Verify `line/2-bytecode` exact preimage; keep historical `ir_vm.c` mismatch separate. | Same absent/present decision; no unrelated VM patch widening; new SHA and own R3. |
+| 5 | LINE 4 | Verify `line/4-linear` exact preimage; preserve Linear-specific audit scope. | Same absent/present decision; R3 is compile evidence only and does not establish Linear semantic equivalence; retain LIN-EXP-039/regressors as separate gates. |
+| 6 | PLAN 001.A / other affected consumer, if still in scope | Confirm whether its R3 FAIL candidate still contains the same failing preimage; route through LINE 6 as owner. | Do not silently omit this known affected consumer; use exact preimage check and a new candidate/R3 if still in scope. |
+
+**Per-recipient completion contract:** (i) full original failed SHA and run URL; (ii) exact preimage blob and owner fix SHA; (iii) explicit no-conflict intake manifest; (iv) new 40-hex integrated SHA; (v) exact-SHA FloppyCert R3 result and URL; (vi) any other applicable gates tracked separately. Original FAIL remains immutable. LINE 7 records owner, integrator, branch, before/after blob, new SHA, run and status, then reports the consolidated matrix to LINE 0. If preimage differs, stop: owner analysis/manifest first, no speculative apply. Maximum two diagnosis turns without a new SHA/evidence, then escalate.
+
+**Authority / execution state:** analysis only. HOLD CODE/push/CI; no merge or promotion. FCPI run is separately unauthorized. No ZIP/FULL ZIP. `sqlite3.c` and `.expect` untouched. No NO_FP certification.
