@@ -29,6 +29,14 @@ R3 workflow source revision: `438920f1ef8b3484426738b9e7570519d93faa51`. Observe
 
 A narrow source correction and an explicit GNU17 build-mode change have been prepared separately and statically integrated by their respective owners. **The corrected candidate has not yet passed either compiler build.** No inferred PASS, no promotion, and no blending of unrelated runtime/ABI/native-platform gates.
 
+## R92 — R3 follow-up gate ordering (2026-12-19)
+
+- Independent static audit found four further uses of the deprecated atomic initializer macro in two native-platform source files. Status: **R3_BLOCKED_ADDITIONAL_ATOMIC_INIT_SITES**. This is static evidence, not a new GCC execution result.
+- The previously statically integrated intermediate candidate is **not the final R3 build candidate** and must not be certified as such. Its dual-GCC build remains **NOT_RUN**.
+- Owner order: native-platform source owner completes the separately assigned narrow follow-up; group integrator independently reviews and incorporates it into a new immutable candidate; only then run independent clean GCC 14.2 and GCC 15.2 builds on that SAME candidate, with compiler versions, exact flags, source/workflow revisions and run/job/artifact evidence recorded in authorized channels.
+- Historical R3 GCC 15.2 failure remains **BUILD_FAIL**. The future candidate is **BUILD_NOT_RUN** until actual independent evidence exists. No promotion; LIGHT/FULL/ABI/SQLite/SAN remain separate NOT_RUN gates.
+- This public delta intentionally omits private source code, repository-specific candidate identifiers, credentials and decrypted material. WIN034 and FFI030 remain separate.
+
 ## Acceptance and evidence boundaries
 
 1. Preserve exact immutable source/workflow identifiers, run/job/artifact references, compiler version, relevant flags, runner image and first diagnostic in the authorized evidence channel.
