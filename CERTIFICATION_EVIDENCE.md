@@ -10,3 +10,14 @@
 - **Global gates unchanged:** Marco A/B/C on staged `cce81837` **PENDING**; candidate unreferenced; GCC 14.2/15.2 **NOT_RUN**; **NO_PROMOTION**. WIN034 and FFI030 separate; FCPI 8/8 independent. No code, push, CI, tests, ZIP, or protected oracle edits.
 
 **R95 status: STATIC_DELTA_RECORDED / LINEAR_EQUIVALENCE_NOT_ESTABLISHED / POSIX_HEAP_AND_RUNNER_GAPS / ABI_CLEANUP_BLOCKED / CALLEE_LIFETIME_HOLD / A021_PROVENANCE_BLOCKED / B011_NO_FP_HOLD / DUAL_GCC_NOT_RUN / NO_PROMOTION.**
+
+
+## R103 — federated static delta index (2026-12-19 16:54 Europe/Rome)
+
+- PLAN 002.B R103 `30c402674fcfa24b850b582fdbe2e6b78062baaf`: POSIX heap-cell observer chain does not locally handle RetireFrame/RetireSlot; prior observer lifetime/coverage not proven. Hybrid runner has missing timeout capture, marker uniqueness and fail-closed behavior; no evidence transfer. Candidate `cce81837` remains unreferenced.
+- LINE 6 R80 `07ad8335b8d14baf03b504835c580e429999fc3f`: restore callee helpers are void; no reliable completion receipt; E1 cannot be inferred from attempted cleanup. E3 ownership remains unproven; N1–N3 NOT_RUN.
+- PLAN 002.A R105 `0acc25b1ee92d3b1a9ed12d823ff90b9d8ce14c2`: five VM preimages yield four matches and one ir_vm.c mismatch; Night1556 R48 remains draft/HOLD; external asset and trigger prerequisites open.
+- PLAN 002.C R78 `2537c22ccd597e71cf65e73c1a91d33d4a123c89`: cleanup outcome not propagated consistently across ordinary, transferred-root and longjmp paths; blocker open.
+- PLAN 001.A R77 `e80e7269007519dff7474bbd470cfb161624792d`: five Linear files differ from candidate; semantic equivalence not established. PLAN 001.B R88 `e46eae1c51675cf0e1cac7fb5d19ec84c9e62e65`: B011 caller inventory incomplete; NO_FP remains HOLD/NOT_CERTIFIED. PLAN 001.C R63 `e0f3d9a01b57aa888f2fe0ff265cb1dadc00c86b`: ABI callee/ValueType lifetime pin unproven. PLAN 001.D R95 `5591b0f62fc6d645e32713119d4b90120619d8c1`: consolidates these independent holds.
+- LINE 5 R73 `827c2d7f20de51658740aaa3568bc1904fac3be4`: POSIX qualification gates updated; no runtime qualification inferred. LINE 4 R80 `02adf2a92fedc1c4377b3ea296fc8fce4600ff4b`: five Linear module static audit. LINE 2 R68 `1fdeeabefb2cfe55e2a5fce40d8fe7b4775ba6f0`: VM preimage mismatch blocks intake. LINE 3 R50 `6168ca2c5fc1b75caab5a17afbe6c6a1ba0d92e3`: TLS poison-order and ABI lifetime hot-path audit. LINE 7 R9 `e70d5e1b84e12dfbdd71f280fb4dc07492f6a833`: federated readiness delta.
+- Marco A/B/C for push-triggered candidate `cce81837` remains **PENDING**. HOLD push/ref update/CODE/CI on FloppyC. GCC 14.2/15.2 **NOT_RUN**; **NO_PROMOTION**. NO_FP HOLD/NOT_CERTIFIED. FCPI 8/8 independent. WIN034 and FFI030 separate.
