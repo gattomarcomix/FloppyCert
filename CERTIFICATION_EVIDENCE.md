@@ -158,3 +158,12 @@ The earlier LINE 0.A `7dc13bed4505532647a88597d9575700a3403e9a` and LINE 0.C `67
 - LINE 0.A `7dc13bed...` and LINE 0.C `670aa96c...` remain prior immutable FAIL/TRIAGE. No new R3 result for either SHA was found in the inspected latest run history.
 
 **Decision:** **NO_PROMOTION** until consolidated exact-candidate evidence is green **and** dual-GCC 14.2/15.2 PASS is acquired. Dual-GCC remains NOT_RUN. Never certify NO_FP/token/tree. WIN034 and FFI030 separate. LINE 0 retains exclusive promotion authority. No CODE, CI, merge or ZIP by coordinator; `sqlite3.c` and `.expect` untouched.
+
+
+## PLAN 001.A — exact branch R3 result (2026-12-19 18:16 Europe/Rome)
+
+- Source repository/branch/SHA: `gattomarcomix/FloppyC`, `plan/001-a-linear`, `42f874237405e8575b60311cdca77a39cf42506a`.
+- Gate: `R3_GCC_BUILD`; status: **FAIL**; run [50509138641](https://github.com/gattomarcomix/FloppyCert/actions/runs/50509138641). Workflow display title pins the exact candidate SHA; FloppyCert workflow head SHA is its own workflow commit, not the source SHA.
+- Steps: checkout and SHA identity PASS; encrypt/decrypt real-source roundtrip PASS; R3 GCC build FAIL; diagnostics artifact uploaded [17317359403](https://github.com/gattomarcomix/FloppyCert/actions/runs/50509138641/artifacts/17317359403).
+- First blocking diagnostic: `winapi/src/wprivate.c:10:47`, `ATOMIC_VAR_INIT` implicit declaration and non-constant initializer; make exit 2. Same shared root cause already assigned to **LINE 6**; exactly one corrective owner. PLAN 001.A does not edit the owner file. Request LINE 6 to confirm/fix on its own branch and publish a new SHA+manifest referencing failed SHA/run; then poller retests new SHA. Integrated retest responsibility remains with LINE 0.B.
+- This is PLAN 001.A SHA, not the separate 0.B candidate `612a8a87...`; neither result transfers. Dual-GCC 14.2/15.2 NOT_RUN; five-blob semantic equivalence NOT_ESTABLISHED; A021 L1 blocked; L2/L4 NOT_RUN; L3/L5 blocked. NO_PROMOTION; LINE 0 exclusive authority. Never certify NO_FP/token/tree. WIN034/FFI030 separate; sqlite3.c/.expect untouched.
