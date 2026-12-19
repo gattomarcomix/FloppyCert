@@ -323,3 +323,43 @@ S0 exact identity/dependency closure and all allocation owners; S1 token/registr
 - **PLAN 001.B** exact B011 SHA `d3919df7aad0dc349d6940552260e5498dbfff98`: **BLOCKED_PUBLISH (UNKNOWN)** per coordinator input; R3 NOT_RUN, no matching exact-SHA run. FloppyChat `96a62403c9adbab97d8a91318debd884344c8fbb` records decision pending / R46 HOLD CODE. Group B PASS does not transfer; never certify NO_FP.
 
 **Aggregate:** **NO_PROMOTION**. Required: same-candidate GCC 14.2 **and** GCC 15.2 PASS, plus independent FCPI 8/8 manifest and review. Group B 0.B is GCC 15.2 R3 PASS only; GCC 14.2 NOT_RUN; FCPI 8/8 NOT ESTABLISHED. Historical FAILs (0.A, 0.C, LINE 1, LINE 2, LINE 4, PLAN 001.A) remain exact-SHA FAIL until each gets authorized owner fix, new SHA and own R3. LINE 0 alone owns promotion. Never certify NO_FP/token/tree. WIN034/FFI030 separate. `sqlite3.c` and `.expect` untouched. No CODE/CI/merge/ZIP in this turn.
+
+
+## PLAN 002.B #3.8 — consolidated R3 / optional GCC 14.2 / independent FCPI manifest / POSIX alignment (2026-12-19 19:05 Europe/Rome)
+
+**Protocol precedence:** Federated Rev. 2 remains the project governance layer. The currently canonical FloppyCert protocol is **FCP v1.3**, blob `9fe7dd29b3520545263f97155e885f0bff264aea`; it supersedes the earlier v1.1 text. In particular, v1.3 §6 states that the active runner's recorded GCC version/language mode is sufficient for the compiler-version dimension of R3; GCC 14.2/dual-GCC is an optional compatibility extension and is not, by itself, a promotion blocker. Do not silently apply the older R91 dual-GCC admission rule as mandatory after v1.3.
+
+### Exact candidate R3
+- Source: `gattomarcomix/FloppyC`, branch `ci/group-b-platform-native`, SHA `612a8a876353c717897b260a0d1d73d32cab2e6f` (current branch HEAD at inspection).
+- **R3 PASS**, run [50516531992](https://github.com/gattomarcomix/FloppyCert/actions/runs/50516531992), job `155872202070`; exact `R3_SOURCE_SHA` verified, source roundtrip and real-source build passed; GCC 15.2.0, `-std=gnu17 -Wall -O2`. This remains R3 only, not FCPI, runtime, SAN, WIN034 or FFI030.
+
+### GCC 14.2 explicit compatibility extension — NOT_RUN / OPTIONAL
+- No GCC 14.2 result exists for this SHA. If Marco explicitly wants the compatibility extension, use the same immutable source SHA and a **version-pinned toolchain**, not ambient `ubuntu-latest` GCC. Require a runner/container image pinned by immutable digest (or exact distro package version and repository snapshot), explicit `gcc-14` compiler path, assert `gcc-14 -dumpfullversion -dumpversion = 14.2.0`, record `make --version`, effective `-std=gnu17 -O2` compile command, source SHA, image/package provenance, exit status, complete log and artifact. The existing R3 workflow `.github/workflows/floppyc-private-pilot.yml` blob `1dc604184c355449931668a1a0dbf1d41f1306a6` uses `ubuntu-latest` and ambient `gcc`; it is not evidence of GCC 14.2. Do not edit/run a workflow or dispatch without separate authorization. Under current FCP v1.3 this test is optional compatibility evidence, not a mandatory promotion gate.
+
+### Independent FCPI 8/8 manifest — defined, NOT_RUN
+- Candidate contains workflow `.github/workflows/ci-b003-fcpi-independent.yml`, blob `f8ade8d20a7a6c164fca64e200fb70c570c5bcf5`, and replay harness `verification/fci_b003/replay_host_terminal_components.py`, blob `99f80cb8d229f572db87b1b28c3ddd4f20ec2172`.
+- Static contract: four original host cases `3938`, `3943`, `3949`, `3977` are each replayed once in Release and once in strict ASan+UBSan; this defines eight case/configuration results. Harness pins the built `babyc` SHA and all 116 object hashes, requires `picoc.o`, builds each host case with `gcc -std=gnu11`, records compile/run logs and `results.json`, and fails unless each process returns 0, stdout matches the expected oracle bytes (or `PASS\\n` if no oracle exists), and stderr is empty. Strict SAN uses `-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -fno-pie -no-pie`.
+
+| FCPI item | Profile | Case/source | Source blob | Expected acceptance | Current status |
+|---|---|---|---|---|---|
+| 1 | Release | 3938_shared_journal_rollback_suffix.c | `e41a28bfeddc249b019597cde0449cbd0d2eb82c` | compile/run rc=0; stdout matches pinned .expect; stderr empty | NOT_RUN |
+| 2 | Release | 3943_shared_journal_rebind.c | `3ce2547de514d9ea603c355ee06434d499066b63` | same | NOT_RUN |
+| 3 | Release | 3949_shared_journal_refresh.c | `a8db87cd7a150ab0aaf357246e1bfd50f90ffe24` | same | NOT_RUN |
+| 4 | Release | 3977_compiled_terminal_arms.c | `0d946be2caebfd0c12668675f1de13ec8d199328` | compile/run rc=0; stdout exactly `PASS\\n`; stderr empty (no .expect in tree) | NOT_RUN |
+| 5 | Strict ASan+UBSan | 3938_shared_journal_rollback_suffix.c | `e41a28bfeddc249b019597cde0449cbd0d2eb82c` | same oracle; no sanitizer report; rc=0 | NOT_RUN |
+| 6 | Strict ASan+UBSan | 3943_shared_journal_rebind.c | `3ce2547de514d9ea603c355ee06434d499066b63` | same oracle; no sanitizer report; rc=0 | NOT_RUN |
+| 7 | Strict ASan+UBSan | 3949_shared_journal_refresh.c | `a8db87cd7a150ab0aaf357246e1bfd50f90ffe24` | same oracle; no sanitizer report; rc=0 | NOT_RUN |
+| 8 | Strict ASan+UBSan | 3977_compiled_terminal_arms.c | `0d946be2caebfd0c12668675f1de13ec8d199328` | stdout exactly `PASS\\n`; no sanitizer report; rc=0 | NOT_RUN |
+
+- Oracle blobs for cases 3938/3943/3949 are respectively `5d228ce4126a0e0d2858fac151f17ecdf6f2b5d5`, `76633e585c1e9a1b11088018a709341905c11918`, `5af37fb48162e7d16e69e3c11f0508327f695618`; harness reads but does not modify them. The 3977 case has no .expect and uses the harness fallback `PASS\\n`. No protected file was modified.
+- Workflow statically selects `ubuntu-24.04` and explicit `gcc-13 -std=gnu11` for both builds, uploads evidence even on failure. Workflow trigger includes push to `ci/group-b-platform-native` and manual dispatch; therefore **HOLD** any ref update/push or manual run until explicit CI authorization. No workflow was run in this turn. A future result is FCPI PASS only if all eight rows PASS for this exact source SHA and the artifact independently verifies source/binary/object identity and complete logs. The manifest is not a result.
+
+### POSIX alignment — LINE 5 latest static handoff
+- LINE 5 handoff commit `9d362b0008074af73042b5a9a05c45c9c171e251` (FloppyChat) identifies two exact candidate gaps on Group B SHA `612a8a87`:
+  1. `posix/posix_process_heap_cell.inc`: candidate blob `fff6ea05980a1e8fecd16c58dfd47f28666e35a4` vs baseline `b74a69123c211d436328fc77a77f6955f52a5f9b`; missing `BpComposedCellRetire` and local receipt invalidation on RetireSlot/RetireFrame. Need owner proof that omitted retirement events cannot leave live receipts, or targeted regressors for slot/frame/global retirement, consume/restore, repeated retirement and observer-chain cleanup.
+  2. `verification/posix014r4/run_hybrid.py`: candidate blob `3d4f500ee37466da3e5c66e28a589884a7253c22` vs baseline `5790d932a00949d478c631fabf135b0e07de2acb`; 152 vs 189 checks unexplained, assert-based checks vulnerable under `python -O`, timeout partial-output retention and exact unique success-marker contract absent. Need complete check mapping and static fail-closed review of compile/I/O/timeout paths, marker uniqueness, rc=124/partial output and RESULTS.json retention.
+- `posix_unistd.c` blob `283a0786...` and `posix_pthread.c` blob `574ba55b...` match baseline byte-for-byte; only file-local observations on those files are reusable. LINE 5 R3 PASS is a separate SHA and does not close either Group B POSIX gap. Both remain OPEN; no runtime claim.
+
+### Federated disposition
+- LINE 0 / 002.A / 002.C: Group B status is `R3_GCC15.2_PASS / GCC14.2_OPTIONAL_NOT_RUN / FCPI_8_ITEMS_DEFINED_NOT_RUN / POSIX_2_GAPS_OPEN`. Share R3 as exact-SHA evidence only; do not transfer it to other branches or gates.
+- WIN034 and FFI030 separate. Never certify NO_FP/token/tree. **NO_PROMOTION**; LINE 0 alone decides. HOLD CODE/push/CI absent explicit authorization. `sqlite3.c` and `.expect` untouched.
