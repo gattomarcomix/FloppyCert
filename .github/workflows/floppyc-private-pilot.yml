@@ -18,6 +18,7 @@ jobs:
         run: python3 -m pip install --user 'cryptography>=43,<48'
       - name: Download, authenticate and unpack real FloppyC package
         env:
+          FLOPPYC_AUTH: ${{ secrets.FLOPPYC }}
           PACKAGE_URL: ${{ secrets.FLOPPYC_PILOT_PACKAGE_URL }}
           PACKAGE_SHA256: ${{ secrets.FLOPPYC_PILOT_PACKAGE_SHA256 }}
           PACKAGE_KEY_HEX: ${{ secrets.FLOPPYC_PILOT_KEY_HEX }}
@@ -33,6 +34,8 @@ jobs:
               if not value or (pattern and not re.fullmatch(pattern,value)):
                   raise SystemExit('BLOCKED_DELIVERY_CONFIG: '+name)
               return value
+          if os.environ.get('FLOPPYC_AUTH')!='FLOPPYC':
+              raise SystemExit('BLOCKED_AUTHORIZATION: FLOPPYC marker missing or invalid')
           url=require('PACKAGE_URL')
           if not url.startswith('https://'):
               raise SystemExit('BLOCKED_DELIVERY_CONFIG: HTTPS required')
