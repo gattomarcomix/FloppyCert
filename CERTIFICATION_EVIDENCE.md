@@ -636,3 +636,26 @@ R3 on new SHA `ca5ff8b49ebc49d7d05cb16a8e1922cd28d7b3cb`: NOT_RUN at this ledger
 Root blocker is now isolated from the source/compiler-mode correction: FloppyC private-repository Actions jobs are failing before runner assignment/steps, while FloppyCert public runner R3 works. FCP v1.3 assigns infrastructure triage to LINE 0; Group B has corrected the only static GNU11/GNU17 mismatch found in its FCPI execution path. Next viable route to execute 8/8 is an authorized FloppyCert-hosted FCPI workflow that checks out the exact private source SHA and runs the existing Release+strict-SAN replay, or restoration of FloppyC Actions runner allocation. No such hosted FCPI workflow is currently evidenced as implemented; do not claim the gate is unblocked.
 
 No `.expect`/`sqlite3.c` changes, no NO_FP certification, WIN034/FFI030 separate, no promotion; LINE 0 alone.
+
+## PLAN 002.A CI-A006 — R28 checkpoint accounting and exact-SHA candidate register (2026-12-19 20:18 UTC)
+
+### Previous candidate R3 receipt
+- Group A branch `ci/group-a-core-executors`, source SHA `d8499164297a87c8945b9aad40b81d9f0d188902`: **R3 PASS**, exact candidate recorded in job environment as `CANDIDATE_SHA=d849916...`; FloppyCert run [50531062403](https://github.com/gattomarcomix/FloppyCert/actions/runs/50531062403).
+- Inspected job log: candidate SHA validation, private FloppyC checkout, checked-out SHA identity, encrypted package roundtrip and real-source GCC build all succeeded. Build command contains `gcc -std=gnu17 -Wall -O2`; terminal marker `R3_BUILD_PASS`. Artifact ID `17326787495`, SHA256 `223e37c29c779ab3ee1798e43229490de42c807688569be46535b1e422106b81`.
+- The four first-build prerequisites were re-fetched at the next Group A candidate too (see below); the prior PASS remains immutable and scoped only to d849916.
+
+### New Group A source candidate
+- Branch `ci/group-a-core-executors`; parent `d8499164297a87c8945b9aad40b81d9f0d188902`; new commit/source SHA `09f07ab3bfe12a9cd0f63bf1626858127e4344fa`.
+- Commit: https://github.com/gattomarcomix/FloppyC/commit/09f07ab3bfe12a9cd0f63bf1626858127e4344fa
+- Two paths only:
+  - `ir_lin_light.c`, blob `a018e17d02e990db3b7968d128651ab13619e76e`: under `BABYC_LIN_EXP_039_CPU_PROBE`, time recursive continuation snapshot save separately from dispatcher time; also account Resume continuation save and dispatcher completion separately. Checkpoint counter now covers restore + both save paths, while dispatcher counter excludes snapshot save. Normal builds are unchanged because instrumentation remains macro-guarded.
+  - `.github/workflows/lin-exp-039-r28-cpu.yml`, blob `0f533831152c359f8080ac394bdb7e40420f286b`: retain manual dispatch and add path-filtered push trigger on Group A branch for `ir_lin_light.c`, `Makefile`, and the workflow itself, so changes to the measured code cannot silently skip the R28 probe gate.
+- Four canonical prerequisites re-fetched at new exact SHA: Makefile `f24496f93175781068c56a853f49b86f5e005f5c` (GNU17 present); wprivate `f67914ff004b5f03194bae2821c8b6cb22619736` (0 ATOMIC_VAR_INIT); wshmem `e7cd19c8fd7c753197816ee515cb33788886ea09` (0); wthreads `495644b50283d1748dbb3ee4f7b06bc3a8d11a52` (0).
+- Exact-SHA R3 for `09f07ab3...`: **NOT_RUN** at ledger update; no FloppyCert run found for workflow_dispatch, push or schedule. Do not inherit d849916 PASS.
+
+### GitHub Actions evidence for new source SHA
+- Push-triggered LIN-EXP-039 R28 run [50534849982](https://github.com/gattomarcomix/FloppyC/actions/runs/50534849982), head SHA `09f07ab3...`: job `cpu-phases` failed before any step; Actions API reports `steps=[]`, no runner name/logs. Classify `BLOCKED_EXECUTION_ENVIRONMENT / NO_STEPS`, **not** R28 source/test FAIL. No timing or SAN assertions executed.
+- Same push generated six other historical Group A workflows, runs [50534849896](https://github.com/gattomarcomix/FloppyC/actions/runs/50534849896), [50534849864](https://github.com/gattomarcomix/FloppyC/actions/runs/50534849864), [50534849824](https://github.com/gattomarcomix/FloppyC/actions/runs/50534849824), [50534849826](https://github.com/gattomarcomix/FloppyC/actions/runs/50534849826), [50534849924](https://github.com/gattomarcomix/FloppyC/actions/runs/50534849924), [50534849890](https://github.com/gattomarcomix/FloppyC/actions/runs/50534849890). Each job likewise reports no steps; failures are not source diagnostics and must not be triaged as compiler/test FAILs.
+- This confirms FloppyC Actions execution environment remains blocked at job startup. R3 remains available on FloppyCert's independent public runner, but the new SHA has not yet been polled/certified.
+
+Status: `d849916 R3_PASS`; `09f07ab3 R3_NOT_RUN`; `R28_BLOCKED_NO_STEPS`; source candidate committed and manifest verified; no promotion. No .expect/sqlite3.c changes; no NO_FP; WIN034/FFI030 remain separate; LINE 0 alone promotes.
