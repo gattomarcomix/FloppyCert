@@ -1,0 +1,24 @@
+name: FloppyCert federated source poller
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: floppycert-federated-poller
+  cancel-in-progress: false
+jobs:
+  discover-and-dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Discover FloppyC branches and request SHA-pinned R3
+        env:
+          FLOPPYC_REPO_TOKEN: ${{ secrets.FLOPPYC_REPO_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/federated_poller.py
