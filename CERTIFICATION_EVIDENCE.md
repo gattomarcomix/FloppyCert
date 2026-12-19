@@ -73,6 +73,14 @@ A narrow source correction and an explicit GNU17 build-mode change have been pre
 - Separate Linear and POSIX teams have issued static transferability/evidence-reuse audits. Those do not establish runtime equivalence or FCPI 8/8 acceptance and must remain independent of the R3 compiler gate.
 - Next action remains an explicit owner decision on the push-trigger consequence, followed by authorized publication and independent clean **GCC 14.2 and GCC 15.2** builds on the SAME immutable candidate. **DUAL_GCC_NOT_RUN / NO_PROMOTION**; WIN034 and FFI030 separate.
 
+## R98 — independent readiness and NO_FP hold (2026-12-19)
+
+- Native group integrator R97 consistency review **PASS_STATIC**; A/B/C owner handoff ready, but **no decision authorized** and the corrected candidate remains unreferenced. Push-trigger decision remains a prerequisite to any controlled publication.
+- Separate executor-group Night1556 static three-way path audit: **32 clean additions / 0 direct path conflicts within the scoped 32 files**. This does not resolve other pull-request conflicts, runtime dependencies or certification.
+- Native TLS E2 fatal callback notification is **conditional on the existing armed recovery path**; E3 terminal transaction owner is **UNPROVEN** across multiple files. No TLS runtime certification or negative-test PASS is implied.
+- Separate NO_FP ABI mapper R84/R85: proposed one-hunk guard **NOT_APPLIED**, reverse include/caller closure **INCOMPLETE**, decision **PENDING**, R46 **HOLD**. **NO_FP MUST NOT BE CERTIFIED** on static proposal or partial caller inspection.
+- **DUAL_GCC_14_2_15_2_NOT_RUN / NO_PROMOTION**. FCPI 8/8 independent; WIN034 and FFI030 separate. Historical R3 BUILD_FAIL remains unchanged.
+
 ## Acceptance and evidence boundaries
 
 1. Preserve exact immutable source/workflow identifiers, run/job/artifact references, compiler version, relevant flags, runner image and first diagnostic in the authorized evidence channel.
