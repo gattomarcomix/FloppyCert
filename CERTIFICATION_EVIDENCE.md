@@ -167,3 +167,26 @@ The earlier LINE 0.A `7dc13bed4505532647a88597d9575700a3403e9a` and LINE 0.C `67
 - Steps: checkout and SHA identity PASS; encrypt/decrypt real-source roundtrip PASS; R3 GCC build FAIL; diagnostics artifact uploaded [17317359403](https://github.com/gattomarcomix/FloppyCert/actions/runs/50509138641/artifacts/17317359403).
 - First blocking diagnostic: `winapi/src/wprivate.c:10:47`, `ATOMIC_VAR_INIT` implicit declaration and non-constant initializer; make exit 2. Same shared root cause already assigned to **LINE 6**; exactly one corrective owner. PLAN 001.A does not edit the owner file. Request LINE 6 to confirm/fix on its own branch and publish a new SHA+manifest referencing failed SHA/run; then poller retests new SHA. Integrated retest responsibility remains with LINE 0.B.
 - This is PLAN 001.A SHA, not the separate 0.B candidate `612a8a87...`; neither result transfers. Dual-GCC 14.2/15.2 NOT_RUN; five-blob semantic equivalence NOT_ESTABLISHED; A021 L1 blocked; L2/L4 NOT_RUN; L3/L5 blocked. NO_PROMOTION; LINE 0 exclusive authority. Never certify NO_FP/token/tree. WIN034/FFI030 separate; sqlite3.c/.expect untouched.
+
+
+## PLAN 001.C — exact-SHA R3 poll check and lifetime design delta (2026-12-19 18:20 Europe/Rome)
+
+- Source: `gattomarcomix/FloppyC`, branch `plan/001-c-abi-ffi`, exact SHA `af7f370e9ec0f4ea7376fef2f8637bb1d2f681ea` (still branch HEAD).
+- R3: **NOT_RUN**. Queried FloppyCert Actions runs for this exact SHA across `workflow_dispatch`, `push`, `schedule`, and `pull_request`; all returned zero matching runs. No run URL or diagnostic. Do not infer from owner or other candidate SHA. Existing ledger entry 102274bac3672eeca93041d7e0b760cf903404a4 remains accurate; this is a poll recheck, not a result change.
+- Dual-GCC 14.2/15.2: NOT_RUN. NO_PROMOTION; LINE 0 only. Never infer NO_FP/token/tree. WIN034/FFI030 separate.
+
+### ABI lifetime design (L1/L2 remain OPEN; HOLD CODE)
+
+LINE 3 R51 hot-path constraints are binding design inputs: no TLS lookup, atomics/RMW, mutex, allocation, scan, logging or per-ValueType barrier in instruction dispatch. Candidate overhead is one coalesced acquire/release per native invocation, with a cold deferred-reclaim path; no global/nonrecursive lock across native call; legal nested callbacks must remain supported. Zero-cost is NOT_PROVEN; callback-/native-call-heavy microbench, disassembly and deterministic counters required later.
+
+Tight dependent steps, not independently safe patches:
+- S0 identity/closure inventory: exact callee identity, full ArgTypes/RetType ValueType dependency closure, alias/shared ownership, every allocator and retirement path. Exit: each pointer has identified owner/generation. GAP: incomplete.
+- S1 invocation hold: one coalesced hold acquired in `ir_lin_exec.c` before metadata exposure; release only after native return and result/ownership/aggregate publication. GAP: no API/registry yet; release on nonlocal exits not specified.
+- S2 callee retirement: `variable.c` logical invalidation immediately, physical reclaim deferred until final hold release. GAP: all VariableFree paths and object identity/generation not closed.
+- S3 type retirement: `type.c` defers pinned ValueType and owned FnSigParams/dependency closure; final release drains exactly once. GAP: recursive/shared/derived ownership and shutdown not closed.
+- S4 unwind owner: identify exact cleanup owner and cover normal, ProgramFail, PlatformExit, longjmp and nested unwind with exactly-once release; no stack pointer survives longjmp. GAP: cleanup owner/sites not enumerated.
+- S5 static closure audit and independent regressors: nested legal callback; callee invalidation while held; TypeCleanup while held; normal return; ProgramFail/PlatformExit/longjmp; double/stale release; no UAF/leak and callback semantics preserved.
+
+S0 precedes S1-S3; S1 token contract precedes S2/S3; S4 must be designed with S1; S5 last. This is a multi-owner cross-file design (`ir_lin_exec.c`, `variable.c`, `type.c`, nonlocal cleanup owner), not yet decomposable into independently safe 1-file changes. Existing FnBind refs pin only interned rows; VmActiveExecutions selected guards are not a global pointee hold.
+
+STATUS: R3_NOT_RUN_EXACT_SHA / ABI_S0-S5_DESIGN_ONLY / L1-L2_OPEN / HOLD_CODE / NO_PROMOTION. No source changes, CI dispatch, push, merge or promotion; `.expect` and `sqlite3.c` untouched.
