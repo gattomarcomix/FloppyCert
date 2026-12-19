@@ -59,6 +59,13 @@ A narrow source correction and an explicit GNU17 build-mode change have been pre
 - Separate native TLS ownership audit: **OWNER_UNPROVEN**, outside R3 dual-GCC build certification. Do not mix with WIN034 or FFI030.
 - **Next gate:** owner decision, published immutable candidate, then independently authorized GCC 14.2 and GCC 15.2 clean builds on that same candidate. Until then **DUAL_GCC_NOT_RUN / NO_PROMOTION**. Historical R3 BUILD_FAIL unchanged.
 
+## R96 — decision hold and separate TLS evidence (2026-12-19)
+
+- Native group integrator published a **post-decision A/B checklist**, but the owner has **not selected A, B or C**. The previously audited candidate remains unreferenced; no authorized branch push, ref update, code change or CI execution is claimed.
+- Dual GCC 14.2/15.2 on the corrected candidate: **NOT_RUN**. An independent clean build PASS from both compilers on the same published revision remains mandatory before R3 promotion.
+- Separate native TLS destructor-transaction investigation: **OWNER_UNPROVEN / BLOCKED_INTERFACE**; negative regressors **N1–N3 NOT_RUN**. No assertion that a proposed guard is implemented. This is separate from R3, WIN034 and FFI030.
+- FCPI 8/8 is an independent gate and must not be inferred from R3 static evidence or from a transport roundtrip. **NO_PROMOTION**.
+
 ## Acceptance and evidence boundaries
 
 1. Preserve exact immutable source/workflow identifiers, run/job/artifact references, compiler version, relevant flags, runner image and first diagnostic in the authorized evidence channel.
