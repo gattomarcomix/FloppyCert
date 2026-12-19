@@ -261,3 +261,12 @@ Shared `wprivate.c` corrective owner remains LINE 6; owner fix SHA `46869a50...`
 - PLAN 002.A #3.5 / R110 notification `e533395c` contains a stale pre-poller statement that 0.B is NOT_RUN. It is superseded by exact-SHA run 50516531992 PASS; do not propagate the stale state.
 
 **Aggregate decision: NO_PROMOTION.** Required before promotion: (1) resolve and retest each applicable historical FAIL via owner fix intake and new exact SHA; (2) consolidate independent FCPI 8/8 for 0.B and retain its two POSIX gaps as OPEN until individually closed; (3) GCC 14.2 and 15.2 PASS on the required same candidate; (4) LINE 6 TLS/restore remains separately held. LINE 0 alone may promote. Never certify NO_FP/token/tree. WIN034 and FFI030 separate. `sqlite3.c` and `.expect` untouched.
+
+
+## PLAN 001.A — R3 recheck (2026-12-19 18:38 Europe/Rome)
+
+- Source: `gattomarcomix/FloppyC`, branch `plan/001-a-linear`, exact SHA `42f874237405e8575b60311cdca77a39cf42506a`.
+- R3 status remains **FAIL**, run [50509138641](https://github.com/gattomarcomix/FloppyCert/actions/runs/50509138641); no later run for this exact SHA found in latest 100 Actions runs. First error `winapi/src/wprivate.c:10:47` `ATOMIC_VAR_INIT`, GCC build exit 2. Corrective owner LINE 6; no PLAN 001.A edit.
+- Separate integrated 0.B candidate `612a8a876353c717897b260a0d1d73d32cab2e6f`: **R3 PASS**, run [50516531992](https://github.com/gattomarcomix/FloppyCert/actions/runs/50516531992), exact source SHA identity and encryption/decryption roundtrip PASS, GCC **15.2.0**, build PASS. GCC 14.2 **NOT_RUN**. This does not change the PLAN 001.A SHA result and does not establish dual-GCC or functional equivalence.
+- LINE 4 R82 handoff (FloppyChat) confirms five Linear blobs match the previously audited 0.B candidate exactly; static classification complete, semantic equivalence NOT_ESTABLISHED, regressors NOT_RUN. Historical R74 exact preimages still absent.
+- A021: L1 BLOCKED_PROVENANCE; L2-L5 NOT_RUN (no A021-specific exact artifact/object/runner/T0-E3/independent consumer evidence). P0.1/P0.2 NOT_RUN; GCC14.2 NOT_RUN. HOLD CODE; NO_PROMOTION; LINE 0 exclusive authority. Never certify NO_FP/token/tree. WIN034/FFI030 separate; sqlite3.c/.expect untouched.
