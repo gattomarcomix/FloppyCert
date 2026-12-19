@@ -396,3 +396,12 @@ LINE 7 next actions: verify each branch's actual postimage and ancestry; disting
 - LINE 5 POSIX gaps remain OPEN: (1) heap-cell retirement observer chain; (2) run_hybrid fail-closed marker/timeout contract. R3 PASS does not close either.
 
 **Aggregate: NO_PROMOTION.** Current blockers include FCPI 8/8 evidence/review, both POSIX gaps, and outstanding exact-SHA failures/holds. Do not cite dual-GCC as mandatory under FCP v1.3. Never certify NO_FP/token/tree. WIN034/FFI030 separate. `sqlite3.c` and `.expect` untouched. No CODE, CI, merge or ZIP in this turn.
+
+
+## PLAN 001.B — exact-SHA R3 recheck (2026-12-19 19:15 Europe/Rome)
+
+- Source: `gattomarcomix/FloppyC`, branch `plan/001-b-jsonb100`, SHA `d3919df7aad0dc349d6940552260e5498dbfff98`.
+- Gate: `R3_GCC_BUILD`; status **NOT_RUN**. FloppyCert Actions latest-100 run-history query contains no run whose `head_sha` equals this exact source SHA. No run URL or diagnostic exists.
+- Do not inherit Group B integrated candidate `612a8a876353c717897b260a0d1d73d32cab2e6f` R3 PASS run `50516531992`; that run's exact FloppyCert head SHA is `ec690a7c574d12eff6eb5d22dd7ba500d8251452`, not B011.
+- GCC 15.2 PASS for Group B is candidate-specific; GCC 14.2 NOT_RUN. B011 own SHA remains NOT_RUN; owner UNASSIGNED pending poller dispatch/result.
+- No NO_FP/token/tree certification, no promotion. LINE 0 exclusive authority; WIN034/FFI030 separate. No FloppyC source changes; `.expect` and `sqlite3.c` untouched.
