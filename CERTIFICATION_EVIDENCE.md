@@ -45,6 +45,13 @@ A narrow source correction and an explicit GNU17 build-mode change have been pre
 - A separate executor group has identified five macro occurrences in its own snapshot; its compatibility manifest is analysis-only, GNU17 Makefile change **HOLD**, and it must not be conflated with the native group R3 build candidate.
 - Baseline R3 **BUILD_FAIL** is unchanged; dual GCC **NOT_RUN**, functional and sanitizer gates **NOT_RUN**, **NO_PROMOTION**. WIN034 and FFI030 separate. No private source, credentials, or decrypted artifacts are included here.
 
+## R94 — gate readiness confirmation (2026-12-19)
+
+- Independent native-platform static audit: **PASS_STATIC**, zero remaining occurrences of the deprecated atomic-initializer macro in the audited native subtree. This is not a compiler result.
+- The group integrator's corrected candidate is prepared as an **unreferenced commit object**. Branch publication is **BLOCKED_REF_UPDATE_AUTOMATIC_CI** because the current branch has a push-triggered workflow. Do not treat the object as a published branch HEAD or a tested candidate.
+- **Next gate owner:** group integrator obtains explicit trigger-safe publication authorization, pins the resulting branch candidate, then obtains separately authorized independent clean GCC 14.2 and GCC 15.2 build evidence on the same revision. Central coordinator retains acceptance authority.
+- **DUAL_GCC_NOT_RUN / NO_PROMOTION**. Historical R3 BUILD_FAIL remains unchanged; WIN034 and FFI030 separate. No new CI was authorized by this ledger update.
+
 ## Acceptance and evidence boundaries
 
 1. Preserve exact immutable source/workflow identifiers, run/job/artifact references, compiler version, relevant flags, runner image and first diagnostic in the authorized evidence channel.
