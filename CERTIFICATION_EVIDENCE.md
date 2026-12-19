@@ -52,6 +52,13 @@ A narrow source correction and an explicit GNU17 build-mode change have been pre
 - **Next gate owner:** group integrator obtains explicit trigger-safe publication authorization, pins the resulting branch candidate, then obtains separately authorized independent clean GCC 14.2 and GCC 15.2 build evidence on the same revision. Central coordinator retains acceptance authority.
 - **DUAL_GCC_NOT_RUN / NO_PROMOTION**. Historical R3 BUILD_FAIL remains unchanged; WIN034 and FFI030 separate. No new CI was authorized by this ledger update.
 
+## R95 — decision pending on automatic dispatch (2026-12-19)
+
+- Independent static audit of the prepared native-group candidate **PASS_STATIC**: exact two-file initializer delta, zero residual deprecated initializer macros in the audited subtree, and GNU17 build flag retained. This does **not** establish build success.
+- The candidate remains an **unreferenced Git commit**, with branch publication blocked by an existing push-triggered workflow that could dispatch certification automatically. **Owner decision pending:** (A) explicitly authorize the possible CI/dispatch consequence, (B) authorize a separately controlled trigger change before branch publication, or (C) continue holding publication. No option is implicitly authorized.
+- Separate native TLS ownership audit: **OWNER_UNPROVEN**, outside R3 dual-GCC build certification. Do not mix with WIN034 or FFI030.
+- **Next gate:** owner decision, published immutable candidate, then independently authorized GCC 14.2 and GCC 15.2 clean builds on that same candidate. Until then **DUAL_GCC_NOT_RUN / NO_PROMOTION**. Historical R3 BUILD_FAIL unchanged.
+
 ## Acceptance and evidence boundaries
 
 1. Preserve exact immutable source/workflow identifiers, run/job/artifact references, compiler version, relevant flags, runner image and first diagnostic in the authorized evidence channel.
