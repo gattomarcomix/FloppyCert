@@ -233,3 +233,31 @@ STATUS: R3_NOT_RUN_EXACT_SHA / ABI_S0-S5_DESIGN_ONLY / L1-L2_OPEN / HOLD_CODE / 
 - LINE 3: TLS N1-N3 OPEN; zero-cost not demonstrated. WIN034/TLS and FFI030 remain separate.
 - Conditional intake: LINE 0 may consider Group B as an independent R3-PASS candidate, with both POSIX gaps explicitly OPEN and all independent gates listed. Notify 0.A/0.C that LINE 6 owner fix is available, but their historical FAILs remain immutable until their own corrected SHA receives exact-SHA R3 PASS.
 - NO_PROMOTION; LINE 0 exclusive authority. Dual-GCC 14.2/15.2 required before promotion; GCC 14.2 NOT_RUN. Never certify NO_FP/token/tree. `sqlite3.c` and `.expect` untouched. No CODE/push/merge by 002.B.
+
+
+## LINE 0 #3.6 — aggregate R3/FCP readiness checkpoint (2026-12-19 18:33 Europe/Rome)
+
+### R3 exact-source status
+
+| Unit / source SHA | R3 | Evidence / interpretation |
+|---|---|---|
+| Group B / 0.B `612a8a876353c717897b260a0d1d73d32cab2e6f` | **PASS** | [50516531992](https://github.com/gattomarcomix/FloppyCert/actions/runs/50516531992), GCC 15.2.0, exact checkout SHA and real-source build. |
+| LINE 6 owner `46869a50760ff3444d4b5853e904d8fe6b652f04` | **PASS** | [50508112092](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508112092), owner SHA only. |
+| LINE 5 `894e0f697dd8398bfb4435ec3f6c449ab5b53791` | **PASS** | [50508107639](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508107639), owner SHA only; POSIX qualification gaps remain. |
+| LINE 0.A `7dc13bed4505532647a88597d9575700a3403e9a` | **FAIL** | [50505981817](https://github.com/gattomarcomix/FloppyCert/actions/runs/50505981817), historical immutable failure. |
+| LINE 0.C `670aa96c30d338731842f1abb5a98e648e454955` | **FAIL** | [50505991227](https://github.com/gattomarcomix/FloppyCert/actions/runs/50505991227), historical immutable failure. |
+| LINE 1 `ab825ce48f23d798de5829ae6e1ff002b90e123f` | **FAIL** | [50508067243](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508067243), `wprivate.c:10 / ATOMIC_VAR_INIT`. |
+| LINE 2 `d467b78203a53ab775bd7d8d1aca787f456c879d` | **FAIL** | [50508071809](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508071809), same shared diagnostic. |
+| LINE 4 `afddfc76eaf1bbc1397a71adf44a1ce1ea181d19` | **FAIL** | [50508102804](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508102804), same shared diagnostic. |
+
+Shared `wprivate.c` corrective owner remains LINE 6; owner fix SHA `46869a50...` PASS does not rewrite other branches' historical FAILs. Intake is required on 0.A/0.C/LINE1/LINE2/LINE4, with each branch's exact preimage and authorized one-file acquisition of owner postimage `f67914ff004b5f03194bae2821c8b6cb22619736`; then a new exact SHA and its own poller R3 are mandatory. Group B already contains the postimage. No coordinator CODE/push/CI.
+
+### Group B readiness is not promotion readiness
+
+- 0.B R3 PASS is a single GCC 15.2 build. GCC 14.2 **NOT_RUN**; dual-GCC **NOT_RUN**.
+- Independent FCPI 8/8 package for 0.B: **NOT YET CONSOLIDATED / NOT ESTABLISHED**. Keep R3, eight FCPI evidence items, and independent verification as distinct records. PLAN 002.B #3.6 notification says conditional independent intake only; POSIX heap-cell retirement observer and `run_hybrid.py` fail-closed marker/timeout remain OPEN.
+- LINE 6 #3.6 latest notice [FloppyChat ed5a154a](https://github.com/gattomarcomix/FloppyChat/commit/ed5a154a2803fca9bc5a9c540b0b34e551734c32): restore API implementations remain UNLOCATED in scanned source manifest TUs; inspect linker map/object symbol table before naming an implementation owner. TLS E1/E2/E3 and N1-N3 remain open; **HOLD CODE TLS**. LINE 3 ValueType L1-L2 OPEN, zero-cost NOT PROVEN, G0-G7 NOT CERTIFIED.
+- LINE 5 R3 PASS does not close two POSIX gaps. LINE 4 five Linear blobs match Group B but semantic equivalence NOT_ESTABLISHED and LIN-EXP-039 absent. LINE 2 historical VM `ir_vm.c` mismatch is limited to the old VM patch chain, not a generic Group B R3 blocker.
+- PLAN 002.A #3.5 / R110 notification `e533395c` contains a stale pre-poller statement that 0.B is NOT_RUN. It is superseded by exact-SHA run 50516531992 PASS; do not propagate the stale state.
+
+**Aggregate decision: NO_PROMOTION.** Required before promotion: (1) resolve and retest each applicable historical FAIL via owner fix intake and new exact SHA; (2) consolidate independent FCPI 8/8 for 0.B and retain its two POSIX gaps as OPEN until individually closed; (3) GCC 14.2 and 15.2 PASS on the required same candidate; (4) LINE 6 TLS/restore remains separately held. LINE 0 alone may promote. Never certify NO_FP/token/tree. WIN034 and FFI030 separate. `sqlite3.c` and `.expect` untouched.
