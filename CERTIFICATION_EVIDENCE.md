@@ -113,3 +113,19 @@ Poller run [50508044125](https://github.com/gattomarcomix/FloppyCert/actions/run
 - **LINE 0.A** exact SHA `7dc13bed4505532647a88597d9575700a3403e9a` and **LINE 0.C** exact SHA `670aa96c30d338731842f1abb5a98e648e454955`: historical R3 **FAIL** remain immutable; first diagnostic `winapi/src/wprivate.c:10` / `ATOMIC_VAR_INIT`. Current state TRIAGE / owner-fix-follow-up. Sole corrective owner LINE 6; its PASS is not a retroactive PASS for these SHAs.
 - **PLAN 001.D own branch** `plan/001-d-certification`, exact SHA `8ba32115d220ff04350a332163a40d4085c01b71`: **NOT_RUN**, no exact-SHA run found in inspected history; no URL/diagnostic; owner UNASSIGNED.
 - Gate boundaries: R3 only. Dual-GCC 14.2/15.2 **NOT_RUN**; **NO_PROMOTION** (LINE 0 exclusive authority); D024 **HOLD** pending explicit Marco authorization; NO_FP not certified. WIN034 and FFI030 separate. No FloppyC code, push, CI dispatch, merge or ZIP. `sqlite3.c` and `.expect` untouched.
+
+
+## LINE 7 — FCP v1.1 readiness/R3 coordination delta (2026-12-19 17:52 Europe/Rome)
+
+| Unit / candidate | Exact source SHA | R3 state | Evidence | Corrective owner / next action |
+|---|---|---|---|---|
+| LINE 6 owner branch | 46869a50760ff3444d4b5853e904d8fe6b652f04 | **PASS** | [50508112092](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508112092) | LINE 6 owner fix verified for its exact SHA only. |
+| LINE 0.B integrated | 612a8a876353c717897b260a0d1d73d32cab2e6f | **NOT_RUN / POLLER_PENDING** | No exact-SHA R3 run currently recorded; no run URL or diagnostic. | LINE 0.B / PLAN 002.B: wait for poller and inspect exact SHA result; integrate LINE 6 fix only under its existing ownership and produce a new candidate SHA if required. Do not infer PASS from LINE 6 or predecessor 9a906f91. |
+| LINE 1 | ab825ce48f23d798de5829ae6e1ff002b90e123f | **FAIL** | [50508067243](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508067243) | LINE 6 is the single corrective owner for shared winapi/src/wprivate.c:10 ATOMIC_VAR_INIT; LINE 1 must not edit that file. LINE 0.B integrates/retests. |
+| LINE 0.A | 7dc13bed4505532647a88597d9575700a3403e9a | **FAIL — TRIAGE** | [50505981817](https://github.com/gattomarcomix/FloppyCert/actions/runs/50505981817) | Same first blocking diagnostic winapi/src/wprivate.c:10 / ATOMIC_VAR_INIT; single owner LINE 6. Record immutable FAIL; await integrated candidate/retest, do not self-fix LINE 6 source. |
+| LINE 0.C | 670aa96c30d338731842f1abb5a98e648e454955 | **FAIL — TRIAGE** | [50505991227](https://github.com/gattomarcomix/FloppyCert/actions/runs/50505991227) | Same first blocking diagnostic winapi/src/wprivate.c:10 / ATOMIC_VAR_INIT; single owner LINE 6. Record immutable FAIL; await integrated candidate/retest, do not self-fix LINE 6 source. |
+| Common base | 03ffaf3fdb79a61b282c3c0873caf1d3645c9a4f | **FAIL** | [50505995815](https://github.com/gattomarcomix/FloppyCert/actions/runs/50505995815) | Historical immutable baseline failure; LINE 6 was assigned as single owner. |
+
+**Coordination/readiness:** LINE 6's exact owner-branch R3 PASS closes only the owner-branch R3 check. LINE 1 FAIL and LINE 0.A/0.C FAIL remain immutable; their first observed common dependency defect has one owner (LINE 6). LINE 0.B is the sole integration/retest owner for an integrated SHA and is still awaiting exact-SHA R3. No new CODE, CI, ZIP, merge or promotion was performed by LINE 7. The LINE 0.B candidate's other static/runtime readiness gaps remain independent and are not cleared by R3.
+
+**Gate boundaries:** R3 only. Dual-GCC 14.2/15.2 **NOT_RUN**; **NO_FP never certified**; token/tree never certified; WIN034 and FFI030 separate; **NO_PROMOTION**, LINE 0 exclusive authority. sqlite3.c and .expect untouched.
