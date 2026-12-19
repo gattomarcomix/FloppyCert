@@ -81,6 +81,14 @@ A narrow source correction and an explicit GNU17 build-mode change have been pre
 - Separate NO_FP ABI mapper R84/R85: proposed one-hunk guard **NOT_APPLIED**, reverse include/caller closure **INCOMPLETE**, decision **PENDING**, R46 **HOLD**. **NO_FP MUST NOT BE CERTIFIED** on static proposal or partial caller inspection.
 - **DUAL_GCC_14_2_15_2_NOT_RUN / NO_PROMOTION**. FCPI 8/8 independent; WIN034 and FFI030 separate. Historical R3 BUILD_FAIL remains unchanged.
 
+## R99 — scoped delta versus cross-branch qualification (2026-12-19)
+
+- Native-group candidate static audit: **STATIC_DELTA_VERIFIED**, only two native initializer source files changed by the staged commit; cross-branch Linear/POSIX semantic qualification **OPEN**. Static file-diff identity is not evidence that separate branch tests transfer to this candidate.
+- LINE 4 identified five divergent Linear blobs; LINE 5 identified divergent POSIX retirement logic and hybrid verification script. These require independent reconciliation and regression before reuse of certification evidence.
+- Native TLS E3 terminal owner remains **UNPROVEN**, with a three-file interface design only; no implementation or negative-test PASS.
+- ABI/FFI integration has separate terminal cleanup refusal and callee/ValueType lifetime ownership issues; targeted regressors are designed, **NOT_RUN**, not code-ready or certified. WIN034 and FFI030 remain separate.
+- Marco's A/B/C decision on the existing push-trigger remains **PENDING**. Staged candidate **UNREFERENCED**; no branch publication or CI authorized. Independent GCC 14.2 and GCC 15.2 real clean builds on the SAME published SHA remain **NOT_RUN**. **NO_FP_NOT_CERTIFIED / FCPI_8_OF_8_INDEPENDENT / NO_PROMOTION**.
+
 ## Acceptance and evidence boundaries
 
 1. Preserve exact immutable source/workflow identifiers, run/job/artifact references, compiler version, relevant flags, runner image and first diagnostic in the authorized evidence channel.
