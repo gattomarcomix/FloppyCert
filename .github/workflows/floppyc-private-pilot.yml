@@ -33,7 +33,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: gattomarcomix/FloppyC
-          ref: main
+          ref: ci/fci-common-base
           token: ${{ secrets.FLOPPYC_REPO_TOKEN }}
           path: floppyc-real
           persist-credentials: false
