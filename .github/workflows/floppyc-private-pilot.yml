@@ -1,35 +1,59 @@
-name: FloppyC private pilot (manual, gated)
-
+name: FloppyC real-source pilot (manual)
 on:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: floppy-c-private-pilot
   cancel-in-progress: false
-
 jobs:
   private-pilot:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Require independently provisioned delivery credentials
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install package dependency
+        run: python3 -m pip install --user 'cryptography>=43,<48'
+      - name: Download, authenticate and unpack real FloppyC package
         env:
           PACKAGE_URL: ${{ secrets.FLOPPYC_PILOT_PACKAGE_URL }}
           PACKAGE_SHA256: ${{ secrets.FLOPPYC_PILOT_PACKAGE_SHA256 }}
-          PACKAGE_KEY_B64: ${{ secrets.FLOPPYC_PILOT_KEY_B64 }}
+          PACKAGE_KEY_HEX: ${{ secrets.FLOPPYC_PILOT_KEY_HEX }}
+          SOURCE_SHA: ${{ secrets.FLOPPYC_PILOT_SOURCE_SHA }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "$PACKAGE_URL" || -z "$PACKAGE_SHA256" || -z "$PACKAGE_KEY_B64" ]]; then
-            echo "BLOCKED_SECURE_DELIVERY: missing private pilot secrets"
-            exit 1
-          fi
-          echo "Private pilot delivery configured (no source fetched in this gate)."
-      - name: Hold execution until private package profile is certified
-        run: |
-          echo "BLOCKED_PRIVATE_EXECUTION: package v2 is available, but this public runner is not authorized to decrypt or execute private FloppyC sources."
-          echo "No private payload downloaded or decrypted. Run full certification only in an approved private execution environment."
-          exit 1
+          PYTHONPATH=tools python3 - <<'PY'
+          import hashlib, os, pathlib, re, tempfile, urllib.request
+          import floppycert_package_v2 as p
+          def require(name, pattern=None):
+              value=os.environ.get(name,'')
+              if not value or (pattern and not re.fullmatch(pattern,value)):
+                  raise SystemExit('BLOCKED_DELIVERY_CONFIG: '+name)
+              return value
+          url=require('PACKAGE_URL')
+          if not url.startswith('https://'):
+              raise SystemExit('BLOCKED_DELIVERY_CONFIG: HTTPS required')
+          expected=require('PACKAGE_SHA256',r'[0-9a-f]{64}')
+          key=bytes.fromhex(require('PACKAGE_KEY_HEX',r'[0-9a-fA-F]{64}'))
+          source_sha=require('SOURCE_SHA',r'[0-9a-f]{40}')
+          with tempfile.TemporaryDirectory(prefix='floppyc-real-pilot-') as tmp:
+              root=pathlib.Path(tmp)
+              package=root/'floppyc.flcert'
+              with urllib.request.urlopen(url,timeout=60) as response,package.open('wb') as out:
+                  limit=p.MAX_PACKAGE+p.HEAD.size+16
+                  total=0
+                  while block:=response.read(p.CHUNK):
+                      total+=len(block)
+                      if total>limit: raise ValueError('package exceeds limit')
+                      out.write(block)
+              if p.digest(package)!=expected: raise ValueError('ciphertext SHA256 mismatch')
+              source=root/'source'
+              result=p.unpack(package,source,key,source_sha,expected)
+              files=p.files_from(source)
+              if result['files']!=len(files): raise ValueError('file count mismatch')
+              print('REAL_FLOPPYC_PACKAGE_AUTHENTICATED', 'source_sha='+source_sha,
+                    'files='+str(len(files)), 'bytes='+str(sum(n for _,_,n in files)))
+          PY
