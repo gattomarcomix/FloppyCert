@@ -438,3 +438,67 @@ Dual-GCC NOT_RUN; never certify NO_FP/token/tree. WIN034/FFI030 separate. `.expe
 - **PLAN 001.A** run [50509138641](https://github.com/gattomarcomix/FloppyCert/actions/runs/50509138641): source SHA `42f874237405e8575b60311cdca77a39cf42506a`, conclusion FAILURE. Preserve immutable; wprivate.c:10 / `ATOMIC_VAR_INIT` owner LINE 6; no retroactive PASS from LINE 6 owner run.
 - **PLAN 001.D own branch** `plan/001-d-certification`, exact SHA `8ba32115d220ff04350a332163a40d4085c01b71`: **R3 NOT_RUN**. Rechecked FloppyCert latest 100 Actions runs; zero exact-SHA matches. No own-SHA run URL/diagnostic. The 0.B PASS and other FAIL runs are not attributable to this branch.
 - **D024 HOLD**, awaiting explicit Marco authorization. **CODE HOLD**. Dual-GCC 14.2/15.2 **NOT_RUN**. **NO_PROMOTION**, LINE 0 exclusive authority. Never certify NO_FP/token/tree. WIN034/FFI030 separate. `sqlite3.c` and `.expect` untouched.
+
+
+## PLAN 002.B #3.9 — authorization packet only: optional GCC 14.2 + FCPI 8/8 (2026-12-19 19:20 Europe/Rome)
+
+**Status: ANALYSIS ONLY / NOT AUTHORIZED / NOT EXECUTED.** Source candidate remains `gattomarcomix/FloppyC` `ci/group-b-platform-native` SHA `612a8a876353c717897b260a0d1d73d32cab2e6f`. Current FCP is v1.3, canonical blob `9fe7dd29b3520545263f97155e885f0bff264aea`; GCC 14.2 is optional compatibility evidence, not an R3/promotion prerequisite solely because it is absent. FCPI is an independent domain gate and remains NOT_RUN.
+
+### A. Optional GCC 14.2 authorization packet
+
+**Exact source:** `612a8a876353c717897b260a0d1d73d32cab2e6f` (must be rechecked immediately before any authorized run; no branch/ref movement allowed during the run).
+
+**Runner/toolchain prerequisite — currently NOT SATISFIED:** no immutable GCC 14.2 runner image digest has been supplied or verified. Do not invent one, use a floating tag, or treat `ubuntu-24.04` / `ubuntu-latest` as an immutable image. Before execution, select an approved Linux runner plus container image pinned as `registry/image@sha256:<64-hex-digest>`; verify image manifest digest and provenance, and install/use an explicitly versioned GCC 14.2.0 package from a pinned repository snapshot. Record host runner image/version, container digest, distro, package repository snapshot, GCC package version, `gcc-14 -dumpfullversion -dumpversion`, `gcc-14 -v`, `make --version`, and effective compiler invocation. If the chosen immutable image does not contain GCC 14.2.0, stop BLOCKED; do not silently substitute another compiler.
+
+**Proposed commands (not executed):**
+
+```sh
+set -euo pipefail
+test "$(git rev-parse HEAD)" = "612a8a876353c717897b260a0d1d73d32cab2e6f"
+test "$(gcc-14 -dumpfullversion -dumpversion)" = "14.2.0"
+gcc-14 -v 2> evidence/gcc14-version.txt
+make --version > evidence/make-version.txt
+make clean
+make -j2 CC='gcc-14 -std=gnu17' GCC_OPT=-O2 WITH_SQLITE=0 WITH_INIH=1 all 2>&1 | tee evidence/gcc14-build.log
+```
+
+The final build must additionally preserve the exact expanded compile/link commands (e.g. verbose make output or compiler wrapper log), exit status, warnings/first diagnostic, source SHA, image digest and artifact hashes. Use `pipefail`; no PASS from a truncated log or a version string alone.
+
+**PASS:** immutable image digest and package provenance verified; exact source SHA unchanged; compiler reports exactly 14.2.0; every relevant C compile uses GNU17 and expected optimization/configuration; clean build exits 0; no unreviewed warning/error; full logs/artifact and independent source identity retained. **FAIL:** compiler/build emits a genuine diagnostic or nonzero exit on this pinned configuration. **BLOCKED:** missing/ambiguous digest, unavailable package, source SHA drift, missing compiler identity/actual flags, runner/image provenance gap, or incomplete evidence. This optional result cannot replace the existing GCC 15.2 R3 PASS and cannot be described as dual-GCC certification unless both exact-source results are independently evidenced.
+
+**Risks:** image digest unavailable at present; distro package repositories may be mutable unless snapshot-pinned; `gcc-14` wrapper may select a different binary than expected; Makefile may override/append flags; generated artifacts may be stale unless clean build and source identity are verified. No authorization or execution requested/performed.
+
+### B. FCPI 8/8 authorization packet
+
+**Pinned implementation:** workflow `.github/workflows/ci-b003-fcpi-independent.yml` blob `f8ade8d20a7a6c164fca64e200fb70c570c5bcf5`; harness `verification/fci_b003/replay_host_terminal_components.py` blob `99f80cb8d229f572db87b1b28c3ddd4f20ec2172`; source branch/SHA as above. Workflow uses `ubuntu-24.04`, `gcc-13 -std=gnu11` for the two make builds, Release `-O2`, and strict ASan+UBSan flags; timeout 45 minutes; artifact upload runs with `if: always()`. Triggers are push to `ci/group-b-platform-native` and workflow_dispatch. **No push/ref update/dispatch is authorized here.**
+
+**Eight exact case/configuration items:**
+
+| # | Profile | Source path | Source blob | Oracle blob / expected stdout | Current |
+|---|---|---|---|---|---|
+| 1 | Release | `tests/host/3938_shared_journal_rollback_suffix.c` | `e41a28bfeddc249b019597cde0449cbd0d2eb82c` | `5d228ce4126a0e0d2858fac151f17ecdf6f2b5d5` | NOT_RUN |
+| 2 | Release | `tests/host/3943_shared_journal_rebind.c` | `3ce2547de514d9ea603c355ee06434d499066b63` | `76633e585c1e9a1b11088018a709341905c11918` | NOT_RUN |
+| 3 | Release | `tests/host/3949_shared_journal_refresh.c` | `a8db87cd7a150ab0aaf357246e1bfd50f90ffe24` | `5af37fb48162e7d16e69e3c11f0508327f695618` | NOT_RUN |
+| 4 | Release | `tests/host/3977_compiled_terminal_arms.c` | `0d946be2caebfd0c12668675f1de13ec8d199328` | no .expect; exact expected stdout `PASS\\n` | NOT_RUN |
+| 5 | Strict ASan+UBSan | `tests/host/3938_shared_journal_rollback_suffix.c` | `e41a28bfeddc249b019597cde0449cbd0d2eb82c` | `5d228ce4126a0e0d2858fac151f17ecdf6f2b5d5` | NOT_RUN |
+| 6 | Strict ASan+UBSan | `tests/host/3943_shared_journal_rebind.c` | `3ce2547de514d9ea603c355ee06434d499066b63` | `76633e585c1e9a1b11088018a709341905c11918` | NOT_RUN |
+| 7 | Strict ASan+UBSan | `tests/host/3949_shared_journal_refresh.c` | `a8db87cd7a150ab0aaf357246e1bfd50f90ffe24` | `5af37fb48162e7d16e69e3c11f0508327f695618` | NOT_RUN |
+| 8 | Strict ASan+UBSan | `tests/host/3977_compiled_terminal_arms.c` | `0d946be2caebfd0c12668675f1de13ec8d199328` | no .expect; exact expected stdout `PASS\\n` | NOT_RUN |
+
+**Per-row PASS:** compile rc=0; execution rc=0; stdout matches its pinned oracle (or exact `PASS\\n` for case 3977); stderr empty; strict SAN emits no ASan/UBSan report. **Aggregate FCPI PASS:** all eight rows PASS, source/binary/object identity pins validate, artifact contains both profile logs, per-case build/stdout/stderr, and `results.json`, with independent reviewer confirming the exact SHA and all eight rows. **FAIL:** any compile/run nonzero, mismatch, stderr/sanitizer diagnostic, timeout, missing row or pin mismatch. **BLOCKED:** no authorized run, wrong SHA, missing/expired/incomplete artifact, runner/toolchain identity unresolved or harness cannot execute the intended checks.
+
+**Static execution risks requiring explicit preflight:**
+1. Workflow builds with `CC='gcc-13 -std=gnu11'`, but harness launches literal `gcc -std=gnu11` for each host case and records the command without asserting `gcc` resolves to GCC 13. The workflow does not explicitly record/assert `gcc --version`. Therefore compiler identity for replay sub-builds is not independently pinned by the current script; require preflight evidence that `gcc` resolves to GCC 13.2.0 on the selected runner, or classify compiler provenance as BLOCKED. No harness/workflow change is authorized by this packet.
+2. Runner label `ubuntu-24.04` is a moving hosted image, not an immutable digest. Record the actual runner image version and toolchain package version; if immutable runner reproducibility is required, use a separately authorized digest-pinned container/toolchain arrangement.
+3. Harness accepts stdout equality after `.rstrip()`, so trailing whitespace differences are ignored; acceptance should document this normalization rather than claim byte-for-byte output equality. Empty stderr and rc=0 remain required.
+4. A compile timeout is not caught in the harness's compile subprocess; the job may terminate at the step timeout, leaving partial evidence. Job-level `if: always()` artifact upload helps, but verify the artifact exists and contains complete logs. Runtime timeout captures partial stdout/stderr and marks the row failed.
+5. The script discovers source with a single-item unpack of a glob; zero/multiple matches fail closed by exception, but result artifact may not contain a complete 8-row matrix. Verify exact four source paths and row count.
+6. Harness requires exactly 116 `.o` files including `picoc.o`, pins their hashes and excludes `picoc.o` from host relink. A count mismatch blocks the replay; do not weaken the assertion without separate analysis/authorization.
+
+**Authorization prerequisites:** Marco explicitly authorizes (i) one push-triggered workflow run or (ii) one manual dispatch, not both; (iii) exact branch and source SHA; (iv) the named FCPI workflow; (v) acceptance of the runner/compiler provenance described above. Before triggering, re-read branch HEAD and workflow/harness blobs and verify they match this packet. No silent retries; one run per authorized SHA, preserve artifacts even on failure. If any prerequisite fails, stop BLOCKED without modifying the candidate.
+
+### Disposition
+- GCC 14.2: OPTIONAL / NOT_RUN / RUNNER_DIGEST_NOT_PROVIDED.
+- FCPI: 8 exact items DEFINED / 8 NOT_RUN / EXECUTION_NOT_AUTHORIZED; current harness compiler-identity and mutable-runner caveats must be recorded in the result.
+- Existing Group B R3 GCC 15.2 PASS remains valid and separate.
+- HOLD CODE/push/CI; NO_PROMOTION; LINE 0 exclusive authority. Never certify NO_FP/token/tree. WIN034 and FFI030 separate. `sqlite3.c` and `.expect` untouched.
