@@ -88,3 +88,11 @@ Poller run [50508044125](https://github.com/gattomarcomix/FloppyCert/actions/run
 - Gate: `R3_GCC_BUILD`; status: **NOT_RUN**. Queried FloppyCert Actions runs for this exact source SHA (workflow_dispatch, push and schedule); no matching run found. No run URL or diagnostic exists. This is not PASS or FAIL.
 - Owner: `UNASSIGNED` (no failure to route). Next action: allow FCP v1.1 poller to detect/dispatch this exact SHA; inspect its result at the next PLAN 001.C turn. Do not infer from LINE 0.C or common-base failures.
 - Scope: R3 only; dual-GCC 14.2/15.2 NOT_RUN; no NO_FP/token/tree certification. WIN034 and FFI030 separate. NO_PROMOTION; LINE 0 exclusive authority. No FloppyC source change; `sqlite3.c`/`.expect` untouched.
+
+
+## PLAN 001.D — FCP v1.1 exact-SHA R3 checkpoint (2026-12-19 17:09 Europe/Rome)
+
+- Source repository: `gattomarcomix/FloppyC`; source branch: `plan/001-d-certification`; exact HEAD: `8ba32115d220ff04350a332163a40d4085c01b71`.
+- Gate: `R3_GCC_BUILD`; status: **NOT_RUN**. Inspected current FloppyCert Actions run history (latest 100 runs); no run with this exact source SHA was present. No run URL or diagnostic exists for this SHA. This is not PASS or FAIL.
+- Owner: `UNASSIGNED` (no failure to route). Next action: allow FCP v1.1 poller to detect/dispatch this exact SHA; inspect the exact-SHA result at the next PLAN 001.D turn. Do not infer from other PLAN/LINE branches or common-base failures.
+- Scope: R3 only. Dual-GCC 14.2/15.2 **NOT_RUN**; no NO_FP/token/tree certification. WIN034 and FFI030 separate. **NO_PROMOTION**; LINE 0 exclusive authority. No FloppyC source changes; `sqlite3.c`/`.expect` untouched.
