@@ -701,3 +701,15 @@ The previous pending receipt for `line/0-ci001-fcpi-intake` SHA `ca29a9f20703b8a
 - Scope remains R3 only. This does not certify WIN034 failure injection/runtime, FCPI, FULL/LIGHT/ABI/SQLite/SAN, or promotion.
 
 A subsequent LINE 0 documentation/ledger commit is `c6e4cac16b21c5fc10e06470a6d246812f6fdb36`; that new exact SHA has not yet been R3-tested. The source commit `ca29a9f...` remains the certified code candidate.
+
+
+### Correction — PLAN 002.A / LINE 0.A exact-SHA R3 result (2026-12-19)
+
+The previously pending R3 receipt for Group A candidate `ci/group-a-core-executors` SHA `09f07ab3bfe12a9cd0f63bf1626858127e4344fa` is superseded by this observed result:
+- R3: **PASS**, run ID `50535100794`, https://github.com/gattomarcomix/FloppyCert/actions/runs/50535100794
+- Job `private-pilot`, job ID `155930100094`, conclusion SUCCESS.
+- Log confirms requested `CANDIDATE_SHA` and private FloppyC checkout both equal `09f07ab3bfe12a9cd0f63bf1626858127e4344fa`; source package roundtrip PASS (17,988 files; 68,753,868 bytes).
+- Real-source build: GCC `15.2.0`, `make -j2 all WITH_SQLITE=0 WITH_INIH=1 GCC_OPT=-O2`; compiler invocation uses `-std=gnu17 -Wall -O2`; terminal marker `R3_BUILD_PASS`.
+- Nine non-fatal `-Wunused-result` warnings for ignored `write()` results in `winapi/src/wfile_handles.c`, `winapi/src/wprocess.c`, and `winapi/src/wserial.c`. This R3 workflow does not use `-Werror`; zero-warning O2 remains a separate gate.
+- Build-log artifact ID `17328178801`, 2,792 bytes, SHA-256 `f1f26af01ced80c4bd122ca5b27a835a0b9815cd9b194aa061884f28e52c2883`.
+- Scope is R3 only. This does not certify R28 measurement, FULL/LIGHT/ABI/SQLite/SAN, Group A completeness, or promotion. FloppyC run `50534849982` remains **INFRA_BLOCKED / NO_STEPS** with no source diagnostic and must be tracked separately. LINE 0 retains exclusive promotion authority.
