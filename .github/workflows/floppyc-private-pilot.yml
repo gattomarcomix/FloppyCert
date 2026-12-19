@@ -11,52 +11,61 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout FloppyCert
+        uses: actions/checkout@v4
         with:
+          persist-credentials: false
+      - name: Validate pilot configuration
+        env:
+          FLOPPYC_AUTH: ${{ secrets.FLOPPYC }}
+          FLOPPYC_REPO_TOKEN: ${{ secrets.FLOPPYC_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ "$FLOPPYC_AUTH" != "FLOPPYC" ]]; then
+            echo "BLOCKED_AUTHORIZATION: FLOPPYC marker missing or invalid"
+            exit 1
+          fi
+          if [[ -z "$FLOPPYC_REPO_TOKEN" ]]; then
+            echo "BLOCKED_SOURCE_ACCESS: configure FLOPPYC_REPO_TOKEN with read-only access to private gattomarcomix/FloppyC"
+            exit 1
+          fi
+      - name: Checkout real private FloppyC
+        uses: actions/checkout@v4
+        with:
+          repository: gattomarcomix/FloppyC
+          ref: main
+          token: ${{ secrets.FLOPPYC_REPO_TOKEN }}
+          path: floppyc-real
           persist-credentials: false
       - name: Install package dependency
         run: python3 -m pip install --user 'cryptography>=43,<48'
-      - name: Download, authenticate and unpack real FloppyC package
-        env:
-          FLOPPYC_AUTH: ${{ secrets.FLOPPYC }}
-          PACKAGE_URL: ${{ secrets.FLOPPYC_PILOT_PACKAGE_URL }}
-          PACKAGE_SHA256: ${{ secrets.FLOPPYC_PILOT_PACKAGE_SHA256 }}
-          PACKAGE_KEY_HEX: ${{ secrets.FLOPPYC_PILOT_KEY_HEX }}
-          SOURCE_SHA: ${{ secrets.FLOPPYC_PILOT_SOURCE_SHA }}
+      - name: Encrypt, decrypt and verify real FloppyC source tree
         shell: bash
         run: |
           set -euo pipefail
           PYTHONPATH=tools python3 - <<'PY'
-          import hashlib, os, pathlib, re, tempfile, urllib.request
+          import os, pathlib, subprocess, tempfile
           import floppycert_package_v2 as p
-          def require(name, pattern=None):
-              value=os.environ.get(name,'')
-              if not value or (pattern and not re.fullmatch(pattern,value)):
-                  raise SystemExit('BLOCKED_DELIVERY_CONFIG: '+name)
-              return value
-          if os.environ.get('FLOPPYC_AUTH')!='FLOPPYC':
-              raise SystemExit('BLOCKED_AUTHORIZATION: FLOPPYC marker missing or invalid')
-          url=require('PACKAGE_URL')
-          if not url.startswith('https://'):
-              raise SystemExit('BLOCKED_DELIVERY_CONFIG: HTTPS required')
-          expected=require('PACKAGE_SHA256',r'[0-9a-f]{64}')
-          key=bytes.fromhex(require('PACKAGE_KEY_HEX',r'[0-9a-fA-F]{64}'))
-          source_sha=require('SOURCE_SHA',r'[0-9a-f]{40}')
+          source=pathlib.Path('floppyc-real').resolve()
+          sha=subprocess.check_output(['git','-C',str(source),'rev-parse','HEAD'],text=True).strip()
+          key=os.urandom(32)
           with tempfile.TemporaryDirectory(prefix='floppyc-real-pilot-') as tmp:
               root=pathlib.Path(tmp)
               package=root/'floppyc.flcert'
-              with urllib.request.urlopen(url,timeout=60) as response,package.open('wb') as out:
-                  limit=p.MAX_PACKAGE+p.HEAD.size+16
-                  total=0
-                  while block:=response.read(p.CHUNK):
-                      total+=len(block)
-                      if total>limit: raise ValueError('package exceeds limit')
-                      out.write(block)
-              if p.digest(package)!=expected: raise ValueError('ciphertext SHA256 mismatch')
-              source=root/'source'
-              result=p.unpack(package,source,key,source_sha,expected)
-              files=p.files_from(source)
-              if result['files']!=len(files): raise ValueError('file count mismatch')
-              print('REAL_FLOPPYC_PACKAGE_AUTHENTICATED', 'source_sha='+source_sha,
-                    'files='+str(len(files)), 'bytes='+str(sum(n for _,_,n in files)))
+              restored=root/'restored'
+              meta=p.pack(source,package,key,sha)
+              result=p.unpack(package,restored,key,sha,meta['ciphertext_sha256'])
+              originals=p.files_from(source)
+              recovered=p.files_from(restored)
+              if meta['files']!=result['files'] or len(originals)!=len(recovered):
+                  raise ValueError('file count mismatch')
+              if [rel for rel,_,_ in originals]!=[rel for rel,_,_ in recovered]:
+                  raise ValueError('file paths mismatch')
+              for rel,path,size in originals:
+                  other=restored/rel
+                  if other.stat().st_size!=size or p.digest(path)!=p.digest(other):
+                      raise ValueError('file content mismatch: '+rel)
+              print('REAL_FLOPPYC_SOURCE_ROUNDTRIP_PASS',
+                    'source_sha='+sha, 'files='+str(len(originals)),
+                    'source_bytes='+str(sum(n for _,_,n in originals)))
           PY
