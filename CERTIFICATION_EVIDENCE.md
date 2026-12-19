@@ -363,3 +363,36 @@ S0 exact identity/dependency closure and all allocation owners; S1 token/registr
 ### Federated disposition
 - LINE 0 / 002.A / 002.C: Group B status is `R3_GCC15.2_PASS / GCC14.2_OPTIONAL_NOT_RUN / FCPI_8_ITEMS_DEFINED_NOT_RUN / POSIX_2_GAPS_OPEN`. Share R3 as exact-SHA evidence only; do not transfer it to other branches or gates.
 - WIN034 and FFI030 separate. Never certify NO_FP/token/tree. **NO_PROMOTION**; LINE 0 alone decides. HOLD CODE/push/CI absent explicit authorization. `sqlite3.c` and `.expect` untouched.
+
+
+## LINE 0 #3.8 — LINE 7 reactivation and FCP version reconciliation (2026-12-19 19:08 Europe/Rome)
+
+### Protocol version reconciliation
+- Current normative source: **FCP v1.3**, commit `9bbc08422feb05db15276c375d4872faaa3a5d81`, effective 2026-12-19. It is the current complete text.
+- **v1.1** established FCP as the sole normative specification and restricted FloppyChat to short version/canonical-URL/SHA/read notices; no parallel normative specification in FloppyChat.
+- **v1.2** added LINE 7 as accountable coordinator for cross-branch correction propagation, verified intake, integrator handoffs, new-SHA recertification tracking and escalation, while preserving source-owner, integrator and LINE 0 authority boundaries. The v1.2 role remains incorporated in v1.3; it was not removed.
+- **v1.3** retains v1.1 transport discipline and v1.2 LINE 7 role, and changes R3 compiler-version policy: the actual GCC supplied by the active FloppyCert runner is authoritative for the R3 compiler dimension. GCC 14.2/dual-GCC are optional compatibility extensions, not promotion blockers solely because not run. Do not claim compatibility with an untested compiler. All other applicable functional/domain gates remain required.
+- Any earlier ledger statement making dual-GCC 14.2+15.2 a mandatory promotion gate is superseded by v1.3. GCC 14.2 remains NOT_RUN/untested compatibility, not a failed mandatory gate.
+
+### LINE 7 activation and matrix ownership
+Marco reactivated LINE 7 at 2026-12-19 18:44. LINE 7 is accountable for the cross-branch dependency matrix under FCP v1.3 §1 and §5; it does not edit another owner's source, merge or promote. LINE 0 retains exclusive central promotion authority.
+
+| Defect/evidence | Owner | Branches/integrators | State / required coordination |
+|---|---|---|---|
+| `wprivate.c:10 ATOMIC_VAR_INIT`; LINE 6 fix `9d5eb093b03b5799925f983f457ea2c44f8f4807`, owner R3 PASS `46869a50...` run 50508112092 | LINE 6 | 0.A, 0.C, LINE 1, LINE 2, LINE 4, PLAN 001.A; integrators 0.A/0.C as applicable | Verify actual branch postimage/preimage; request intake, not duplicate fix. Each recipient requires new integrated SHA and its own R3. Historical FAILs immutable. |
+| Group B/0.B SHA `612a8a876353c717897b260a0d1d73d32cab2e6f` | 0.B / PLAN 002.B integrator | 0.B candidate | R3 PASS run 50516531992, GCC 15.2.0. GCC14.2 NOT_RUN is optional compatibility only under v1.3. FCPI 8 items defined but NOT_RUN. |
+| POSIX heap-cell retirement observer | LINE 5 with 0.B integrator | Group B POSIX candidate | OPEN; no semantic/runtime closure. |
+| `verification/posix014r4/run_hybrid.py` fail-closed marker/timeout | LINE 5 | Group B POSIX candidate | OPEN; no qualifying closure evidence. |
+| LINE 6 restore TLS implementation | LINE 6 (implementation owner not yet located), coordinated by LINE 7 | TLS-dependent branches | HOLD CODE TLS; locate definitions via linker map/object symbols before owner/path assignment. |
+| LINE 4 Linear equivalence | LINE 4 | Group B / Linear | Five blobs match; semantic/cross-file equivalence NOT_ESTABLISHED; LIN-EXP-039 absent; regressors NOT_RUN. |
+| LINE 2 historical VM patch mismatch | LINE 2 | Group A/integration VM/FCI patch chain | Scoped to old patch applicability; not a generic Group B R3 blocker. |
+
+LINE 7 next actions: verify each branch's actual postimage and ancestry; distinguish fix absent from fix present/unrecertified; issue concise owner/integrator handoffs with exact preimage, fix SHA, branch and evidence URL; track every new integrated SHA and its own R3; report unresolved HOLDs to LINE 0. No automatic chat wake-up/routing is implemented. Do not duplicate LINE 6's fix.
+
+### 0.B status and promotion readiness
+- 0.B exact SHA `612a8a876353c717897b260a0d1d73d32cab2e6f`: **R3 PASS**, run [50516531992](https://github.com/gattomarcomix/FloppyCert/actions/runs/50516531992), GCC 15.2.0.
+- GCC 14.2: NOT_RUN, optional compatibility extension under v1.3; not a mandatory promotion blocker solely by absence.
+- FCPI: eight independent case/configuration items are defined in the current preceding ledger section; all eight **NOT_RUN**, therefore 8/8 not consolidated/not certified.
+- LINE 5 POSIX gaps remain OPEN: (1) heap-cell retirement observer chain; (2) run_hybrid fail-closed marker/timeout contract. R3 PASS does not close either.
+
+**Aggregate: NO_PROMOTION.** Current blockers include FCPI 8/8 evidence/review, both POSIX gaps, and outstanding exact-SHA failures/holds. Do not cite dual-GCC as mandatory under FCP v1.3. Never certify NO_FP/token/tree. WIN034/FFI030 separate. `sqlite3.c` and `.expect` untouched. No CODE, CI, merge or ZIP in this turn.
