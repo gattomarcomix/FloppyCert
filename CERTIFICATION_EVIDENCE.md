@@ -620,3 +620,19 @@ PLAN 001.D's four-file receipt exists in FloppyChat; re-fetch all four blobs at 
 - Group B's independent FCPI 8/8 job on SHA `5d3b21dccb9979c6c7d0daf3532e5f5282867b41` did not execute its steps: FloppyC run [50530360229](https://github.com/gattomarcomix/FloppyC/actions/runs/50530360229) failed before steps. FCPI therefore remains BLOCKED/NOT_RUN, not PASS or source FAIL.
 - R3 PASS is only the first compiler gate. FULL/LIGHT/ABI/SQLite/SAN, POSIX and other unit-specific gates remain separate. GCC 14.2 is optional compatibility evidence under FCP v1.3, not a blocker solely because unavailable.
 - **NO_PROMOTION.** LINE 0 alone promotes. No NO_FP/token/tree claims. WIN034 and FFI030 separate. `sqlite3.c` and `.expect` untouched.
+
+## PLAN 002.B FCPI follow-up — 2026-12-19 21:16 Europe/Rome
+
+Group B branch `ci/group-b-platform-native` had exact-SHA R3 PASS on `5d3b21dccb9979c6c7d0daf3532e5f5282867b41`, FloppyCert run [50531068257](https://github.com/gattomarcomix/FloppyCert/actions/runs/50531068257). That PASS remains scoped to 5d3b only.
+
+Static audit of the FCPI replay path found a remaining language-mode mismatch: `verification/fci_b003/replay_host_terminal_components.py` still compiled its four host fixtures with `gcc-13 -std=gnu11`, while the candidate Makefile and FCPI Release/SAN build use GNU17. Corrected this single compiler flag on the Group B branch.
+
+New exact source SHA: `ca5ff8b49ebc49d7d05cb16a8e1922cd28d7b3cb` (parent `5d3b21dccb9979c6c7d0daf3532e5f5282867b41`). One-file diff: `verification/fci_b003/replay_host_terminal_components.py`, blob `5b996024024dea423d8ad732d11cdea44c46b6c2`, `-std=gnu11` -> `-std=gnu17`. The four LINE6/LINE0 prerequisite blobs remain unchanged: Makefile `f24496f93175781068c56a853f49b86f5e005f5c`; wprivate `f67914ff004b5f03194bae2821c8b6cb22619736`; wshmem `e7cd19c8fd7c753197816ee515cb33788886ea09`; wthreads `495644b50283d1748dbb3ee4f7b06bc3a8d11a52`. The FCPI workflow itself already uses GNU17 in both Release and strict SAN commands (blob `7859eb0b6aaebb34a69102b94ea3b4d0dbea44b0`).
+
+Exact-SHA FCPI run on new SHA: FloppyC run [50534802189](https://github.com/gattomarcomix/FloppyC/actions/runs/50534802189), job `fcpi-independent`, failed before steps; `steps=null`, no runner logs/artifact. Classify `BLOCKED_EXECUTION_ENVIRONMENT`, not source/test FAIL. Exact-source workflow on this SHA likewise pre-step failed. No FCPI cases ran; 8/8 remains NOT_RUN/BLOCKED.
+
+R3 on new SHA `ca5ff8b49ebc49d7d05cb16a8e1922cd28d7b3cb`: NOT_RUN at this ledger update; no exact-SHA FloppyCert run visible. Do not inherit 5d3b R3 PASS. Poller owns next R3 request; no manual dispatch/retry.
+
+Root blocker is now isolated from the source/compiler-mode correction: FloppyC private-repository Actions jobs are failing before runner assignment/steps, while FloppyCert public runner R3 works. FCP v1.3 assigns infrastructure triage to LINE 0; Group B has corrected the only static GNU11/GNU17 mismatch found in its FCPI execution path. Next viable route to execute 8/8 is an authorized FloppyCert-hosted FCPI workflow that checks out the exact private source SHA and runs the existing Release+strict-SAN replay, or restoration of FloppyC Actions runner allocation. No such hosted FCPI workflow is currently evidenced as implemented; do not claim the gate is unblocked.
+
+No `.expect`/`sqlite3.c` changes, no NO_FP certification, WIN034/FFI030 separate, no promotion; LINE 0 alone.
