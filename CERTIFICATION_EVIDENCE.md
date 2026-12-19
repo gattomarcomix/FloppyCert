@@ -39,3 +39,17 @@ All four runs completed; exact source SHA verified in each job log after private
 **Poller observation on FloppyCert SHA** `bddd7553a7ef44e73e694e47c4f258fae12b93ca`: poller run [50508044125](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508044125) completed SUCCESS and dispatched four additional R3 jobs [50508058196](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508058196), [50508062763](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508062763), [50508067243](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508067243), [50508071809](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508071809). At ledger observation these were **IN_PROGRESS/QUEUED**, not outcomes; do not mark PASS or FAIL until completed and exact candidate SHA is checked.
 
 No promotion. Dual-GCC remains NOT_RUN as a separate gate; this R3 result does not certify NO_FP/token/tree, WIN034 or FFI030. WIN034/FFI030 remain separate. No .expect/sqlite3.c changes.
+
+
+## R3 poller — four follow-on runs from FloppyCert R103 poll (2026-12-19)
+
+Poller run [50508044125](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508044125) completed SUCCESS for FloppyCert ledger SHA `bddd7553a7ef44e73e694e47c4f258fae12b93ca`; its four dispatched candidate runs have now all completed **FAIL**. Each job log confirms exact candidate checkout and SHA identity, package roundtrip success, and failure in the R3 real-source GCC build at `winapi/src/wprivate.c:10` with implicit declaration of `ATOMIC_VAR_INIT` and non-constant initializer.
+
+| Source SHA | Result | Run |
+|---|---|---|
+| `006210a37b0b643e5d0dae7e41e53d525ed3d934` | **FAIL** | [50508058196](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508058196) |
+| `2f4cb7effe02f6f2762bcaa9dc441faf797621dc` | **FAIL** | [50508062763](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508062763) |
+| `ab825ce48f23d798de5829ae6e1ff002b90e123f` | **FAIL** | [50508067243](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508067243) |
+| `d467b78203a53ab775bd7d8d1aca787f456c879d` | **FAIL** | [50508071809](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508071809) |
+
+**Single corrective owner remains LINE 6** for `wprivate.c:10`; LINE 0.B / PLAN 002.B owns selective integration and R3 retest after LINE 6 publishes a new owner-branch SHA and manifest referencing these failure runs. No new run is requested here. The original four results (0.A FAIL, 0.B PASS, 0.C FAIL, common base FAIL) remain immutable and unchanged. **NO_PROMOTION**; dual-GCC NOT_RUN; NO_FP not certified; WIN034/FFI030 separate.
