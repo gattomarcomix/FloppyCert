@@ -89,6 +89,13 @@ A narrow source correction and an explicit GNU17 build-mode change have been pre
 - ABI/FFI integration has separate terminal cleanup refusal and callee/ValueType lifetime ownership issues; targeted regressors are designed, **NOT_RUN**, not code-ready or certified. WIN034 and FFI030 remain separate.
 - Marco's A/B/C decision on the existing push-trigger remains **PENDING**. Staged candidate **UNREFERENCED**; no branch publication or CI authorized. Independent GCC 14.2 and GCC 15.2 real clean builds on the SAME published SHA remain **NOT_RUN**. **NO_FP_NOT_CERTIFIED / FCPI_8_OF_8_INDEPENDENT / NO_PROMOTION**.
 
+## R100 — owner comparison and pre-CODE holds (2026-12-19)
+
+- Native group integrator R99 issued a cross-branch Linear/POSIX owner-comparison handoff; R100 defined static equivalence criteria. **Owner classifications and targeted regressors remain pending**. The staged candidate is still unreferenced; Marco's A/B/C push-trigger decision **PENDING**.
+- Native TLS R76 supplied a staged three-file pre-CODE interface plan and independent N1–N3 negative gates. **No code authorization, N1–N3 NOT_RUN, E3 terminal owner UNPROVEN**. Later static audits do not establish terminal ownership.
+- Executor-group R102 identified a scoped two-file Night1556 workflow/runner intake, **analysis-only**; external source pin, prerequisites and runtime qualification remain independent. ABI/FFI integrator R76 defined a per-instance cleanup outcome/state contract; terminal cleanup refusal remains an open blocker, not a certified implementation.
+- **DUAL_GCC_14_2_15_2_NOT_RUN / NO_PROMOTION / NO_FP_HOLD_NOT_CERTIFIED**. FCPI 8/8 independent; WIN034 and FFI030 separate. Historical R3 BUILD_FAIL unchanged; no CI or candidate ref publication authorized.
+
 ## Acceptance and evidence boundaries
 
 1. Preserve exact immutable source/workflow identifiers, run/job/artifact references, compiler version, relevant flags, runner image and first diagnostic in the authorized evidence channel.
