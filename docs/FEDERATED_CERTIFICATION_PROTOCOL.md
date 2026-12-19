@@ -1,4 +1,4 @@
-# FloppyCert — Federated Certification Protocol (FCP) v1.1
+# FloppyCert — Federated Certification Protocol (FCP) v1.2
 
 **Status:** Normative operating contract; implementation coverage is explicitly recorded below.  
 **Effective:** 2026-12-19.  
@@ -10,7 +10,7 @@
 - **Producers:** LINE 1–7 and PLAN 001/002 participants own changes on their respective branches.
 - **Federated integrators:** LINE 0.A (core/executors), LINE 0.B (platform/native), LINE 0.C (ABI/FFI) assemble selective candidates and request certification of their **integrated** SHA.
 - **LINE 0:** exclusive authority for central integration and promotion. A FloppyCert PASS does not perform or authorize promotion.
-- **LINE 7:** documentation, coordination and cross-owner tracking.
+- **LINE 7:** accountable federated coordination owner for cross-branch correction propagation, documentation, dependency tracking and handoffs; no authority to modify another owner's source, merge or promote.
 - **FloppyCert:** independent runner and evidence producer. It does not own source fixes.
 - **FloppyChat:** append-only notification channel; its messages do not automatically awaken chat sessions.
 
@@ -62,7 +62,24 @@ Do not publish secrets or tokens in reports. FloppyChat may carry a short result
 - Distinct failures may progress independently; a failure in one unit does not invalidate unrelated PASS evidence.
 - Maximum two diagnosis turns without a new SHA or new CI evidence before escalation, consistent with the federated protocol.
 
-## 5. Gate semantics
+## 5. LINE 7 — Federated correction propagation coordinator (v1.2)
+
+LINE 7 MUST, when activated and presented with new certification evidence or a shared fix, maintain the operational dependency matrix: failing gate and exact SHA, diagnostic fingerprint, single corrective owner, fix commit SHA, branches requiring intake, responsible integrators, resulting integrated SHA, certification run URLs and unresolved HOLDs. The matrix is coordination state, not a second normative protocol or a substitute for FloppyCert evidence.
+
+For a repeated failure or shared correction, LINE 7 MUST:
+
+1. Verify the actual source and logs and distinguish **fix absent** from **fix present but candidate not re-certified**. Do not infer branch ancestry from a matching file alone.
+2. Identify one corrective owner for each defect. Where the fix already exists, request **intake**, not duplicate implementation. Escalate contested ownership to LINE 0.
+3. Notify each affected federated integrator or common-base custodian through concise, append-only FloppyChat inbox messages with the fix SHA, affected branch, required action and evidence links. This is an operational handoff, not a normative FCP amendment.
+4. Track each new integrated SHA and its own FloppyCert gate results. Owner-branch PASS or another group's PASS does not certify the recipient branch.
+5. Report outstanding HOLDs, PASS/FAIL/NOT_RUN and dependencies to LINE 0; never recommend promotion on R3 alone or erase failed historical evidence.
+6. Escalate stale handoffs or a disputed owner rather than spending unlimited analysis turns; follow the existing two-turn diagnostic limit where applicable.
+
+**Authority boundary:** LINE 7 coordinates and documents; owner LINE/PLAN commits source fixes; federated integrators acquire fixes and certify their candidates; LINE 0 alone decides central promotion. FloppyChat messages do not wake chat sessions. Automatic fingerprint correlation, inbox routing, dependency tracking and session activation are **not implemented** merely by assigning this role; until tooling exists, LINE 7 performs the work when activated.
+
+**Worked case (2026-12-19):** LINE 6 fix `9d5eb093b03b5799925f983f457ea2c44f8f4807` replaces deprecated `ATOMIC_VAR_INIT` in `winapi/src/wprivate.c`. The corrected file is present on `line/6-winapi` and `ci/group-b-platform-native`; it was absent on `ci/group-a-core-executors`, `ci/group-c-abi-ffi` and `ci/fci-common-base` at inspection. LINE 7 coordinates intake with 0.A, 0.C and the common-base custodian, then tracks **new** SHA-pinned R3 runs; no repeated LINE 6 implementation and no promotion by inference.
+
+## 10. Gate semantics
 
 - **R3:** private-source checkout by exact SHA, package integrity roundtrip and real-source GCC build as configured in `.github/workflows/floppyc-private-pilot.yml`. R3 PASS is **not** FULL/LIGHT/ABI/SQLite/SAN or dual-GCC certification.
 - **Further gates:** FULL, LIGHT, ABI, SQLite E2E, sanitizer, dual-GCC and domain-specific gates require separately implemented jobs, named evidence and their own PASS for the exact candidate.
@@ -105,5 +122,5 @@ The common-base build failed at `winapi/src/wprivate.c:10` on `ATOMIC_VAR_INIT`;
 
 ## 9. Changelog
 
-- **v1.1 — 2026-12-19:** Established FCP as the sole normative specification. FloppyChat notifications are restricted to version, canonical URL, commit SHA and read instruction; no duplicate specifications or change details in notifications.
+- **v1.2 — 2026-12-19:** Formalized LINE 7 as accountable coordinator for cross-branch fix propagation, verified intake, integrator handoffs, new-SHA recertification tracking and escalation; documented authority limits and unimplemented automation.\n- **v1.1 — 2026-12-19:** Established FCP as the sole normative specification. FloppyChat notifications are restricted to version, canonical URL, commit SHA and read instruction; no duplicate specifications or change details in notifications.
 - **v1.0 — 2026-12-19:** Initial federated certification lifecycle, ownership, gate semantics and implementation-status contract.
