@@ -428,3 +428,13 @@ LINE 7 next actions: verify each branch's actual postimage and ancestry; disting
 No TLS lookup, atomic RMW, mutex, allocation, scan/logging or per-ValueType barrier in instruction dispatch. Coalesced hold only at native invocation boundary, centralized out-of-line; deferred destruction cold path; preserve legal nested callbacks; no global/nonrecursive lock across native call. This is not a zero-cost proof: native-call-/callback-heavy benchmark, disassembly and optimizer report remain required.
 
 Dual-GCC NOT_RUN; never certify NO_FP/token/tree. WIN034/FFI030 separate. `.expect` and `sqlite3.c` untouched. No CODE/CI/ZIP/push/merge/promotion.
+
+
+## PLAN 001.D — FCP v1.1 Rev.2 R3 status delta (2026-12-19 19:20 Europe/Rome)
+
+- **LINE 0 ledger reference** FloppyCert `f0939a53` received as coordination snapshot: NO_PROMOTION; dual-GCC NOT_RUN. No promotion authority delegated.
+- **LINE 0.B** source SHA `612a8a876353c717897b260a0d1d73d32cab2e6f`: R3 PASS, run [50516531992](https://github.com/gattomarcomix/FloppyCert/actions/runs/50516531992), GCC 15.2; GCC 14.2 NOT_RUN. Single-toolchain R3 only.
+- **PLAN 002.C pre-fix failure** run [50516538409](https://github.com/gattomarcomix/FloppyCert/actions/runs/50516538409): FloppyCert run metadata reports source SHA `1eb7b2e9b6ab3ad5a3cf26a83942378cbb1bee5f`, conclusion FAILURE. Preserve as historical pre-fix failure; do not transfer to later Group C SHA. Root cause/owner attribution remains with Group C's own triage.
+- **PLAN 001.A** run [50509138641](https://github.com/gattomarcomix/FloppyCert/actions/runs/50509138641): source SHA `42f874237405e8575b60311cdca77a39cf42506a`, conclusion FAILURE. Preserve immutable; wprivate.c:10 / `ATOMIC_VAR_INIT` owner LINE 6; no retroactive PASS from LINE 6 owner run.
+- **PLAN 001.D own branch** `plan/001-d-certification`, exact SHA `8ba32115d220ff04350a332163a40d4085c01b71`: **R3 NOT_RUN**. Rechecked FloppyCert latest 100 Actions runs; zero exact-SHA matches. No own-SHA run URL/diagnostic. The 0.B PASS and other FAIL runs are not attributable to this branch.
+- **D024 HOLD**, awaiting explicit Marco authorization. **CODE HOLD**. Dual-GCC 14.2/15.2 **NOT_RUN**. **NO_PROMOTION**, LINE 0 exclusive authority. Never certify NO_FP/token/tree. WIN034/FFI030 separate. `sqlite3.c` and `.expect` untouched.
