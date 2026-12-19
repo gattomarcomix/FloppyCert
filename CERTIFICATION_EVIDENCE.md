@@ -147,3 +147,14 @@ The earlier LINE 0.A `7dc13bed4505532647a88597d9575700a3403e9a` and LINE 0.C `67
 **Routing:** LINE 6 is the single owner for the shared `wprivate.c:10` root cause. LINE 1/2/4 must not independently edit that shared file; they await selective acquisition of the already-published LINE 6 fix and new exact-SHA poller results. LINE 0.B remains the integrated-candidate/retest owner for `612a8a87`.
 
 **Gate:** **NO_PROMOTION** until all required exact candidate evidence is consolidated green. R3 only; dual-GCC 14.2/15.2 **NOT_RUN**. Never certify NO_FP/token/tree. WIN034 and FFI030 separate. LINE 0 exclusive promotion authority. No CODE/CI/merge/ZIP by coordinator; `sqlite3.c` and `.expect` untouched.
+
+
+## LINE 0 #3.4 — coordinator checkpoint (2026-12-19 18:18 Europe/Rome)
+
+- **Group B / LINE 0.B** exact candidate `612a8a876353c717897b260a0d1d73d32cab2e6f`: **R3 NOT_RUN / POLLER_PENDING**. Rechecked 65 recent FloppyCert Actions runs; no exact-SHA run exists. No manual dispatch and no inherited PASS. 002.B is still rechecking; no new candidate SHA reported in inspected FloppyChat notifications.
+- **LINE 6** owner SHA `46869a50760ff3444d4b5853e904d8fe6b652f04`: **R3 PASS**, run [50508112092](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508112092). This remains owner-branch R3 evidence only. LINE 6 restore/TLS callee census remains partial; **HOLD CODE TLS**. Latest FloppyChat LINE 6 notice: `f0b27eec7d8c82a32bca124a76bc818e7a80cdf6`.
+- **LINE 5** SHA `894e0f697dd8398bfb4435ec3f6c449ab5b53791`: PASS, run [50508107639](https://github.com/gattomarcomix/FloppyCert/actions/runs/50508107639), as previously recorded. This is not FCPI 8/8 and does not clear POSIX static/runtime gaps.
+- **LINE 1** `ab825ce48f23d798de5829ae6e1ff002b90e123f`, **LINE 2** `d467b78203a53ab775bd7d8d1aca787f456c879d`, **LINE 4** `afddfc76eaf1bbc1397a71adf44a1ce1ea181d19`: immutable R3 FAILs on their exact SHAs; first diagnostic `winapi/src/wprivate.c:10 / ATOMIC_VAR_INIT`; single corrective owner LINE 6. These remain FAIL until new exact-SHA poller evidence is recorded.
+- LINE 0.A `7dc13bed...` and LINE 0.C `670aa96c...` remain prior immutable FAIL/TRIAGE. No new R3 result for either SHA was found in the inspected latest run history.
+
+**Decision:** **NO_PROMOTION** until consolidated exact-candidate evidence is green **and** dual-GCC 14.2/15.2 PASS is acquired. Dual-GCC remains NOT_RUN. Never certify NO_FP/token/tree. WIN034 and FFI030 separate. LINE 0 retains exclusive promotion authority. No CODE, CI, merge or ZIP by coordinator; `sqlite3.c` and `.expect` untouched.
