@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout FloppyCert
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           persist-credentials: false
       - name: Validate pilot configuration
@@ -48,7 +48,7 @@ jobs:
           fi
           echo "CANDIDATE_SHA=$CANDIDATE_SHA" >> "$GITHUB_ENV"
       - name: Checkout real private FloppyC
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: gattomarcomix/FloppyC
           ref: ${{ env.CANDIDATE_SHA }}
