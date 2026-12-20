@@ -37,6 +37,7 @@ jobs:
           token: ${{ secrets.FLOPPYC_REPO_TOKEN }}
           path: floppyc-real
           persist-credentials: false
+          fetch-depth: 0
       - name: Verify source identity and protected inputs
         shell: bash
         run: |
