@@ -3,6 +3,7 @@ name: FloppyCert public evidence test
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - 'tools/floppycert_evidence.py'
       - '.github/workflows/public-evidence-test.yml'
