@@ -1,4 +1,4 @@
-# FloppyCert — Federated Certification Protocol (FCP) v1.5
+# FloppyCert — Federated Certification Protocol (FCP) v1.6
 
 **Status:** Normative operating contract; implementation coverage is explicitly recorded below.  
 **Effective:** 2026-12-20.  
@@ -90,7 +90,7 @@ For a repeated failure or shared correction, LINE 7 MUST:
 ## 7. Transport and execution
 
 **Implemented as of v1.0:**
-- FloppyCert and FloppyCert-A/B/C each schedule one federated poller every 15 minutes on main. Worker pollers also run on changes to their own workflow on main. Manual start is available.
+- FloppyCert and FloppyCert-A/B/C each schedule one federated poller every five minutes (offsets 1/2/3/4 respectively) on main. Worker pollers also run on changes to their own workflow on main. Manual start is available.
 - The first eligible branch in priority and name order owns a shared SHA. Group A handles LINE 1/2/4 and PLAN 001.A/B. Group B handles LINE 3/5/6. Group C handles PLAN 001.C/D. Named group branches follow their group. Remaining eligible branches stay central.
 - Each poller reads all four public R3 histories before dispatch. Remote matches block dispatch. The scan covers up to 2,000 runs per repository. This is not an atomic lock across changing branch snapshots or direct dispatches. Use the owning poller for new requests and verify the source SHA in the producer repository.
 - Worker R3 suppresses compiler output and does not upload raw build logs. D024 and CI-B006 remain central. Worker evidence verification must use the actual producer repository.
@@ -104,7 +104,15 @@ For a repeated failure or shared correction, LINE 7 MUST:
 - Automatic chat-session activation or autonomous source fixes.
 - Full required certification matrix, automatic gate aggregation or promotion.
 - Persistent, unbounded SHA deduplication: the current poller inspects bounded GitHub run history; old SHA requests may recur after history falls outside the scan.
-- Guaranteed 15-minute start: GitHub scheduled workflows can be delayed or skipped; backlog is bounded to four dispatches per run.
+- Guaranteed five-minute start: GitHub scheduled workflows can be delayed or skipped; backlog is bounded to four dispatches per run.
+
+### FC008 — LINE and PLAN delivery (v1.6)
+
+After verifying a real source commit and publishing the private SHA manifest on FloppyChat, the delivering LINE or PLAN must wake the owning public poller. No FloppyC Action, synthetic commit or direct R3 dispatch. Check for existing R3 evidence or a request for this exact SHA across all four histories first. Skip already requested SHAs. For shared SHAs follow the first eligible branch rule above.
+
+Use the GitHub connector add_comment_to_issue as gattomarcomix on issue #1 of exactly one gattomarcomix repository (FloppyCert-A for A, FloppyCert-B for B, FloppyCert-C for C, FloppyCert otherwise). Match the actual branch using tools/federated_poller.py, including ci/group-, ci/plan002- and ci/fci- group prefixes. Send only `/fc008 poll` once. Never include a private identifier or source. Only newly created owner comments qualify. Do not edit or repeat the comment.
+
+Verify a subsequent issue_comment run of floppycert-federated-poller.yml on main and the discover-and-dispatch job. Record comment URL, poller run ID and outcome privately. A wake-up may coalesce with another request. Verify the separate R3 run ID and exact source SHA before claiming build success. If unavailable, skipped, ambiguous or blocked, report FC008_PENDING with cause on FloppyChat and rely on FC007 scheduled recovery. Never bypass FC001. During rollout a repository is enabled only after its guarded workflow is present on main.
 
 ## 8. Evidence example (2026-12-19)
 
@@ -164,7 +172,10 @@ not a duplicate normative protocol.
 
 ## 10. Changelog
 
-- **v1.5 — 2026-12-20:** Added group routing, shared history checks and worker evidence boundaries. No changes to promotion criteria.\n- **v1.4 — 2026-12-20:** Accepted FC001–FC005 on main with verified synthetic regressions; authorized manual FC004 use while explicitly pending real-FAIL end-to-end evidence; established first-real-FAIL recording and cost/trigger policy. No promotion or functional-gate waiver.
+- **v1.6 — 2026-12-20:** FC008 owner comment wake-up after delivery, FC007 schedules retained.
+
+- **v1.5 — 2026-12-20:** Added group routing, shared history checks and worker evidence boundaries. No changes to promotion criteria.
+- **v1.4 — 2026-12-20:** Accepted FC001–FC005 on main with verified synthetic regressions; authorized manual FC004 use while explicitly pending real-FAIL end-to-end evidence; established first-real-FAIL recording and cost/trigger policy. No promotion or functional-gate waiver.
 
 - **v1.3 — 2026-12-19:** The actual GCC toolchain on GitHub Actions is authoritative for the R3 compiler gate; GCC 14.2 and dual-GCC are optional non-blocking compatibility extensions. Other applicable gates are unchanged.\n- **v1.2 — 2026-12-19:** Formalized LINE 7 as accountable coordinator for cross-branch fix propagation, verified intake, integrator handoffs, new-SHA recertification tracking and escalation; documented authority limits and unimplemented automation.
 - **v1.1 — 2026-12-19:** Established FCP as the sole normative specification. FloppyChat notifications are restricted to version, canonical URL, commit SHA and read instruction; no duplicate specifications or change details in notifications.
