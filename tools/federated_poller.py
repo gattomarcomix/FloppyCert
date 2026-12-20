@@ -80,6 +80,15 @@ def priority(name):
     return (3, name)
 
 
+def fair_order(branches, run_number):
+    """Rotate the bounded dispatch window so later-priority branches progress."""
+    ordered = sorted(branches, key=lambda b: priority(b["name"]))
+    if not ordered:
+        return ordered
+    start = (int(run_number) * MAX_NEW) % len(ordered)
+    return ordered[start:] + ordered[:start]
+
+
 def main():
     source_token = os.environ.get("FLOPPYC_REPO_TOKEN", "")
     dest_token = os.environ.get("GITHUB_TOKEN", "")
@@ -90,8 +99,11 @@ def main():
         b for b in pages(f"/repos/{SOURCE}/branches", source_token, 20)
         if eligible(b["name"])
     ]
-    branches.sort(key=lambda b: priority(b["name"]))
+    run_number = int(os.environ.get("FLOPPYC_POLL_RUN_NUMBER", "0"))
+    branches = fair_order(branches, run_number)
     print(f"FEDERATED_BRANCHES_FOUND={len(branches)}")
+    if branches:
+        print(f"POLL_ROTATION_START={(run_number * MAX_NEW) % len(branches)}")
 
     known = set()
     for run in pages(

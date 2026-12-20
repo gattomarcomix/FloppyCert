@@ -1,0 +1,18 @@
+name: FloppyCert poller rotation checks
+on:
+  push:
+    branches:
+      - line0/federated-poller-fairness
+permissions:
+  contents: read
+jobs:
+  poller-rotation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check poller syntax
+        run: python3 -m py_compile tools/federated_poller.py
+      - name: Verify bounded-window fairness
+        run: python3 -m unittest discover -s tests -p 'test_federated_poller_rotation.py'

@@ -20,5 +20,6 @@ jobs:
       - name: Discover FloppyC branches and request SHA-pinned R3
         env:
           FLOPPYC_REPO_TOKEN: ${{ secrets.FLOPPYC_REPO_TOKEN }}
+          FLOPPYC_POLL_RUN_NUMBER: ${{ github.run_number }}
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 tools/federated_poller.py
