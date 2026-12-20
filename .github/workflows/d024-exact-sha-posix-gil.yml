@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      SOURCE_SHA: ${{ github.event.inputs.source_sha || '1999f166c1e56f25d34f6f0c14e1bc771d9653e9' }}
+      SOURCE_SHA: ${{ github.event.inputs.source_sha || 'd5461f4c8e7a85be3a5d642356bca5fde8efc56f' }}
     steps:
       - name: Checkout FloppyCert harness
         uses: actions/checkout@v5
@@ -44,7 +44,7 @@ jobs:
           test "$(git -C floppyc-real rev-parse HEAD)" = "$SOURCE_SHA"
           test "$(git -C floppyc-real branch --show-current)" = ""
           changed="$(git -C floppyc-real diff-tree --no-commit-id --name-only -r HEAD | LC_ALL=C sort)"
-          expected="$(printf '%s\\n' \
+          expected="$(printf '%s\n' \
             verification/d024_gil_ownership/audit.py \
             verification/d024_gil_ownership/test_audit.py | LC_ALL=C sort)"
           test "$changed" = "$expected"
