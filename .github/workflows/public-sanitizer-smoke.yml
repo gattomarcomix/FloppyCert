@@ -3,6 +3,7 @@ name: FloppyCert public sanitizer smoke
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - '.github/workflows/public-sanitizer-smoke.yml'
 
