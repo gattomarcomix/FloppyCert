@@ -1,0 +1,53 @@
+name: COORD-000039 GetTempPath runtime smoke
+run-name: 'WINAPI_SMOKE_RUNTIME source 7c83bc069c355da7d7722e41faf8d3f81985a481'
+on:
+  push:
+    branches:
+      - line0/coord000039-gettemppath-runtime
+permissions:
+  contents: read
+jobs:
+  winapi-smoke-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact private FloppyC candidate
+        uses: actions/checkout@v5
+        with:
+          repository: gattomarcomix/FloppyC
+          ref: 7c83bc069c355da7d7722e41faf8d3f81985a481
+          token: ${{ secrets.FLOPPYC_REPO_TOKEN }}
+          path: floppyc-real
+          persist-credentials: false
+      - name: Verify source SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C floppyc-real rev-parse HEAD)"
+          test "$actual" = '7c83bc069c355da7d7722e41faf8d3f81985a481'
+          echo "CERTIFIED_SOURCE_SHA=$actual"
+      - name: Configure CMake with assertions enabled
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake --version
+          cmake -S floppyc-real/winapi -B build/winapi-smoke \
+            -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON \
+            -DCMAKE_C_COMPILER=gcc -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          python3 - <<'PY'
+          import json, pathlib
+          commands=json.loads(pathlib.Path('build/winapi-smoke/compile_commands.json').read_text())
+          matches=[item for item in commands if item['file'].endswith('/winapi/tests/smoke.c')]
+          if len(matches)!=1:
+              raise SystemExit(f'expected one smoke compile command, got {len(matches)}')
+          if '-DNDEBUG' in matches[0]['command']:
+              raise SystemExit('assertions disabled by -DNDEBUG')
+          print('ASSERTIONS_ENABLED: winapi/tests/smoke.c has no -DNDEBUG')
+          PY
+      - name: Build and execute GetTempPath sentinel smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake --build build/winapi-smoke --target winapi_smoke -j2
+          ctest --test-dir build/winapi-smoke --output-on-failure -R '^winapi_smoke$'
+          echo 'GETTEMPPATH_SMOKE_PASS'
