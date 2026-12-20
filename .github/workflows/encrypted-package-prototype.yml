@@ -2,10 +2,6 @@ name: FloppyCert encrypted package prototype
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/encrypted-package-prototype.yml'
-      - 'tools/floppycert_admission.py'
 
 permissions:
   contents: read
