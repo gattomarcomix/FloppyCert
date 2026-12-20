@@ -52,7 +52,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: gattomarcomix/FloppyC
-          ref: c9d4aa16dfc3a71a689b4975647522e152c74d50
+          ref: d06a0330c2f18306f33f14d49cf1c97907de6bae
           token: ${{ secrets.FLOPPYC_REPO_TOKEN }}
           path: line0-gate-runner
           persist-credentials: false
