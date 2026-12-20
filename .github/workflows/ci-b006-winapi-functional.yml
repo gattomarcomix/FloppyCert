@@ -1,0 +1,95 @@
+name: CI-B006 WINAPI functional smoke
+run-name: 'WINAPI smoke SHA 688af0b7344dc3192ed025be8aaec2bd13f2192e'
+on:
+  workflow_run:
+    workflows: ["CI-B006 FCPI independent source gate"]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  winapi-smoke:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout FloppyCert harness
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Require successful FCPI predecessor
+        if: ${{ github.event_name == 'workflow_run' }}
+        env:
+          FCPI_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          FCPI_NAME: ${{ github.event.workflow_run.name }}
+          FCPI_RUN_ID: ${{ github.event.workflow_run.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$FCPI_CONCLUSION" = success
+          test "$FCPI_NAME" = "CI-B006 FCPI independent source gate"
+          echo "FCPI_PREDECESSOR_RUN=$FCPI_RUN_ID"
+      - name: Checkout exact private FloppyC candidate
+        uses: actions/checkout@v5
+        with:
+          repository: gattomarcomix/FloppyC
+          ref: 688af0b7344dc3192ed025be8aaec2bd13f2192e
+          token: ${{ secrets.FLOPPYC_REPO_TOKEN }}
+          path: floppyc-real
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify candidate and protected inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C floppyc-real rev-parse HEAD)" = "688af0b7344dc3192ed025be8aaec2bd13f2192e"
+          changed="$(git -C floppyc-real diff-tree --no-commit-id --name-only -r HEAD)"
+          test "$changed" = "winapi/tests/smoke.c"
+          git -C floppyc-real diff --exit-code HEAD^ HEAD -- '*.expect' 'third_party/sqlite/sqlite3.c'
+          test -f floppyc-real/third_party/sqlite/sqlite3.c
+      - name: Install GCC 13
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-13
+          gcc-13 --version
+      - name: Build Release and execute WINAPI smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd floppyc-real
+          mkdir -p ../evidence/release
+          make -j2 CC='gcc-13 -std=gnu17' GCC_OPT=-O2 WITH_SQLITE=0 WITH_INIH=1 all > ../evidence/release-build.log 2>&1
+          mapfile -t all_objects < <(find . -name '*.o' -not -path './.git/*' | sort)
+          objects=()
+          for obj in "${all_objects[@]}"; do
+            [[ "$obj" == "./picoc.o" ]] || objects+=("$obj")
+          done
+          gcc-13 -std=gnu17 -O2 -I. -Iwinapi/include -Ithird_party/sqlite -DUNIX_HOST -DWITH_CSTDLIB_EXT -DWITH_INIH -DENABLE_WTHREADS=1 -DENABLE_WSHMEM=1 winapi/tests/smoke.c "${objects[@]}" -Wl,--gc-sections -lm -pthread -lrt -ldl -o ../evidence/release/winapi-smoke
+          timeout 180s ../evidence/release/winapi-smoke > ../evidence/release/stdout.txt 2> ../evidence/release/stderr.txt
+          test ! -s ../evidence/release/stderr.txt
+          echo "WINAPI_SMOKE_RELEASE_PASS"
+      - name: Build strict ASan UBSan and execute WINAPI smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd floppyc-real
+          mkdir -p ../evidence/strict-san
+          make clean > ../evidence/san-clean.log 2>&1
+          make -j2 CC='gcc-13 -std=gnu17 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -fno-pie -no-pie' GCC_OPT='-O1 -g' WITH_SQLITE=0 WITH_INIH=1 all > ../evidence/san-build.log 2>&1
+          mapfile -t all_objects < <(find . -name '*.o' -not -path './.git/*' | sort)
+          objects=()
+          for obj in "${all_objects[@]}"; do
+            [[ "$obj" == "./picoc.o" ]] || objects+=("$obj")
+          done
+          gcc-13 -std=gnu17 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -fno-pie -no-pie -I. -Iwinapi/include -Ithird_party/sqlite -DUNIX_HOST -DWITH_CSTDLIB_EXT -DWITH_INIH -DENABLE_WTHREADS=1 -DENABLE_WSHMEM=1 winapi/tests/smoke.c "${objects[@]}" -Wl,--gc-sections -lm -pthread -lrt -ldl -o ../evidence/strict-san/winapi-smoke
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 timeout 180s ../evidence/strict-san/winapi-smoke > ../evidence/strict-san/stdout.txt 2> ../evidence/strict-san/stderr.txt
+          test ! -s ../evidence/strict-san/stderr.txt
+          echo "WINAPI_SMOKE_STRICT_SAN_PASS"
+      - name: Publish exact-SHA functional evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-b006-winapi-smoke-688af0b7344dc3192ed025be8aaec2bd13f2192e
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 30
