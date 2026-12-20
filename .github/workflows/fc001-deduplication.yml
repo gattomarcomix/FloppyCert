@@ -9,6 +9,8 @@ on:
       - tools/test_fc002_registry.py
       - tools/fc003_triage.py
       - tools/test_fc003_triage.py
+      - tools/fc003_log_triage.py
+      - tools/test_fc003_log_triage.py
       - .github/workflows/fc001-deduplication.yml
   workflow_dispatch:
 permissions:
@@ -27,3 +29,5 @@ jobs:
       - run: python3 -O tools/test_fc002_registry.py
       - run: python3 tools/test_fc003_triage.py -v
       - run: python3 -O tools/test_fc003_triage.py
+      - run: python3 tools/test_fc003_log_triage.py -v
+      - run: python3 -O tools/test_fc003_log_triage.py
