@@ -79,7 +79,7 @@ jobs:
           set -e
           python3 - <<'PY'
           import json
-          d=json.load(open("evidence/product-ownership-audit.json"))
+          d=json.load(open("../evidence/product-ownership-audit.json"))
           assert d["runtime_certified"] is False
           print("D024_PRODUCT_RUNTIME_BOUNDARY_CONFIRMED")
           PY
