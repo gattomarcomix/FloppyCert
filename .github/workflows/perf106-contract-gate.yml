@@ -1,0 +1,68 @@
+name: FloppyC PERF106 functional contract gate
+run-name: "PERF106 contract ${{ inputs.source_sha || '2cf855858b154ed79b70f051ff86c07564d61418' }}"
+on:
+  push:
+    branches:
+      - functional-gates/perf106-contract
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: "Exact full FloppyC source commit SHA"
+        required: false
+        default: "2cf855858b154ed79b70f051ff86c07564d61418"
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: perf106-contract-${{ inputs.source_sha || '2cf855858b154ed79b70f051ff86c07564d61418' }}
+  cancel-in-progress: false
+jobs:
+  perf106-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Validate source access and exact SHA
+        env:
+          FLOPPYC_REPO_TOKEN: ${{ secrets.FLOPPYC_REPO_TOKEN }}
+          SOURCE_SHA: ${{ inputs.source_sha || '2cf855858b154ed79b70f051ff86c07564d61418' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$FLOPPYC_REPO_TOKEN" || { echo "BLOCKED_SOURCE_ACCESS"; exit 1; }
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "BLOCKED_INVALID_SOURCE_SHA=$SOURCE_SHA"; exit 1; }
+          echo "CERTIFIED_SOURCE_SHA=$SOURCE_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "SOURCE_SHA=$SOURCE_SHA" >> "$GITHUB_ENV"
+      - name: Checkout exact private FloppyC source
+        uses: actions/checkout@v5
+        with:
+          repository: gattomarcomix/FloppyC
+          ref: ${{ env.SOURCE_SHA }}
+          token: ${{ secrets.FLOPPYC_REPO_TOKEN }}
+          path: floppyc-real
+          persist-credentials: false
+      - name: Verify checked-out source identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C floppyc-real rev-parse HEAD)"
+          test "$actual" = "$SOURCE_SHA" || { echo "BLOCKED_SHA_MISMATCH actual=$actual expected=$SOURCE_SHA"; exit 1; }
+          echo "PERF106_SOURCE_SHA=$actual" >> "$GITHUB_STEP_SUMMARY"
+      - name: Run PERF106 contract gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd floppyc-real
+          make WITH_SQLITE=0 WITH_INIH=1 test-perf106-contract 2>&1 | tee ../perf106-contract.log
+          grep -Eiq 'PERF106.*CONTRACT.*PASS.*414|CONTRACT.*PASS.*414' ../perf106-contract.log || {
+            echo "PERF106_CONTRACT_MARKER_MISSING expected contract PASS 414" | tee -a ../perf106-contract.log
+            exit 1
+          }
+          echo "PERF106_CONTRACT_GATE_PASS source_sha=$SOURCE_SHA marker=414" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish gate log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf106-contract-evidence
+          path: perf106-contract.log
+          if-no-files-found: ignore
+          retention-days: 30
