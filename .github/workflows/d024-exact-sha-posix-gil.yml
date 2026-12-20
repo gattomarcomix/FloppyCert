@@ -84,9 +84,9 @@ jobs:
           print("D024_PRODUCT_RUNTIME_BOUNDARY_CONFIRMED")
           PY
           if [ "$rc" -eq 0 ]; then
-            echo "Static guard admitted; runtime certification remains separate." | tee evidence/product-ownership-status.txt
+            echo "Static guard admitted; runtime certification remains separate." | tee ../evidence/product-ownership-status.txt
           elif [ "$rc" -eq 1 ]; then
-            echo "Production ownership remains blocked by the independent product audit." | tee evidence/product-ownership-status.txt
+            echo "Production ownership remains blocked by the independent product audit." | tee ../evidence/product-ownership-status.txt
           else
             exit "$rc"
           fi
