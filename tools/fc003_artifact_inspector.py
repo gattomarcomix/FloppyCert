@@ -43,7 +43,10 @@ def inspect(run_id, sha, token, get=request):
     if (run.get("id") != run_id or run.get("status") != "completed"
             or run.get("conclusion") != "failure"
             or run.get("display_title") != "R3 SHA " + sha
-            or run.get("head_branch") != "main"):
+            or run.get("head_branch") != "main"
+            or run.get("path") != ".github/workflows/floppyc-private-pilot.yml"
+            or run.get("event") not in ("workflow_dispatch", "repository_dispatch")
+            or (run.get("repository") or {}).get("full_name") != REPO):
         return {"run_id": run_id, "sha": sha, "status": "HOLD_RUN_IDENTITY"}
     data = json.loads(get(base + "/artifacts?per_page=100", token))
     matches = [a for a in data.get("artifacts", [])
