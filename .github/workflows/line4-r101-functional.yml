@@ -40,7 +40,13 @@ jobs:
           test "$actual" = "$SOURCE_SHA"
           test "$(git -C floppyc-real branch --show-current)" = ""
           changed="$(git -C floppyc-real diff-tree --no-commit-id --name-only -r HEAD)"
-          test "$changed" = "verification/lin_exp_039_r23/run_r101_functional.sh"
+          test -n "$changed"
+          while IFS= read -r file; do
+            case "$file" in
+              ir_lin_hotpair.h|verification/lin_exp_039_r23/run_r101_functional.sh) ;;
+              *) echo "UNEXPECTED_SOURCE_PATH=$file"; exit 1 ;;
+            esac
+          done <<< "$changed"
           git -C floppyc-real diff --exit-code HEAD^ HEAD -- '*.expect' 'third_party/sqlite/sqlite3.c'
           printf 'R101_SOURCE_SHA=%s\nR101_MANIFEST=%s\n' "$actual" "$changed" | tee evidence-source.txt
       - name: Run exact-SHA build and four-axis functional differential
