@@ -53,7 +53,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C floppyc-candidate rev-parse HEAD)"
-          test "$B011_SOURCE_SHA" =~ ^[0-9a-f]{40}$ || { echo "B011_BLOCKED_INVALID_SOURCE_SHA=$B011_SOURCE_SHA"; exit 2; }
+          [[ "$B011_SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "B011_BLOCKED_INVALID_SOURCE_SHA=$B011_SOURCE_SHA"; exit 2; }
           test "$actual" = "$B011_SOURCE_SHA"
           echo "B011_SOURCE_SHA=$actual"
           echo "B011_SOURCE_SHA=$actual" >> "$GITHUB_STEP_SUMMARY"
@@ -84,7 +84,7 @@ jobs:
           if [[ -f "$RUNNER_TEMP/b011-evidence/summary.json" ]]; then
             {
               echo '### B011 exact-SHA functional evidence'
-              echo 'Source: $B011_SOURCE_SHA'
+              echo "Source: $B011_SOURCE_SHA"
               echo 'JSON summary:'
               cat "$RUNNER_TEMP/b011-evidence/summary.json"
             } >> "$GITHUB_STEP_SUMMARY"
