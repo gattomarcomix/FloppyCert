@@ -1,7 +1,7 @@
-# FloppyCert — Federated Certification Protocol (FCP) v1.3
+# FloppyCert — Federated Certification Protocol (FCP) v1.4
 
 **Status:** Normative operating contract; implementation coverage is explicitly recorded below.  
-**Effective:** 2026-12-19.  
+**Effective:** 2026-12-20.  
 **Authority:** User-approved federated workflow. This document governs certification requests, result handling, corrective ownership and recertification. It does **not** authorize merges, promotion, or bypass of project gates.  
 **Canonical location:** `gattomarcomix/FloppyCert/docs/FEDERATED_CERTIFICATION_PROTOCOL.md`. FloppyChat transports notifications and handoffs, but is **not** the authoritative definition of this protocol.
 
@@ -120,7 +120,48 @@ The common-base build failed at `winapi/src/wprivate.c:10` on `ATOMIC_VAR_INIT`;
 
 **Publication sequence:** (1) edit FCP; (2) increment its version and append a changelog entry; (3) commit to FloppyCert; (4) post only the update notice to FloppyChat; (5) at their next turn, LINE/PLAN participants read the canonical updated FCP before taking further action. A FloppyChat discussion or an individual chat's inference cannot silently alter this contract. Tooling must be compared against this document; discrepancies are tracked as implementation gaps rather than assumed complete.
 
+## 9A. FC001–FC005 acceptance and real-FAIL triage (v1.4)
+
+**Operational acceptance:** FC001 deduplication, FC002 SHA/R3 state registry,
+FC003 sanitized triage and artifact inspector, FC004 manual targeted triage,
+and FC005 workflow trigger policy are published on FloppyCert `main`.
+Acceptance evidence: regression runs `50599826309`, `50600115911`,
+and `50600184370` all SUCCESS. FC004 synthetic acceptance is documented
+at `docs/fc004-synthetic-acceptance.md`; workflow inventory and resource
+controls at `docs/fc005-workflow-audit.md`.
+
+**Scope of proof:** synthetic FC004 tests validate mocked failure metadata,
+compiler-error classification, ZIP bounds and negative identity cases.
+They do **not** prove the end-to-end manual GitHub workflow on a real FAIL.
+FC004 is authorized for operational use now; its first actual invocation on
+a failed R3 run must be recorded with the FC004 run ID, source SHA, status
+and sanitized outcome. A failed or HOLD result is an implementation gap,
+not a reason to fabricate PASS or block unrelated development.
+
+**Historical real-FAIL evidence available:** R3 run `50516525882` on
+`bf841f8c0b63ebabf1ec4d3f0a552eacfc7e0701` failed in
+`winapi/src/wprivate.c` at `ATOMIC_VAR_INIT`; checkout and SHA
+verification passed. Artifact `floppyc-r3-build-log` was present.
+Historical runs `50516538409` (0.C) and `50516544238` (Common Base)
+also have build artifacts. These findings do **not** establish current
+branch failure or authorize duplicate fixes. Consult newer SHA and
+LINE 6's existing fix before assigning corrective work.
+
+**Cost and safety:** the federated poller remains the only scheduled
+workflow on `main`; FC004 is manual-only. No synthetic private-source
+compilation is required merely to close FC001–FC005. Trigger policy
+regressions must run on any workflow definition change. Do not delete
+legacy workflows without dependency evidence. Neither R3 PASS nor
+synthetic triage PASS substitutes for required functional gates.
+
+**Coordination:** LINE 7 records first-real-FAIL FC004 results and routes
+only new actionable defects through the existing FAIL -> owner -> fix SHA
+-> integrated SHA -> gate chain. FloppyChat carries short notifications,
+not a duplicate normative protocol.
+
 ## 10. Changelog
+
+- **v1.4 — 2026-12-20:** Accepted FC001–FC005 on main with verified synthetic regressions; authorized manual FC004 use while explicitly pending real-FAIL end-to-end evidence; established first-real-FAIL recording and cost/trigger policy. No promotion or functional-gate waiver.
 
 - **v1.3 — 2026-12-19:** The actual GCC toolchain on GitHub Actions is authoritative for the R3 compiler gate; GCC 14.2 and dual-GCC are optional non-blocking compatibility extensions. Other applicable gates are unchanged.\n- **v1.2 — 2026-12-19:** Formalized LINE 7 as accountable coordinator for cross-branch fix propagation, verified intake, integrator handoffs, new-SHA recertification tracking and escalation; documented authority limits and unimplemented automation.
 - **v1.1 — 2026-12-19:** Established FCP as the sole normative specification. FloppyChat notifications are restricted to version, canonical URL, commit SHA and read instruction; no duplicate specifications or change details in notifications.
