@@ -47,7 +47,10 @@ jobs:
           git -C floppyc-real status --porcelain > source-status.txt
           echo "FCPI_SOURCE_SHA=$actual"
           echo "FCPI_SOURCE_TREE=$(git -C floppyc-real rev-parse HEAD^{tree})"
-          test -f floppyc-real/sqlite3.c
+          test -f floppyc-real/third_party/sqlite/sqlite3.c
+          changed="$(git -C floppyc-real diff-tree --no-commit-id --name-only -r HEAD)"
+          test "$changed" = "winapi/tests/smoke.c"
+          git -C floppyc-real diff --exit-code HEAD^ HEAD -- '*.expect' 'third_party/sqlite/sqlite3.c'
           test -f floppyc-real/verification/fci_b003/replay_host_terminal_components.py
       - name: Install GCC 13
         run: |
