@@ -54,7 +54,9 @@ def inspect(run_id, sha, token, get=request):
     if len(matches) != 1 or data.get("total_count", 0) > 100:
         return {"run_id": run_id, "sha": sha, "status": "HOLD_ARTIFACT_IDENTITY"}
     artifact = matches[0]
-    if type(artifact.get("id")) is not int or artifact.get("size_in_bytes", MAX_ZIP + 1) > MAX_ZIP:
+    size = artifact.get("size_in_bytes")
+    if (type(artifact.get("id")) is not int or artifact["id"] <= 0
+            or type(size) is not int or not 0 < size <= MAX_ZIP):
         return {"run_id": run_id, "sha": sha, "status": "HOLD_ARTIFACT_SIZE"}
     raw = get(f"https://api.github.com/repos/{REPO}/actions/artifacts/{artifact['id']}/zip", token)
     if len(raw) > MAX_ZIP:
@@ -62,10 +64,13 @@ def inspect(run_id, sha, token, get=request):
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             members = archive.infolist()
-            if len(members) != 1 or members[0].filename != "r3-build.log" or members[0].file_size > 2_000_000:
+            if (len(members) != 1 or members[0].filename != "r3-build.log"
+                    or members[0].is_dir() or members[0].flag_bits & 1
+                    or members[0].file_size > 2_000_000
+                    or members[0].compress_size > MAX_ZIP):
                 return {"run_id": run_id, "sha": sha, "status": "HOLD_ARTIFACT_CONTENT"}
             log = archive.read(members[0]).decode("utf-8", errors="replace")
-    except (ValueError, zipfile.BadZipFile, RuntimeError, OSError):
+    except (ValueError, zipfile.BadZipFile, RuntimeError, OSError, UnicodeError):
         return {"run_id": run_id, "sha": sha, "status": "HOLD_ARTIFACT_CONTENT"}
     # SHA identity is bound to the workflow run's dispatch title, not a log string.
     result = classify(log, expected_sha=sha, actual_sha=sha)
