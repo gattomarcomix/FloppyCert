@@ -25,7 +25,10 @@ def mock_get(url, token):
     if url.endswith("/zip"):
         return payload("src/file.c:12:8: error: undeclared identifier")
     return json.dumps({"id": RID, "status": "completed", "conclusion": "failure",
-                       "display_title": "R3 SHA " + SHA, "head_branch": "main"}).encode()
+                       "display_title": "R3 SHA " + SHA, "head_branch": "main",
+                       "path": ".github/workflows/floppyc-private-pilot.yml",
+                       "event": "workflow_dispatch",
+                       "repository": {"full_name": "gattomarcomix/FloppyCert"}}).encode()
 
 
 class Tests(unittest.TestCase):
