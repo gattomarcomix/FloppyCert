@@ -13,6 +13,7 @@ on:
       - tools/test_fc003_log_triage.py
       - tools/fc003_artifact_inspector.py
       - tools/test_fc003_artifact_inspector.py
+      - tools/fc005_workflow_policy.py
       - .github/workflows/fc001-deduplication.yml
   workflow_dispatch:
 permissions:
@@ -35,3 +36,5 @@ jobs:
       - run: python3 -O tools/test_fc003_log_triage.py
       - run: python3 tools/test_fc003_artifact_inspector.py -v
       - run: python3 -O tools/test_fc003_artifact_inspector.py
+      - run: python3 tools/fc005_workflow_policy.py
+      - run: python3 -O tools/fc005_workflow_policy.py
