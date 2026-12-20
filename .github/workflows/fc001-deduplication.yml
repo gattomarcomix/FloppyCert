@@ -1,0 +1,21 @@
+name: FloppyCert R3 deduplication tests
+on:
+  push:
+    branches: [main]
+    paths:
+      - tools/federated_poller.py
+      - tools/test_federated_poller.py
+      - .github/workflows/fc001-deduplication.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python3 tools/test_federated_poller.py -v
+      - run: python3 -O tools/test_federated_poller.py
