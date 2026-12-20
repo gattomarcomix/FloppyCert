@@ -1,5 +1,5 @@
-name: COORD-000039 GetTempPath runtime smoke
-run-name: 'WINAPI_SMOKE_RUNTIME source 7c83bc069c355da7d7722e41faf8d3f81985a481'
+name: COORD-000040 GetTempPath runtime smoke
+run-name: 'WINAPI_SMOKE_RUNTIME source 998b85508c98d496ae82e345c367de1c2f6896da'
 on:
   push:
     branches:
@@ -15,7 +15,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: gattomarcomix/FloppyC
-          ref: 7c83bc069c355da7d7722e41faf8d3f81985a481
+          ref: 998b85508c98d496ae82e345c367de1c2f6896da
           token: ${{ secrets.FLOPPYC_REPO_TOKEN }}
           path: floppyc-real
           persist-credentials: false
@@ -24,7 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C floppyc-real rev-parse HEAD)"
-          test "$actual" = '7c83bc069c355da7d7722e41faf8d3f81985a481'
+          test "$actual" = '998b85508c98d496ae82e345c367de1c2f6896da'
           echo "CERTIFIED_SOURCE_SHA=$actual"
       - name: Configure CMake with assertions enabled
         shell: bash
@@ -49,5 +49,5 @@ jobs:
         run: |
           set -euo pipefail
           cmake --build build/winapi-smoke --target winapi_smoke -j2
-          ctest --test-dir build/winapi-smoke --output-on-failure -R '^winapi_smoke$'
+          ctest --test-dir build/winapi-smoke --no-tests=error --output-on-failure -R '^winapi_smoke$'
           echo 'GETTEMPPATH_SMOKE_PASS'
