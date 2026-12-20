@@ -10,7 +10,7 @@ MAX_BYTES = 2_000_000
 CATEGORIES = (
     ("COMPILER_ERROR", re.compile(r"(?m)^.{0,400}:(?:[0-9]+:)?[0-9]+: (?:fatal )?error: ")),
     ("LINKER_ERROR", re.compile(r"(?m)^(?:/usr/bin/ld:|collect2: error:|ld: error:)")),
-    ("MAKE_ERROR", re.compile(r"(?m)^make(?:\\[[0-9]+\\])?: \\*\\*\\*")),
+    ("MAKE_ERROR", re.compile(r"(?m)^make(?:\[[0-9]+\])?: \*\*\*")),
 )
 
 
