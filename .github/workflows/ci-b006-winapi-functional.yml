@@ -1,12 +1,14 @@
 name: CI-B006 WINAPI functional smoke
 run-name: 'WINAPI smoke SHA 688af0b7344dc3192ed025be8aaec2bd13f2192e'
 on:
-  workflow_run:
-    workflows: ["CI-B006 FCPI independent source gate"]
-    types: [completed]
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ci-b006-winapi-functional.yml'
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   winapi-smoke:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
@@ -17,18 +19,22 @@ jobs:
         uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Require successful FCPI predecessor
-        if: ${{ github.event_name == 'workflow_run' }}
+      - name: Require successful exact-SHA FCPI predecessor
         env:
-          FCPI_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-          FCPI_NAME: ${{ github.event.workflow_run.name }}
-          FCPI_RUN_ID: ${{ github.event.workflow_run.id }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          test "$FCPI_CONCLUSION" = success
-          test "$FCPI_NAME" = "CI-B006 FCPI independent source gate"
-          echo "FCPI_PREDECESSOR_RUN=$FCPI_RUN_ID"
+          gh api repos/gattomarcomix/FloppyCert/actions/runs/50629068007 > fcpi-predecessor.json
+          python3 - <<'PY'
+          import json
+          r=json.load(open("fcpi-predecessor.json"))
+          assert r["workflow_id"] == 461368018
+          assert r["conclusion"] == "success"
+          assert r["display_title"] == "FCPI SHA 688af0b7344dc3192ed025be8aaec2bd13f2192e"
+          assert r["head_sha"] == "15ab6ed21fb0b531f178a4dbcbba2a000196adc7"
+          print("FCPI_PREDECESSOR_PASS run_id=50629068007 source_sha=688af0b7344dc3192ed025be8aaec2bd13f2192e")
+          PY
       - name: Checkout exact private FloppyC candidate
         uses: actions/checkout@v5
         with:
