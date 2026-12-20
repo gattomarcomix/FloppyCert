@@ -1,0 +1,63 @@
+name: LINE 4 R101 exact-SHA four-axis functional gate
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/line4-r101-functional.yml'
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact FloppyC line/4-linear commit SHA
+        required: true
+        default: 01865e67c0a5620d06f6e20db43ae51365c4cbbd
+permissions:
+  contents: read
+jobs:
+  r101-functional:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SOURCE_SHA: ${{ github.event.inputs.source_sha || '01865e67c0a5620d06f6e20db43ae51365c4cbbd' }}
+    steps:
+      - name: Checkout FloppyCert harness
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Checkout exact private FloppyC source
+        uses: actions/checkout@v5
+        with:
+          repository: gattomarcomix/FloppyC
+          ref: ${{ env.SOURCE_SHA }}
+          token: ${{ secrets.FLOPPYC_REPO_TOKEN }}
+          path: floppyc-real
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify exact SHA and protected inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git -C floppyc-real rev-parse HEAD)"
+          test "$actual" = "$SOURCE_SHA"
+          test "$(git -C floppyc-real branch --show-current)" = ""
+          changed="$(git -C floppyc-real diff-tree --no-commit-id --name-only -r HEAD)"
+          test "$changed" = "verification/lin_exp_039_r23/run_r101_functional.sh"
+          git -C floppyc-real diff --exit-code HEAD^ HEAD -- '*.expect' 'third_party/sqlite/sqlite3.c'
+          printf 'R101_SOURCE_SHA=%s\nR101_MANIFEST=%s\n' "$actual" "$changed" | tee evidence-source.txt
+      - name: Run exact-SHA build and four-axis functional differential
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd floppyc-real
+          bash verification/lin_exp_039_r23/run_r101_functional.sh "$SOURCE_SHA" ../r101-evidence 2>&1 | tee ../r101-functional.log
+          grep -q "R101_FUNCTIONAL_PASS source_sha=$SOURCE_SHA axes=4" ../r101-functional.log
+      - name: Publish exact-SHA R101 evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: line4-r101-functional-${{ env.SOURCE_SHA }}
+          path: |
+            evidence-source.txt
+            r101-functional.log
+            r101-evidence/
+          if-no-files-found: warn
+          retention-days: 30
