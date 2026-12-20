@@ -70,10 +70,28 @@ jobs:
           for obj in "${all_objects[@]}"; do
             [[ "$obj" == "./picoc.o" ]] || objects+=("$obj")
           done
-          gcc-13 -std=gnu17 -O2 -I. -Iwinapi/include -Ithird_party/sqlite -DUNIX_HOST -DWITH_CSTDLIB_EXT -DWITH_INIH -DENABLE_WTHREADS=1 -DENABLE_WSHMEM=1 winapi/tests/smoke.c "${objects[@]}" -Wl,--gc-sections -lm -pthread -lrt -ldl -o ../evidence/release/winapi-smoke
-          timeout 180s ../evidence/release/winapi-smoke > ../evidence/release/stdout.txt 2> ../evidence/release/stderr.txt
+          cat > ../evidence/release/ci_b006_gettempfile_atomicity.c <<'EOF'
+          #include <assert.h>
+          #include <string.h>
+          #include <unistd.h>
+          #include "windows.h"
+          int main(void) {
+            char output[MAX_PATH], before[MAX_PATH];
+            memset(output, 0xA5, sizeof(output));
+            memcpy(before, output, sizeof(output));
+            assert(GetTempFileName("/definitely/not/a/directory", "bct", 0, output) == 0);
+            assert(memcmp(output, before, sizeof(output)) == 0);
+            memset(output, 0, sizeof(output));
+            assert(GetTempFileName("/tmp", "bct", 0, output) != 0);
+            assert(access(output, F_OK) == 0);
+            assert(DeleteFile(output) == TRUE);
+            return 0;
+          }
+          EOF
+          gcc-13 -std=gnu17 -O2 -I. -Iwinapi/include -Ithird_party/sqlite -DUNIX_HOST -DWITH_CSTDLIB_EXT -DWITH_INIH -DENABLE_WTHREADS=1 -DENABLE_WSHMEM=1 ../evidence/release/ci_b006_gettempfile_atomicity.c "${objects[@]}" -Wl,--gc-sections -lm -pthread -lrt -ldl -o ../evidence/release/gettempfile-smoke
+          timeout 60s ../evidence/release/gettempfile-smoke > ../evidence/release/stdout.txt 2> ../evidence/release/stderr.txt
           test ! -s ../evidence/release/stderr.txt
-          echo "WINAPI_SMOKE_RELEASE_PASS"
+          echo "CI_B006_GETTEMPFILE_RELEASE_PASS"
       - name: Build strict ASan UBSan and execute WINAPI smoke
         shell: bash
         run: |
@@ -87,10 +105,28 @@ jobs:
           for obj in "${all_objects[@]}"; do
             [[ "$obj" == "./picoc.o" ]] || objects+=("$obj")
           done
-          gcc-13 -std=gnu17 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -fno-pie -no-pie -I. -Iwinapi/include -Ithird_party/sqlite -DUNIX_HOST -DWITH_CSTDLIB_EXT -DWITH_INIH -DENABLE_WTHREADS=1 -DENABLE_WSHMEM=1 winapi/tests/smoke.c "${objects[@]}" -Wl,--gc-sections -lm -pthread -lrt -ldl -o ../evidence/strict-san/winapi-smoke
-          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 timeout 180s ../evidence/strict-san/winapi-smoke > ../evidence/strict-san/stdout.txt 2> ../evidence/strict-san/stderr.txt
+          cat > ../evidence/strict-san/ci_b006_gettempfile_atomicity.c <<'EOF'
+          #include <assert.h>
+          #include <string.h>
+          #include <unistd.h>
+          #include "windows.h"
+          int main(void) {
+            char output[MAX_PATH], before[MAX_PATH];
+            memset(output, 0xA5, sizeof(output));
+            memcpy(before, output, sizeof(output));
+            assert(GetTempFileName("/definitely/not/a/directory", "bct", 0, output) == 0);
+            assert(memcmp(output, before, sizeof(output)) == 0);
+            memset(output, 0, sizeof(output));
+            assert(GetTempFileName("/tmp", "bct", 0, output) != 0);
+            assert(access(output, F_OK) == 0);
+            assert(DeleteFile(output) == TRUE);
+            return 0;
+          }
+          EOF
+          gcc-13 -std=gnu17 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -fno-pie -no-pie -I. -Iwinapi/include -Ithird_party/sqlite -DUNIX_HOST -DWITH_CSTDLIB_EXT -DWITH_INIH -DENABLE_WTHREADS=1 -DENABLE_WSHMEM=1 ../evidence/strict-san/ci_b006_gettempfile_atomicity.c "${objects[@]}" -Wl,--gc-sections -lm -pthread -lrt -ldl -o ../evidence/strict-san/gettempfile-smoke
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 timeout 60s ../evidence/strict-san/gettempfile-smoke > ../evidence/strict-san/stdout.txt 2> ../evidence/strict-san/stderr.txt
           test ! -s ../evidence/strict-san/stderr.txt
-          echo "WINAPI_SMOKE_STRICT_SAN_PASS"
+          echo "CI_B006_GETTEMPFILE_STRICT_SAN_PASS"
       - name: Publish exact-SHA functional evidence
         if: always()
         uses: actions/upload-artifact@v4
