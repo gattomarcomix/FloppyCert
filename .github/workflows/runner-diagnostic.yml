@@ -2,9 +2,6 @@ name: FloppyCert runner diagnostic
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/runner-diagnostic.yml'
 
 permissions:
   contents: read
