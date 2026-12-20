@@ -10,7 +10,7 @@ on:
       source_sha:
         description: Exact FloppyC source commit SHA
         required: true
-        default: 1999f166c1e56f25d34f6f0c14e1bc771d9653e9
+        default: d5461f4c8e7a85be3a5d642356bca5fde8efc56f
 
 permissions:
   contents: read
@@ -43,8 +43,11 @@ jobs:
           set -euo pipefail
           test "$(git -C floppyc-real rev-parse HEAD)" = "$SOURCE_SHA"
           test "$(git -C floppyc-real branch --show-current)" = ""
-          changed="$(git -C floppyc-real diff-tree --no-commit-id --name-only -r HEAD)"
-          test "$changed" = "verification/d024_gil_ownership/audit.py"
+          changed="$(git -C floppyc-real diff-tree --no-commit-id --name-only -r HEAD | LC_ALL=C sort)"
+          expected="$(printf '%s\\n' \
+            verification/d024_gil_ownership/audit.py \
+            verification/d024_gil_ownership/test_audit.py | LC_ALL=C sort)"
+          test "$changed" = "$expected"
           git -C floppyc-real diff --exit-code HEAD^ HEAD -- '*.expect' 'third_party/sqlite/sqlite3.c'
           test -f floppyc-real/third_party/sqlite/sqlite3.c
           mkdir -p evidence
