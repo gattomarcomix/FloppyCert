@@ -1,7 +1,14 @@
 name: FloppyCert B011 functional exact-SHA gate
-run-name: "B011 functional SHA b79c947bcd318317370a67abcc5c0f15c7fd17d5"
+run-name: "B011 functional SHA ${{ inputs.source_sha || '476bf1e73f520235d27a4ff696cd2f3100ec3ca8' }}"
 
 on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: "Full 40-character FloppyC commit SHA to certify"
+        required: true
+        type: string
+        default: "476bf1e73f520235d27a4ff696cd2f3100ec3ca8"
   push:
     branches: [main]
     paths:
@@ -13,6 +20,8 @@ permissions:
 jobs:
   b011-functional:
     runs-on: ubuntu-24.04
+    env:
+      B011_SOURCE_SHA: ${{ inputs.source_sha || '476bf1e73f520235d27a4ff696cd2f3100ec3ca8' }}
     timeout-minutes: 120
     steps:
       - name: Checkout FloppyCert workflow
@@ -34,7 +43,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: gattomarcomix/FloppyC
-          ref: b79c947bcd318317370a67abcc5c0f15c7fd17d5
+          ref: ${{ env.B011_SOURCE_SHA }}
           token: ${{ secrets.FLOPPYC_REPO_TOKEN }}
           path: floppyc-candidate
           persist-credentials: false
@@ -44,7 +53,8 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C floppyc-candidate rev-parse HEAD)"
-          test "$actual" = "b79c947bcd318317370a67abcc5c0f15c7fd17d5"
+          test "$B011_SOURCE_SHA" =~ ^[0-9a-f]{40}$ || { echo "B011_BLOCKED_INVALID_SOURCE_SHA=$B011_SOURCE_SHA"; exit 2; }
+          test "$actual" = "$B011_SOURCE_SHA"
           echo "B011_SOURCE_SHA=$actual"
           echo "B011_SOURCE_SHA=$actual" >> "$GITHUB_STEP_SUMMARY"
 
@@ -63,7 +73,7 @@ jobs:
           set -euo pipefail
           bash line0-gate-runner/verification/ci_line0/run_b011_functional_gate.sh \
             "$GITHUB_WORKSPACE/floppyc-candidate" \
-            "b79c947bcd318317370a67abcc5c0f15c7fd17d5" \
+            "$B011_SOURCE_SHA" \
             "$RUNNER_TEMP/b011-evidence"
 
       - name: Publish bounded B011 result summary
@@ -74,7 +84,7 @@ jobs:
           if [[ -f "$RUNNER_TEMP/b011-evidence/summary.json" ]]; then
             {
               echo '### B011 exact-SHA functional evidence'
-              echo 'Source: b79c947bcd318317370a67abcc5c0f15c7fd17d5'
+              echo 'Source: $B011_SOURCE_SHA'
               echo 'JSON summary:'
               cat "$RUNNER_TEMP/b011-evidence/summary.json"
             } >> "$GITHUB_STEP_SUMMARY"
