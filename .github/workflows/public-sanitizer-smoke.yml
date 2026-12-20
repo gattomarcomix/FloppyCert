@@ -35,3 +35,131 @@ jobs:
           gcc --version | head -n 1
           gcc -std=c11 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer -fsanitize=address,undefined /tmp/floppycert_san.c -o /tmp/floppycert_san
           ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/floppycert_san
+
+  ci-b006-winapi-functional:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout FloppyCert harness
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Require exact-SHA FCPI PASS and artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api repos/gattomarcomix/FloppyCert/actions/runs/50629068007 > fcpi-run.json
+          gh api repos/gattomarcomix/FloppyCert/actions/runs/50629068007/artifacts > fcpi-artifacts.json
+          python3 - <<'PY'
+          import json
+          r=json.load(open("fcpi-run.json"))
+          assert r["workflow_id"] == 461368018
+          assert r["conclusion"] == "success"
+          assert r["display_title"] == "FCPI SHA 688af0b7344dc3192ed025be8aaec2bd13f2192e"
+          assert r["head_sha"] == "15ab6ed21fb0b531f178a4dbcbba2a000196adc7"
+          artifacts=json.load(open("fcpi-artifacts.json"))["artifacts"]
+          assert any(a["id"] == 17367511697 and a["name"] == "ci-b006-fcpi-688af0b7344dc3192ed025be8aaec2bd13f2192e" and not a["expired"] for a in artifacts)
+          print("CI_B006_FCPI_PREDECESSOR_PASS run_id=50629068007 source_sha=688af0b7344dc3192ed025be8aaec2bd13f2192e artifact=17367511697")
+          PY
+      - name: Checkout exact private FloppyC candidate
+        uses: actions/checkout@v5
+        with:
+          repository: gattomarcomix/FloppyC
+          ref: 688af0b7344dc3192ed025be8aaec2bd13f2192e
+          token: ${{ secrets.FLOPPYC_REPO_TOKEN }}
+          path: floppyc-real
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify candidate and protected inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C floppyc-real rev-parse HEAD)" = "688af0b7344dc3192ed025be8aaec2bd13f2192e"
+          changed="$(git -C floppyc-real diff-tree --no-commit-id --name-only -r HEAD)"
+          test "$changed" = "winapi/tests/smoke.c"
+          git -C floppyc-real diff --exit-code HEAD^ HEAD -- '*.expect' 'third_party/sqlite/sqlite3.c'
+          test -f floppyc-real/third_party/sqlite/sqlite3.c
+      - name: Install GCC 13
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-13
+          gcc-13 --version
+      - name: Build Release and execute exact GetTempFileName regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd floppyc-real
+          mkdir -p ../evidence/release
+          make -j2 CC='gcc-13 -std=gnu17' GCC_OPT=-O2 WITH_SQLITE=0 WITH_INIH=1 all > ../evidence/release-build.log 2>&1
+          mapfile -t all_objects < <(find . -name '*.o' -not -path './.git/*' | sort)
+          objects=()
+          for obj in "${all_objects[@]}"; do
+            [[ "$obj" == "./picoc.o" ]] || objects+=("$obj")
+          done
+          cat > ../evidence/release/ci_b006_gettempfile_atomicity.c <<'EOF'
+          #include <assert.h>
+          #include <string.h>
+          #include <unistd.h>
+          #include "windows.h"
+          int main(void) {
+            char output[MAX_PATH], before[MAX_PATH];
+            memset(output, 0xA5, sizeof(output));
+            memcpy(before, output, sizeof(output));
+            assert(GetTempFileName("/definitely/not/a/directory", "bct", 0, output) == 0);
+            assert(memcmp(output, before, sizeof(output)) == 0);
+            memset(output, 0, sizeof(output));
+            assert(GetTempFileName("/tmp", "bct", 0, output) != 0);
+            assert(access(output, F_OK) == 0);
+            assert(DeleteFile(output) == TRUE);
+            return 0;
+          }
+          EOF
+          gcc-13 -std=gnu17 -O2 -I. -Iwinapi/include -Ithird_party/sqlite -DUNIX_HOST -DWITH_CSTDLIB_EXT -DWITH_INIH -DENABLE_WTHREADS=1 -DENABLE_WSHMEM=1 ../evidence/release/ci_b006_gettempfile_atomicity.c "${objects[@]}" -Wl,--gc-sections -lm -pthread -lrt -ldl -o ../evidence/release/gettempfile-smoke
+          timeout 60s ../evidence/release/gettempfile-smoke > ../evidence/release/stdout.txt 2> ../evidence/release/stderr.txt
+          test ! -s ../evidence/release/stderr.txt
+          echo "CI_B006_GETTEMPFILE_RELEASE_PASS"
+      - name: Build strict ASan UBSan and execute exact GetTempFileName regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd floppyc-real
+          mkdir -p ../evidence/strict-san
+          make clean > ../evidence/san-clean.log 2>&1
+          make -j2 CC='gcc-13 -std=gnu17 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -fno-pie -no-pie' GCC_OPT='-O1 -g' WITH_SQLITE=0 WITH_INIH=1 all > ../evidence/san-build.log 2>&1
+          mapfile -t all_objects < <(find . -name '*.o' -not -path './.git/*' | sort)
+          objects=()
+          for obj in "${all_objects[@]}"; do
+            [[ "$obj" == "./picoc.o" ]] || objects+=("$obj")
+          done
+          cat > ../evidence/strict-san/ci_b006_gettempfile_atomicity.c <<'EOF'
+          #include <assert.h>
+          #include <string.h>
+          #include <unistd.h>
+          #include "windows.h"
+          int main(void) {
+            char output[MAX_PATH], before[MAX_PATH];
+            memset(output, 0xA5, sizeof(output));
+            memcpy(before, output, sizeof(output));
+            assert(GetTempFileName("/definitely/not/a/directory", "bct", 0, output) == 0);
+            assert(memcmp(output, before, sizeof(output)) == 0);
+            memset(output, 0, sizeof(output));
+            assert(GetTempFileName("/tmp", "bct", 0, output) != 0);
+            assert(access(output, F_OK) == 0);
+            assert(DeleteFile(output) == TRUE);
+            return 0;
+          }
+          EOF
+          gcc-13 -std=gnu17 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -fno-pie -no-pie -I. -Iwinapi/include -Ithird_party/sqlite -DUNIX_HOST -DWITH_CSTDLIB_EXT -DWITH_INIH -DENABLE_WTHREADS=1 -DENABLE_WSHMEM=1 ../evidence/strict-san/ci_b006_gettempfile_atomicity.c "${objects[@]}" -Wl,--gc-sections -lm -pthread -lrt -ldl -o ../evidence/strict-san/gettempfile-smoke
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 timeout 60s ../evidence/strict-san/gettempfile-smoke > ../evidence/strict-san/stdout.txt 2> ../evidence/strict-san/stderr.txt
+          test ! -s ../evidence/strict-san/stderr.txt
+          echo "CI_B006_GETTEMPFILE_STRICT_SAN_PASS"
+      - name: Publish exact-SHA functional evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-b006-winapi-functional-688af0b7344dc3192ed025be8aaec2bd13f2192e
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 30
