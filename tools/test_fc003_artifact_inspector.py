@@ -53,6 +53,24 @@ class Tests(unittest.TestCase):
             return mock_get(url, token)
         self.assertEqual(inspect(RID, SHA, "fake", get=altered)["status"], "HOLD_ARTIFACT_IDENTITY")
 
+    def test_malformed_size(self):
+        def altered(url, token):
+            if url.endswith("/artifacts?per_page=100"):
+                return json.dumps({"total_count": 1, "artifacts": [
+                    {"name": "floppyc-r3-build-log", "id": 8,
+                     "size_in_bytes": "1000", "expired": False}]}).encode()
+            return mock_get(url, token)
+        self.assertEqual(inspect(RID, SHA, "fake", get=altered)["status"], "HOLD_ARTIFACT_SIZE")
+
+    def test_wrong_workflow(self):
+        def altered(url, token):
+            if url.endswith("/runs/123"):
+                run = json.loads(mock_get(url, token))
+                run["path"] = ".github/workflows/other.yml"
+                return json.dumps(run).encode()
+            return mock_get(url, token)
+        self.assertEqual(inspect(RID, SHA, "fake", get=altered)["status"], "HOLD_RUN_IDENTITY")
+
     def test_invalid_input(self):
         with self.assertRaises(ValueError):
             inspect(RID, "bad", "fake", get=mock_get)
