@@ -7,6 +7,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1] / ".github" / "workflows"
 SCHEDULED = {"floppycert-federated-poller.yml"}
 PUSH_ALLOWED = {
+    "d024-exact-sha-posix-gil.yml",
     "fc001-deduplication.yml",
     "github-evidence-verifier.yml",
     "package-library-test.yml",

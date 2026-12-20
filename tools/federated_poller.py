@@ -15,7 +15,20 @@ import urllib.request
 from fc002_registry import registry
 
 SOURCE = "gattomarcomix/FloppyC"
-DEST = "gattomarcomix/FloppyCert"
+HUB = "gattomarcomix/FloppyCert"
+FLEET = [HUB] + [HUB + "-" + c for c in "ABC"]
+DEST = os.getenv("FC_WORKER", HUB)
+
+
+def owner(name):
+    for group, lines, plans in [("A", "124", "ab"), ("B", "356", ""), ("C", "", "cd")]:
+        if (name.startswith(("ci/group-" + group.lower() + "-", "ci/plan002-" + group.lower() + "-", "ci/fci-" + group.lower() + "-"))
+                or any(name.startswith("line/" + i + "-") for i in lines)
+                or any(name.startswith("plan/001-" + i + "-") for i in plans)):
+            return HUB + "-" + group
+    return HUB
+
+
 WORKFLOW = "floppyc-private-pilot.yml"
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 RUN_RE = re.compile(r"^R3 SHA ([0-9a-f]{40})$")
@@ -125,7 +138,17 @@ def main():
     branches.sort(key=lambda b: priority(b["name"]))
     print(f"FEDERATED_BRANCHES_FOUND={len(branches)}")
 
+    if DEST not in FLEET:
+        raise RuntimeError("Unknown worker")
     history = {}
+    foreign = set()
+    for peer in FLEET:
+        if peer == DEST:
+            continue
+        for item in pages(f"/repos/{peer}/actions/workflows/{WORKFLOW}/runs", dest_token, 20):
+            match = RUN_RE.fullmatch(item.get("display_title", ""))
+            if match:
+                foreign.add(match.group(1))
     for run in pages(
         f"/repos/{DEST}/actions/workflows/{WORKFLOW}/runs", dest_token, 20
     ):
@@ -149,6 +172,8 @@ def main():
         if sha in seen:
             continue
         seen.add(sha)
+        if owner(name) != DEST or sha in foreign:
+            continue
         recorded = by_sha[sha]["r3_state"]
         if recorded.startswith("HOLD_") or recorded == "IN_PROGRESS_OR_UNKNOWN":
             print(f"FC002_RECONCILE_HOLD sha={sha} state={recorded}")
@@ -186,7 +211,7 @@ def main():
             dest_token,
             {"ref": "main", "inputs": {"source_sha": sha}},
         )
-        print(f"DISPATCH_ACCEPTED branch={name} sha={sha} gate=R3_ONLY")
+        print(f"DISPATCH_ACCEPTED sha={sha} gate=R3_ONLY")
         dispatched += 1
         time.sleep(2)
 

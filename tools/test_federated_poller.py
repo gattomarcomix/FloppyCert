@@ -56,7 +56,7 @@ class PollerTest(unittest.TestCase):
             return live
 
         with patch.dict(os.environ, FLOPPYC_REPO_TOKEN="mock", GITHUB_TOKEN="mock"), \
-                patch.object(p, "pages", side_effect=[branches, [RUN]]), \
+                patch.object(p, "pages", side_effect=[branches, [], [], [], [RUN]]), \
                 patch.object(p.time, "sleep"), patch.object(p, "api", side_effect=api), \
                 patch("builtins.print"):
             p.main()
@@ -68,6 +68,10 @@ class PollerTest(unittest.TestCase):
         self.assertTrue(posts[0][0].endswith("/45/rerun-failed-jobs"))
         self.assertEqual([body["inputs"]["source_sha"] for _, body in posts[1:]],
                          [c * 40 for c in "bcd"])
+
+    def test_routes(self):
+        for name, suffix in [('line/1-core','-A'), ('line/3-runtime','-B'), ('plan/001-d-certification','-C'), ('ci/group-b-platform-native','-B'), ('line/0-main','')]:
+            self.assertEqual(p.owner(name), p.HUB + suffix)
 
     def test_stale(self):
         self.assertTrue(all(body for _, body in self.simulate(RUN | dict(run_attempt=2))))
