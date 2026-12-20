@@ -12,6 +12,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from fc002_registry import registry
+
 SOURCE = "gattomarcomix/FloppyC"
 DEST = "gattomarcomix/FloppyCert"
 WORKFLOW = "floppyc-private-pilot.yml"
@@ -131,6 +133,11 @@ def main():
         if match:
             history.setdefault(match.group(1), []).append(run)
 
+    # FC002 is a read-only reconciliation guard. Never turn R3 into certification.
+    all_runs = [run for runs in history.values() for run in runs]
+    summary = registry(branches, all_runs)
+    by_sha = {candidate["sha"]: candidate for candidate in summary["candidates"]}
+    print(f"FC002_CANDIDATES={len(by_sha)}")
     seen = set()
     dispatched = 0
     retried = 0
@@ -142,6 +149,10 @@ def main():
         if sha in seen:
             continue
         seen.add(sha)
+        recorded = by_sha[sha]["r3_state"]
+        if recorded.startswith("HOLD_") or recorded == "IN_PROGRESS_OR_UNKNOWN":
+            print(f"FC002_RECONCILE_HOLD sha={sha} state={recorded}")
+            continue
         try:
             state, rid = decision(history.get(sha, []), dest_token)
         except (RuntimeError, OSError, ValueError) as exc:
