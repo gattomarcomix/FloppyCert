@@ -80,6 +80,36 @@ def priority(name):
     return (3, name)
 
 
+def decision(runs, token):
+    """Classify R3 dispatch history only. Never issue a certification here."""
+    if not runs:
+        return "NEW", None
+    if any(r.get("status") != "completed" for r in runs):
+        return "ACTIVE_OR_UNKNOWN", None
+    if any(r.get("conclusion") == "success" for r in runs):
+        return "SUCCESS_RECORDED", None
+    if len(runs) != 1:
+        return "MULTIPLE_RUNS_HOLD", None
+
+    run = runs[0]
+    rid = run.get("id")
+    if (run.get("conclusion") != "failure" or run.get("run_attempt") != 1
+            or run.get("head_branch") != "main" or type(rid) is not int or rid <= 0):
+        return "REVIEW_OR_RETRY_LIMIT", None
+
+    # Only recover an explicit pre-runner failure of the single R3 job.
+    result = api("GET", f"/repos/{DEST}/actions/runs/{rid}/attempts/1/jobs", token)
+    jobs = result.get("jobs")
+    if result.get("total_count") != 1 or not isinstance(jobs, list) or len(jobs) != 1:
+        return "UNKNOWN_JOBS_HOLD", None
+    job = jobs[0]
+    if (job.get("name") == "private-pilot" and job.get("run_id") == rid
+            and job.get("status") == "completed" and job.get("conclusion") == "failure"
+            and job.get("runner_id") == 0 and job.get("steps") == []):
+        return "RETRY_PRE_RUNNER", rid
+    return "FAILED_OR_UNVERIFIED", None
+
+
 def main():
     source_token = os.environ.get("FLOPPYC_REPO_TOKEN", "")
     dest_token = os.environ.get("GITHUB_TOKEN", "")
@@ -93,26 +123,52 @@ def main():
     branches.sort(key=lambda b: priority(b["name"]))
     print(f"FEDERATED_BRANCHES_FOUND={len(branches)}")
 
-    known = set()
+    history = {}
     for run in pages(
         f"/repos/{DEST}/actions/workflows/{WORKFLOW}/runs", dest_token, 20
     ):
         match = RUN_RE.fullmatch(run.get("display_title", ""))
         if match:
-            known.add(match.group(1))
+            history.setdefault(match.group(1), []).append(run)
 
+    seen = set()
     dispatched = 0
+    retried = 0
     for branch in branches:
         name = branch["name"]
         sha = branch["commit"]["sha"]
         if not SHA_RE.fullmatch(sha):
             raise RuntimeError(f"BLOCKED_INVALID_SHA branch={name}")
-        if sha in known:
-            print(f"ALREADY_REQUESTED branch={name} sha={sha}")
+        if sha in seen:
             continue
-        if dispatched >= MAX_NEW:
+        seen.add(sha)
+        try:
+            state, rid = decision(history.get(sha, []), dest_token)
+        except (RuntimeError, OSError, ValueError) as exc:
+            print(f"RECONCILE_BLOCKED sha={sha} error={type(exc).__name__}")
+            continue
+        print(f"R3_DECISION sha={sha} state={state}")
+        if state not in ("NEW", "RETRY_PRE_RUNNER"):
+            continue
+        if dispatched + retried >= MAX_NEW:
             print("DEFERRED_RATE_LIMIT remaining candidates will be checked next poll")
             break
+        if state == "RETRY_PRE_RUNNER":
+            if retried:
+                print(f"DEFERRED_RETRY sha={sha}")
+                continue
+            # Reuse the same run ID. GitHub increments run_attempt.
+            base = f"/repos/{DEST}/actions/runs/{rid}"
+            live = api("GET", base, dest_token)
+            if (live.get("id") != rid or live.get("run_attempt") != 1
+                    or live.get("status") != "completed" or live.get("conclusion") != "failure"
+                    or live.get("display_title") != f"R3 SHA {sha}"):
+                print(f"RETRY_STALE_HOLD run_id={rid}")
+                continue
+            api("POST", base + "/rerun-failed-jobs", dest_token)
+            retried += 1
+            print(f"RETRY_ACCEPTED sha={sha} run_id={rid}")
+            continue
         api(
             "POST",
             f"/repos/{DEST}/actions/workflows/{WORKFLOW}/dispatches",
@@ -120,12 +176,12 @@ def main():
             {"ref": "main", "inputs": {"source_sha": sha}},
         )
         print(f"DISPATCH_ACCEPTED branch={name} sha={sha} gate=R3_ONLY")
-        known.add(sha)
         dispatched += 1
         time.sleep(2)
 
     print(f"NEW_DISPATCHES={dispatched}")
-    print("CERTIFICATION_STATUS=NOT_RUN (check individual FloppyCert runs)")
+    print(f"RETRIES_ACCEPTED={retried}")
+    print("CERTIFICATION_STATUS=CHECK_INDIVIDUAL_RUNS")
 
 
 if __name__ == "__main__":
