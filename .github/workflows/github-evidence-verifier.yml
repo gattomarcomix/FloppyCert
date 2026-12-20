@@ -3,6 +3,7 @@ name: FloppyCert GitHub evidence verifier
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - 'tools/floppycert_github_verify.py'
       - '.github/workflows/github-evidence-verifier.yml'
