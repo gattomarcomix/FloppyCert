@@ -5,6 +5,8 @@ on:
     paths:
       - tools/federated_poller.py
       - tools/test_federated_poller.py
+      - tools/fc002_registry.py
+      - tools/test_fc002_registry.py
       - .github/workflows/fc001-deduplication.yml
   workflow_dispatch:
 permissions:
@@ -19,3 +21,5 @@ jobs:
           persist-credentials: false
       - run: python3 tools/test_federated_poller.py -v
       - run: python3 -O tools/test_federated_poller.py
+      - run: python3 tools/test_fc002_registry.py -v
+      - run: python3 -O tools/test_fc002_registry.py
