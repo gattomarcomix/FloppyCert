@@ -3,6 +3,7 @@ name: FloppyCert package library test
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - 'tools/floppycert_package.py'
       - '.github/workflows/package-library-test.yml'
