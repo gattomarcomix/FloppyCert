@@ -1,0 +1,101 @@
+name: D024 exact-SHA POSIX GIL runtime and sanitizer
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/d024-exact-sha-posix-gil.yml'
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact FloppyC source commit SHA
+        required: true
+        default: a217dba5c2c8c64ee923819009bbe824ee7f5a97
+
+permissions:
+  contents: read
+
+jobs:
+  d024-posix-gil:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SOURCE_SHA: ${{ github.event.inputs.source_sha || 'a217dba5c2c8c64ee923819009bbe824ee7f5a97' }}
+    steps:
+      - name: Checkout FloppyCert harness
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Checkout exact private FloppyC source
+        uses: actions/checkout@v5
+        with:
+          repository: gattomarcomix/FloppyC
+          ref: ${{ env.SOURCE_SHA }}
+          token: ${{ secrets.FLOPPYC_REPO_TOKEN }}
+          path: floppyc-real
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Verify exact candidate and protected inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C floppyc-real rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C floppyc-real branch --show-current)" = ""
+          changed="$(git -C floppyc-real diff-tree --no-commit-id --name-only -r HEAD)"
+          test "$changed" = "verification/d024_gil_ownership/test_runtime_posix.py"
+          git -C floppyc-real diff --exit-code HEAD^ HEAD -- '*.expect' 'third_party/sqlite/sqlite3.c'
+          test -f floppyc-real/third_party/sqlite/sqlite3.c
+          mkdir -p evidence
+          printf 'D024_SOURCE_SHA=%s\n' "$SOURCE_SHA" | tee evidence/source.txt
+          printf 'D024_MANIFEST=%s\n' "$changed" | tee -a evidence/source.txt
+          git -C floppyc-real show -s --format='D024_COMMIT=%H%nD024_PARENT=%P' HEAD | tee -a evidence/source.txt
+
+      - name: Run D024 independent audit unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd floppyc-real
+          python3 verification/d024_gil_ownership/test_audit.py 2>&1 | tee ../evidence/audit-tests.log
+
+      - name: Run exact production-body POSIX runtime and ASan UBSan regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd floppyc-real
+          python3 verification/d024_gil_ownership/test_runtime_posix.py 2>&1 | tee ../evidence/runtime-sanitizers.log
+          grep -q 'D024_POSIX_GIL_RUNTIME 5/5 PASS' ../evidence/runtime-sanitizers.log
+          grep -q 'D024_POSIX_GIL_ASAN_UBSAN PASS' ../evidence/runtime-sanitizers.log
+
+      - name: Record product ownership boundary (diagnostic, not runtime PASS)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd floppyc-real
+          set +e
+          python3 verification/d024_gil_ownership/audit.py . > ../evidence/product-ownership-audit.json
+          rc=$?
+          set -e
+          python3 - <<'PY'
+          import json
+          d=json.load(open("evidence/product-ownership-audit.json"))
+          assert d["runtime_certified"] is False
+          print("D024_PRODUCT_RUNTIME_BOUNDARY_CONFIRMED")
+          PY
+          if [ "$rc" -eq 0 ]; then
+            echo "Static guard admitted; runtime certification remains separate." | tee evidence/product-ownership-status.txt
+          elif [ "$rc" -eq 1 ]; then
+            echo "Production ownership remains blocked by the independent product audit." | tee evidence/product-ownership-status.txt
+          else
+            exit "$rc"
+          fi
+
+      - name: Publish exact-SHA D024 evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: d024-posix-gil-${{ env.SOURCE_SHA }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 30
