@@ -2,9 +2,6 @@ name: FloppyCert encrypted multifile prototype
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/encrypted-multifile-prototype.yml'
 
 permissions:
   contents: read
