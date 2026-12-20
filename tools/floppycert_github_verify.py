@@ -4,6 +4,7 @@
 This is a live API cross-check, not a cryptographic attestation.
 """
 import json
+import os
 import re
 import urllib.request
 
@@ -50,9 +51,12 @@ def fetch_run(repository, run_id):
     if not REPOSITORY.fullmatch(repository) or not re.fullmatch(r"[1-9][0-9]*", str(run_id)):
         raise ValueError("invalid API request")
     url = f"https://api.github.com/repos/{repository}/actions/runs/{run_id}"
-    request = urllib.request.Request(
-        url, headers={"Accept": "application/vnd.github+json",
-                      "User-Agent": "FloppyCert-public-verifier/1"})
+    token = os.environ.get("GITHUB_TOKEN", "")
+    headers = {"Accept": "application/vnd.github+json",
+               "User-Agent": "FloppyCert-public-verifier/1"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=15) as response:
         return json.load(response)
 
