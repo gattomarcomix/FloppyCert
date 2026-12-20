@@ -3,6 +3,7 @@ name: FloppyCert public admission negative tests
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - '.github/workflows/public-admission-test.yml'
       - 'tools/floppycert_admission.py'
