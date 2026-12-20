@@ -9,7 +9,7 @@ on:
       source_sha:
         description: Exact FloppyC line/4-linear commit SHA
         required: true
-        default: 4fc45d5936639b47f790d7a5d425b472139d3acf
+        default: 16b64c570a533304119ca8cc14a3827ec6271538
 permissions:
   contents: read
 jobs:
@@ -43,7 +43,7 @@ jobs:
           test -n "$changed"
           while IFS= read -r file; do
             case "$file" in
-              ir_lin_hotpair.h|verification/lin_exp_039_r23/run_r101_functional.sh) ;;
+              ir_lin_hotpair.h|ir_lin_compile.c|verification/lin_exp_039_r23/run_r101_functional.sh) ;;
               *) echo "UNEXPECTED_SOURCE_PATH=$file"; exit 1 ;;
             esac
           done <<< "$changed"
