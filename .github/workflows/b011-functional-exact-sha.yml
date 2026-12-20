@@ -1,5 +1,5 @@
 name: FloppyCert B011 functional exact-SHA gate
-run-name: "B011 functional SHA ${{ inputs.source_sha || 'cc2b2176af38ebd8aaf35dc8a4e28eb3dd7cfbc8' }}"
+run-name: "B011 functional SHA ${{ inputs.source_sha || 'b4afbc912d23c4fdc6625c33f32c9aed28d35eec' }}"
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ on:
         description: "Full 40-character FloppyC commit SHA to certify"
         required: true
         type: string
-        default: "cc2b2176af38ebd8aaf35dc8a4e28eb3dd7cfbc8"
+        default: "b4afbc912d23c4fdc6625c33f32c9aed28d35eec"
   push:
     branches: [main]
     paths:
@@ -21,7 +21,7 @@ jobs:
   b011-functional:
     runs-on: ubuntu-24.04
     env:
-      B011_SOURCE_SHA: ${{ inputs.source_sha || 'cc2b2176af38ebd8aaf35dc8a4e28eb3dd7cfbc8' }}
+      B011_SOURCE_SHA: ${{ inputs.source_sha || 'b4afbc912d23c4fdc6625c33f32c9aed28d35eec' }}
     timeout-minutes: 120
     steps:
       - name: Checkout FloppyCert workflow
