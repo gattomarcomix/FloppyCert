@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1] / ".github" / "workflows"
 SCHEDULED = {"floppycert-federated-poller.yml"}
 EXPECTED_CRON = "1-59/5 * * * *"
 PUSH_ALLOWED = {
+    "b011-functional-exact-sha.yml",
     "d024-exact-sha-posix-gil.yml",
     "line4-r101-functional.yml",
     "fc001-deduplication.yml",
@@ -29,8 +30,7 @@ MANUAL_ONLY = {
     "runner-diagnostic.yml",
 }
 R3 = "floppyc-private-pilot.yml"
-PUSH_ONLY = {"b011-functional-exact-sha.yml"}
-EXPECTED = SCHEDULED | PUSH_ALLOWED | PUSH_ONLY | MANUAL_ONLY | {R3}
+EXPECTED = SCHEDULED | PUSH_ALLOWED | MANUAL_ONLY | {R3}
 
 
 def check():
@@ -47,12 +47,11 @@ def check():
         ))
         required = ({"schedule", "workflow_dispatch"} if name in SCHEDULED else
                     {"push", "workflow_dispatch"} if name in PUSH_ALLOWED else
-                    {"push"} if name in PUSH_ONLY else
                     {"workflow_dispatch", "repository_dispatch"} if name == R3 else
                     {"workflow_dispatch"})
         if triggers != required:
             raise ValueError("FC005_UNEXPECTED_TRIGGER:" + name)
-        if name in PUSH_ALLOWED | PUSH_ONLY and not re.search(
+        if name in PUSH_ALLOWED and not re.search(
             r"(?m)^  push:\s*\n    branches: \[main\]\s*\n    paths:\s*$", source
         ):
             raise ValueError("FC005_UNSCOPED_PUSH:" + name)
