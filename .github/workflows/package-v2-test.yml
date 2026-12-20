@@ -2,6 +2,7 @@ name: FloppyCert large-source package v2 certification
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - 'tools/floppycert_package_v2.py'
       - '.github/workflows/package-v2-test.yml'
