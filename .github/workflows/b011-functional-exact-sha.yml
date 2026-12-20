@@ -1,5 +1,5 @@
 name: FloppyCert B011 functional exact-SHA gate
-run-name: "B011 functional SHA 11300ccbef25708446d7fce79d594a711bb5fa57"
+run-name: "B011 functional SHA b79c947bcd318317370a67abcc5c0f15c7fd17d5"
 
 on:
   push:
@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: gattomarcomix/FloppyC
-          ref: 11300ccbef25708446d7fce79d594a711bb5fa57
+          ref: b79c947bcd318317370a67abcc5c0f15c7fd17d5
           token: ${{ secrets.FLOPPYC_REPO_TOKEN }}
           path: floppyc-candidate
           persist-credentials: false
@@ -44,7 +44,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git -C floppyc-candidate rev-parse HEAD)"
-          test "$actual" = "11300ccbef25708446d7fce79d594a711bb5fa57"
+          test "$actual" = "b79c947bcd318317370a67abcc5c0f15c7fd17d5"
           echo "B011_SOURCE_SHA=$actual"
           echo "B011_SOURCE_SHA=$actual" >> "$GITHUB_STEP_SUMMARY"
 
@@ -63,7 +63,7 @@ jobs:
           set -euo pipefail
           bash line0-gate-runner/verification/ci_line0/run_b011_functional_gate.sh \
             "$GITHUB_WORKSPACE/floppyc-candidate" \
-            "11300ccbef25708446d7fce79d594a711bb5fa57" \
+            "b79c947bcd318317370a67abcc5c0f15c7fd17d5" \
             "$RUNNER_TEMP/b011-evidence"
 
       - name: Publish bounded B011 result summary
@@ -74,7 +74,7 @@ jobs:
           if [[ -f "$RUNNER_TEMP/b011-evidence/summary.json" ]]; then
             {
               echo '### B011 exact-SHA functional evidence'
-              echo 'Source: 11300ccbef25708446d7fce79d594a711bb5fa57'
+              echo 'Source: b79c947bcd318317370a67abcc5c0f15c7fd17d5'
               echo 'JSON summary:'
               cat "$RUNNER_TEMP/b011-evidence/summary.json"
             } >> "$GITHUB_STEP_SUMMARY"
