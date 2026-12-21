@@ -10,7 +10,7 @@ on:
       source_sha:
         description: Exact FloppyC source commit SHA
         required: true
-        default: b9fad8088540aad5966da5ada224e62bc987eb4f
+        default: c44ec43b575d59079e2585b0ffab5d91cd2102ba
 
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      SOURCE_SHA: ${{ github.event.inputs.source_sha || 'b9fad8088540aad5966da5ada224e62bc987eb4f' }}
+      SOURCE_SHA: ${{ github.event.inputs.source_sha || 'c44ec43b575d59079e2585b0ffab5d91cd2102ba' }}
     steps:
       - name: Checkout FloppyCert harness
         uses: actions/checkout@v5
@@ -44,7 +44,7 @@ jobs:
           test "$(git -C floppyc-real rev-parse HEAD)" = "$SOURCE_SHA"
           test "$(git -C floppyc-real branch --show-current)" = ""
           changed="$(git -C floppyc-real diff-tree --no-commit-id --name-only -r HEAD | LC_ALL=C sort)"
-          expected="verification/d024_gil_ownership/audit.py"
+          expected="verification/d024_gil_ownership/test_borrowed_longjmp_outer_cleanup.py"
           test "$changed" = "$expected"
           git -C floppyc-real diff --exit-code HEAD^ HEAD -- '*.expect' 'third_party/sqlite/sqlite3.c'
           test -f floppyc-real/third_party/sqlite/sqlite3.c
@@ -68,6 +68,14 @@ jobs:
           python3 verification/d024_gil_ownership/test_runtime_posix.py 2>&1 | tee ../evidence/runtime-sanitizers.log
           grep -q 'D024_POSIX_GIL_RUNTIME 6/6 PASS' ../evidence/runtime-sanitizers.log
           grep -q 'D024_POSIX_GIL_ASAN_UBSAN PASS' ../evidence/runtime-sanitizers.log
+
+      - name: Verify borrowed nested longjmp releases abandoned outer GIL
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd floppyc-real
+          python3 verification/d024_gil_ownership/test_borrowed_longjmp_outer_cleanup.py 2>&1 | tee ../evidence/borrowed-longjmp.log
+          grep -q 'D024_BORROWED_LONGJMP_OUTER_EXIT_CLEANUP PASS' ../evidence/borrowed-longjmp.log
 
       - name: Record product ownership boundary (diagnostic, not runtime PASS)
         shell: bash
