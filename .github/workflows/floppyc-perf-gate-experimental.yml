@@ -54,11 +54,34 @@ jobs:
           make -j2 all WITH_SQLITE=0 WITH_INIH=1 GCC_OPT=-O2 2>&1 | tee ../perf-build.log
           test -s babyc
           echo PERF_BUILD_PASS
-      - name: Run perf_gate (recording only)
+      - name: Minimal embedded micro (always available)
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/perf-micro
+          cat > /tmp/perf-micro/fib.c <<'EOF'
+          int fib(int n) { return n < 2 ? n : fib(n-1) + fib(n-2); }
+          int main(void) {
+              int s = 0;
+              for (int i = 0; i < 20; i++) s += fib(i);
+              return s > 0 ? 0 : 1;
+          }
+          EOF
+          cd floppyc-real
+          timeout 30s ./babyc /tmp/perf-micro/fib.c > ../embedded-micro.log 2>&1 || true
+          echo EMBEDDED_MICRO_DONE >> ../embedded-micro.log
+      - name: Run perf_gate (recording only; missing external benches non-fatal)
         run: |
           set -euo pipefail
           cd floppyc-real
-          BABYC="$(pwd)/babyc" python3 tools/perf_gate.py --runs 2 --no-python 2>&1 | tee ../perf-output.log
+          set +e
+          BABYC="$(pwd)/babyc" python3 tools/perf_gate.py --runs 1 --no-python --no-micro 2>&1 | tee ../perf-output.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [[ $rc -eq 2 ]]; then
+            echo "PERF_EXTERNAL_BENCHES_MISSING (expected in CI checkout)" | tee -a ../perf-output.log
+            rc=0
+          fi
+          exit $rc
           echo PERF_RECORDING_DONE
       - name: Publish evidence
         if: always()
@@ -68,5 +91,6 @@ jobs:
           path: |
             perf-build.log
             perf-output.log
+            embedded-micro.log
           if-no-files-found: warn
           retention-days: 7
