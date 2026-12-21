@@ -10,7 +10,7 @@ on:
       source_sha:
         description: Exact FloppyC source commit SHA
         required: true
-        default: 04a9d4f06ac14203faa1953650199172bd2afefe
+        default: b5470a87c7253689ece465de1a0518f24c6e0195
 
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      SOURCE_SHA: ${{ github.event.inputs.source_sha || '04a9d4f06ac14203faa1953650199172bd2afefe' }}
+      SOURCE_SHA: ${{ github.event.inputs.source_sha || 'b5470a87c7253689ece465de1a0518f24c6e0195' }}
     steps:
       - name: Checkout FloppyCert harness
         uses: actions/checkout@v5
