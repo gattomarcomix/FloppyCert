@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""FC009 minimal: detect certified PLAN baselines and notify subordinate LINEs.
+"""FC009: detect certified PLAN baselines and notify subordinate LINEs.
 
-Does not perform merges or modify branches. Detection + notification only.
+Posts a short comment on issue #1 of the current worker repo.
+Does not perform merges or modify branches.
 """
 import json
 import os
@@ -13,12 +14,13 @@ import urllib.request
 SOURCE = "gattomarcomix/FloppyC"
 HUB = "gattomarcomix/FloppyCert"
 FLEET = [HUB] + [HUB + "-" + c for c in "ABC"]
+DEST = os.getenv("FC_WORKER", HUB)
 
 # Canonical hierarchical mapping (from FCP v1.8 §5A)
 PLAN_TO_LINES = {
     "A": ["1", "2", "4"],
     "B": ["3", "5", "6"],
-    "C": [],  # Group C is primarily PLAN 001.C/D integration scope
+    "C": [],
 }
 
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -63,7 +65,6 @@ def main():
     if not source_token or not dest_token:
         raise RuntimeError("BLOCKED_AUTH")
 
-    # Collect recent R3 SUCCESS SHAs across the fleet
     success_shas = set()
     for peer in FLEET:
         for run in pages(f"/repos/{peer}/actions/workflows/floppyc-private-pilot.yml/runs", dest_token, 3):
@@ -74,7 +75,6 @@ def main():
 
     print(f"FC009_CERTIFIED_SHAS={len(success_shas)}")
 
-    # Find PLAN branches and their current HEAD
     branches = list(pages(f"/repos/{SOURCE}/branches", source_token, 10))
     plan_baselines = {}
     for b in branches:
@@ -84,7 +84,6 @@ def main():
             continue
         if not SHA_RE.fullmatch(sha):
             continue
-        # Map plan prefix to group
         if name.startswith("plan/001-a") or name.startswith("plan/001-b"):
             group = "A"
         elif name.startswith("plan/001-c") or name.startswith("plan/001-d"):
@@ -95,17 +94,27 @@ def main():
             plan_baselines.setdefault(group, []).append((name, sha))
 
     notifications = 0
+    bodies = []
     for group, baselines in plan_baselines.items():
         lines = PLAN_TO_LINES.get(group, [])
         for plan_name, plan_sha in baselines:
             print(f"FC009_BASELINE group={group} plan={plan_name} sha={plan_sha}")
-            for line_num in lines:
-                # Notify: in minimal form, log the required alignment
-                print(f"FC009_NOTIFY line/{line_num}-* must align to {plan_sha} (from {plan_name})")
-                notifications += 1
+            line_list = ", ".join(f"line/{n}-*" for n in lines) if lines else "(none)"
+            msg = f"FC009: {plan_name} certified baseline {plan_sha}. Align: {line_list}"
+            print(f"FC009_NOTIFY {msg}")
+            bodies.append(msg)
+            notifications += len(lines) if lines else 1
+
+    if bodies and DEST in FLEET:
+        body = "\n".join(bodies) + "\n\nFCP v1.8 §5A — hierarchical alignment required. No automatic merge."
+        try:
+            api("POST", f"/repos/{DEST}/issues/1/comments", dest_token, {"body": body})
+            print(f"FC009_ISSUE_COMMENT_POSTED repo={DEST}")
+        except Exception as exc:
+            print(f"FC009_ISSUE_COMMENT_FAILED {type(exc).__name__}")
 
     print(f"FC009_NOTIFICATIONS={notifications}")
-    print("FC009_STATUS=DETECTION_ONLY_NO_MERGE")
+    print("FC009_STATUS=DETECTION_AND_ISSUE_NOTIFY_NO_MERGE")
 
 
 if __name__ == "__main__":
