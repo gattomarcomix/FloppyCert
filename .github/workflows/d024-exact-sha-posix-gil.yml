@@ -10,7 +10,7 @@ on:
       source_sha:
         description: Exact FloppyC source commit SHA
         required: true
-        default: f6c167be603799d7a971abe345ad69b1c65fe749
+        default: 53354a2d29896a9d8a439799dc5113f50f91498e
 
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      SOURCE_SHA: ${{ github.event.inputs.source_sha || 'f6c167be603799d7a971abe345ad69b1c65fe749' }}
+      SOURCE_SHA: ${{ github.event.inputs.source_sha || '53354a2d29896a9d8a439799dc5113f50f91498e' }}
     steps:
       - name: Checkout FloppyCert harness
         uses: actions/checkout@v5
@@ -44,7 +44,9 @@ jobs:
           test "$(git -C floppyc-real rev-parse HEAD)" = "$SOURCE_SHA"
           test "$(git -C floppyc-real branch --show-current)" = ""
           changed="$(git -C floppyc-real diff-tree --no-commit-id --name-only -r HEAD | LC_ALL=C sort)"
-          expected="verification/d024_gil_ownership/test_audit.py"
+          expected="$(printf '%s\n' \
+            verification/d024_gil_ownership/audit.py \
+            verification/d024_gil_ownership/test_audit.py | LC_ALL=C sort)"
           test "$changed" = "$expected"
           git -C floppyc-real diff --exit-code HEAD^ HEAD -- '*.expect' 'third_party/sqlite/sqlite3.c'
           test -f floppyc-real/third_party/sqlite/sqlite3.c
