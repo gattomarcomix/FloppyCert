@@ -1,4 +1,4 @@
-# FloppyCert — Federated Certification Protocol (FCP) v1.7
+# FloppyCert — Federated Certification Protocol (FCP) v1.8
 
 **Status:** Normative operating contract; implementation coverage is explicitly recorded below.  
 **Effective:** 2026-12-21.  
@@ -79,6 +79,34 @@ For a repeated failure or shared correction, LINE 7 MUST:
 
 **Worked case (2026-12-19):** LINE 6 fix `9d5eb093b03b5799925f983f457ea2c44f8f4807` replaces deprecated `ATOMIC_VAR_INIT` in `winapi/src/wprivate.c`. The corrected file is present on `line/6-winapi` and `ci/group-b-platform-native`; it was absent on `ci/group-a-core-executors`, `ci/group-c-abi-ffi` and `ci/fci-common-base` at inspection. LINE 7 coordinates intake with 0.A, 0.C and the common-base custodian, then tracks **new** SHA-pinned R3 runs; no repeated LINE 6 implementation and no promotion by inference.
 
+## 5A. Hierarchical alignment — LINE to PLAN 001.x (v1.8 / FC009)
+
+**Rule (normative as of v1.8):** Alignment is hierarchical, not centralized. Every LINE MUST synchronize with the branch of its reference PLAN 001.x, not directly with LINE 0.
+
+**Canonical dependencies** (derived from existing group missions; no new dependencies invented):
+
+- PLAN 001.A / 001.B (Group A) ← LINE 1, LINE 2, LINE 4
+- PLAN 001.C / 001.D (Group C) ← (integration scope for ABI/FFI and certification; development LINEs follow their group PLAN)
+- Group B (LINE 3, 5, 6) align to their respective PLAN 001 or group integration baseline as designated by LINE 0.
+
+**Operational cycle:**
+1. PLAN 001.x integrates and certifies a new baseline SHA.
+2. The authorized SHA is published (FloppyChat short notice + exact SHA).
+3. Subordinate LINEs align their original branches to that SHA (rebase or selective cherry-pick; no automatic merge).
+4. FC008 certifies the updated LINE branches.
+5. LINEs resume development on the new baseline.
+
+**Immediate operational requirement (before FC009 automation):**
+- LINE 0 defines and publishes the hierarchical dependencies.
+- PLAN 001.x publishes the authorized baseline SHA.
+- Each LINE verifies alignment to its PLAN before any new productive activity.
+- LINE 7 formalizes the permanent directive and tracks outstanding misalignments.
+- No LINE may continue indefinitely developing on a baseline superseded by its reference PLAN.
+- Conflicts are resolved by the branch owner. Accumulated work on the LINE branch is preserved.
+- This does **not** authorize automatic merges, promotions, or bypass of existing gates.
+
+**FC009 (future automation):** When implemented, FC009 will detect a new certified PLAN baseline SHA and notify subordinate LINEs. Until then the rule is operational and manual.
+
 ## 6. Gate semantics
 
 - **R3:** private-source checkout by exact SHA, package integrity roundtrip and real-source GCC build as configured in `.github/workflows/floppyc-private-pilot.yml`. R3 PASS is **not** FULL/LIGHT/ABI/SQLite/SAN or dual-GCC certification.
@@ -115,6 +143,7 @@ For a repeated failure or shared correction, LINE 7 MUST:
 - Full required certification matrix, automatic gate aggregation or promotion.
 - Persistent, unbounded SHA deduplication: the current poller inspects bounded GitHub run history; old SHA requests may recur after history falls outside the scan.
 - Guaranteed five-minute start: GitHub scheduled workflows can be delayed or skipped; backlog is bounded to four dispatches per run.
+- FC009 automatic hierarchical alignment (rule is normative; automation is future).
 
 ### FC008 — LINE and PLAN delivery (v1.6)
 
@@ -181,6 +210,8 @@ only new actionable defects through the existing FAIL -> owner -> fix SHA
 not a duplicate normative protocol.
 
 ## 10. Changelog
+
+- **v1.8 — 2026-12-21:** Hierarchical alignment (FC009). LINEs MUST align to their reference PLAN 001.x baseline, not directly to LINE 0. Canonical dependencies derived from existing groups. Immediate operational requirement: verify alignment before new productive work. No automatic merges. FC009 automation is future; the rule is normative now.
 
 - **v1.7 — 2026-12-21:** PERF is a required further gate. Promotion requires a PERF result with no regression >5% versus baseline; improvements are not required. The first PERF on an integration scope establishes the baseline. SAN is required for integration chats (LINE 0.A/0.B/0.C and federated integrators) and optional for development chats; when run or when required, a leak or sanitizer error blocks promotion until fixed. R3 and other required-gate rules unchanged. Experimental SAN and PERF workflows are available on FloppyCert and FloppyCert-A/B/C.
 
