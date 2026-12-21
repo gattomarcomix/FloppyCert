@@ -26,3 +26,9 @@ jobs:
           FLOPPYC_REPO_TOKEN: ${{ secrets.FLOPPYC_REPO_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 tools/federated_poller.py
+      - name: FC009 hierarchical baseline detection
+        if: always()
+        env:
+          FLOPPYC_REPO_TOKEN: ${{ secrets.FLOPPYC_REPO_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/fc009_hierarchical.py
