@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""FC009 minimal: detect certified PLAN baselines and notify subordinate LINEs.
+
+Does not perform merges or modify branches. Detection + notification only.
+"""
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.request
+
+SOURCE = "gattomarcomix/FloppyC"
+HUB = "gattomarcomix/FloppyCert"
+FLEET = [HUB] + [HUB + "-" + c for c in "ABC"]
+
+# Canonical hierarchical mapping (from FCP v1.8 §5A)
+PLAN_TO_LINES = {
+    "A": ["1", "2", "4"],
+    "B": ["3", "5", "6"],
+    "C": [],  # Group C is primarily PLAN 001.C/D integration scope
+}
+
+SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+RUN_RE_R3 = re.compile(r"^R3 SHA ([0-9a-f]{40})$")
+
+
+def api(method, url, token, body=None):
+    data = None if body is None else json.dumps(body).encode("utf-8")
+    req = urllib.request.Request(
+        "https://api.github.com" + url,
+        data=data,
+        method=method,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "Authorization": "Bearer " + token,
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "FloppyCert-FC009",
+            **({"Content-Type": "application/json"} if data is not None else {}),
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            raw = resp.read()
+            return json.loads(raw) if raw else {}
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"GitHub API {method} {url}: HTTP {exc.code}") from exc
+
+
+def pages(url, token, limit=5):
+    for page in range(1, limit + 1):
+        sep = "&" if "?" in url else "?"
+        result = api("GET", f"{url}{sep}per_page=100&page={page}", token)
+        items = result if isinstance(result, list) else result.get("workflow_runs", [])
+        yield from items
+        if len(items) < 100:
+            break
+
+
+def main():
+    source_token = os.environ.get("FLOPPYC_REPO_TOKEN", "")
+    dest_token = os.environ.get("GITHUB_TOKEN", "")
+    if not source_token or not dest_token:
+        raise RuntimeError("BLOCKED_AUTH")
+
+    # Collect recent R3 SUCCESS SHAs across the fleet
+    success_shas = set()
+    for peer in FLEET:
+        for run in pages(f"/repos/{peer}/actions/workflows/floppyc-private-pilot.yml/runs", dest_token, 3):
+            if run.get("conclusion") == "success":
+                match = RUN_RE_R3.fullmatch(run.get("display_title", ""))
+                if match:
+                    success_shas.add(match.group(1))
+
+    print(f"FC009_CERTIFIED_SHAS={len(success_shas)}")
+
+    # Find PLAN branches and their current HEAD
+    branches = list(pages(f"/repos/{SOURCE}/branches", source_token, 10))
+    plan_baselines = {}
+    for b in branches:
+        name = b["name"]
+        sha = b["commit"]["sha"]
+        if not name.startswith("plan/001-"):
+            continue
+        if not SHA_RE.fullmatch(sha):
+            continue
+        # Map plan prefix to group
+        if name.startswith("plan/001-a") or name.startswith("plan/001-b"):
+            group = "A"
+        elif name.startswith("plan/001-c") or name.startswith("plan/001-d"):
+            group = "C"
+        else:
+            continue
+        if sha in success_shas:
+            plan_baselines.setdefault(group, []).append((name, sha))
+
+    notifications = 0
+    for group, baselines in plan_baselines.items():
+        lines = PLAN_TO_LINES.get(group, [])
+        for plan_name, plan_sha in baselines:
+            print(f"FC009_BASELINE group={group} plan={plan_name} sha={plan_sha}")
+            for line_num in lines:
+                # Notify: in minimal form, log the required alignment
+                print(f"FC009_NOTIFY line/{line_num}-* must align to {plan_sha} (from {plan_name})")
+                notifications += 1
+
+    print(f"FC009_NOTIFICATIONS={notifications}")
+    print("FC009_STATUS=DETECTION_ONLY_NO_MERGE")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:
+        print(f"FC009_FAILED: {exc}", file=sys.stderr)
+        sys.exit(1)
