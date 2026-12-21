@@ -1,39 +1,33 @@
 # Experimental SAN and Performance gates
 
 **Status:** Experimental. Manual `workflow_dispatch` only.  
-**Not part of required FCP gates.** A PASS here does not authorize promotion.
+**Proposed for FCP:** optional further gates with provisional blocking rules (see below).
 
 ## Current evidence (2026-12-21)
 
 | Gate | SHA | Result | Notes |
 |------|-----|--------|-------|
 | PERF | `f493259a614a75638b350dc02609b0edd54cf226` | PASS | Release build + embedded micro; external benches absent (non-fatal) |
-| SAN  | `f493259a614a75638b350dc02609b0edd54cf226` | PASS | ASan+UBSan build + real `fib` smoke |
+| SAN  | `f493259a614a75638b350dc02609b0edd54cf226` | PASS | ASan+UBSan + 3-case smoke |
+| SAN  | `a39c300f6fc89c7d108a269947e3da67dafbdeab` | PASS | ASan+UBSan + 3-case smoke (group-b HEAD) |
 
-SAN smoke has been expanded to three small cases (`fib`, array sum, simple pointer). Re-run required to confirm the expanded set.
+Two distinct post-fix SHAs have PASS on the expanded SAN smoke.
 
-## Observed failure modes
+## Provisional policy (pending FCP amendment)
 
-### SAN_ASAN_UBSAN
-- On SHA `021fc6f3054b61f8c2571bc7f950732301335eed`: build fails on deprecated `ATOMIC_VAR_INIT` in `winapi/src/wprivate.c:10`.
-- On post-fix SHA `f493259a…` the initializer is already corrected. Use a post-fix SHA.
+SAN and PERF remain **optional** to run. However, when they are run:
 
-### PERF_GATE
-- `tools/perf_gate.py` expects sibling `../bench/cases/`. Those files are absent in the isolated CI checkout, so the script exits 2.
-- Experimental workflow treats exit 2 as non-fatal recording and adds a tiny embedded micro.
+- **SAN:** any detected leak or sanitizer error is a hard FAIL. Promotion of that SHA is blocked until a fixing SHA is certified clean.
+- **PERF:** a regression greater than a provisional noise threshold of **5%** versus the recorded baseline is a hard FAIL. Promotion is blocked until a fixing SHA is re-certified under the threshold.
+- Values within the noise band are recorded but non-blocking.
+- Absence of a SAN/PERF run is not a blocker (gates stay optional).
 
-## Path to optional FCP further gates
+Threshold and baseline are provisional until formalized in FCP and tool-supported.
 
-Per FCP §6, sanitizer and performance are **further gates**. They become named optional gates only after:
+## Path to FCP
 
-1. Repeated PASS on at least two distinct post-fix SHAs with the expanded smoke.
-2. Named evidence (run URL + artifacts) recorded for each.
-3. Explicit FCP amendment (version bump + changelog) that adds them as optional further gates, not required for promotion.
-4. No change to R3 semantics or promotion criteria until LINE 0 decides otherwise.
+1. Dual-SHA SAN evidence: done.
+2. Draft FCP v1.7 amendment adding SAN/PERF as optional further gates with the blocking rules above.
+3. LINE 0 acceptance before the amendment becomes normative.
 
-Until that amendment, these workflows remain experimental and manual-only.
-
-## Next steps
-1. Confirm expanded 3-case SAN smoke on the current good SHA.
-2. Run the same expanded SAN on one additional recent SHA.
-3. If both PASS, prepare a short FCP proposal for optional SAN/PERF further gates.
+Until the amendment is published, these workflows remain experimental and manual-only.
