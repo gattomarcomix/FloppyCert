@@ -56,20 +56,41 @@ jobs:
             GCC_OPT='-O1 -g' 2>&1 | tee ../san-build.log
           test -s babyc
           echo SAN_BUILD_PASS
-      - name: Minimal smoke under sanitizers
+      - name: Real minimal smoke under sanitizers
         run: |
           set -euo pipefail
+          mkdir -p /tmp/san-smoke
+          cat > /tmp/san-smoke/fib.c <<'EOF'
+          int fib(int n) {
+              if (n < 2) return n;
+              return fib(n - 1) + fib(n - 2);
+          }
+          int main(void) {
+              int s = 0;
+              int i;
+              for (i = 0; i < 12; i++)
+                  s += fib(i);
+              return (s > 0) ? 0 : 1;
+          }
+          EOF
           cd floppyc-real
-          export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1
-          export UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
-          # Placeholder: replace with real small smoke once validated
-          echo "SAN_SMOKE_PLACEHOLDER_PASS"
-          # Example future: timeout 30s ./babyc some-small-test.c
+          export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1:abort_on_error=1
+          export UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1:abort_on_error=1
+          timeout 60s ./babyc /tmp/san-smoke/fib.c > ../san-smoke.log 2>&1
+          rc=$?
+          echo "SAN_SMOKE_RC=$rc" | tee -a ../san-smoke.log
+          if [[ $rc -ne 0 ]]; then
+            echo SAN_SMOKE_FAIL
+            exit $rc
+          fi
+          echo SAN_SMOKE_PASS
       - name: Publish evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: san-experimental-${{ env.CANDIDATE_SHA }}
-          path: san-build.log
+          path: |
+            san-build.log
+            san-smoke.log
           if-no-files-found: warn
           retention-days: 7
