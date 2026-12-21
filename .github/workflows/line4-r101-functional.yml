@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      SOURCE_SHA: ${{ github.event.inputs.source_sha || '16b64c570a533304119ca8cc14a3827ec6271538' }}
+      SOURCE_SHA: ${{ github.event.inputs.source_sha || '78a4bba15f8620b92cb57bcdfa5b2d686f60e8b9' }}
     steps:
       - name: Checkout FloppyCert harness
         uses: actions/checkout@v5
@@ -43,7 +43,7 @@ jobs:
           test -n "$changed"
           while IFS= read -r file; do
             case "$file" in
-              ir_lin_hotpair.h|ir_lin_compile.c|verification/lin_exp_039_r23/run_r101_functional.sh) ;;
+              ir_lin_hotpair.h|ir_lin_compile.c|verification/lin_exp_039_r23/run_r101_functional.sh|verification/lin_exp_039_r23/test_hotpair_matrix.py) ;;
               *) echo "UNEXPECTED_SOURCE_PATH=$file"; exit 1 ;;
             esac
           done <<< "$changed"
