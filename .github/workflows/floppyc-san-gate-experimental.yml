@@ -56,10 +56,11 @@ jobs:
             GCC_OPT='-O1 -g' 2>&1 | tee ../san-build.log
           test -s babyc
           echo SAN_BUILD_PASS
-      - name: Real minimal smoke under sanitizers
+      - name: Expanded smoke under sanitizers (3 cases)
         run: |
           set -euo pipefail
           mkdir -p /tmp/san-smoke
+          # Case 1: recursion
           cat > /tmp/san-smoke/fib.c <<'EOF'
           int fib(int n) {
               if (n < 2) return n;
@@ -73,17 +74,41 @@ jobs:
               return (s > 0) ? 0 : 1;
           }
           EOF
+          # Case 2: array + loop
+          cat > /tmp/san-smoke/sum.c <<'EOF'
+          int main(void) {
+              int a[8];
+              int i, s = 0;
+              for (i = 0; i < 8; i++)
+                  a[i] = i * 2;
+              for (i = 0; i < 8; i++)
+                  s += a[i];
+              return (s == 56) ? 0 : 1;
+          }
+          EOF
+          # Case 3: simple pointer arithmetic
+          cat > /tmp/san-smoke/ptr.c <<'EOF'
+          int main(void) {
+              int x = 42;
+              int *p = &x;
+              return (*p == 42) ? 0 : 1;
+          }
+          EOF
           cd floppyc-real
           export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1:abort_on_error=1
           export UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1:abort_on_error=1
-          timeout 60s ./babyc /tmp/san-smoke/fib.c > ../san-smoke.log 2>&1
-          rc=$?
-          echo "SAN_SMOKE_RC=$rc" | tee -a ../san-smoke.log
-          if [[ $rc -ne 0 ]]; then
-            echo SAN_SMOKE_FAIL
-            exit $rc
-          fi
-          echo SAN_SMOKE_PASS
+          : > ../san-smoke.log
+          for f in fib sum ptr; do
+            echo "=== CASE $f ===" | tee -a ../san-smoke.log
+            timeout 45s ./babyc /tmp/san-smoke/$f.c >> ../san-smoke.log 2>&1
+            rc=$?
+            echo "CASE_${f}_RC=$rc" | tee -a ../san-smoke.log
+            if [[ $rc -ne 0 ]]; then
+              echo SAN_SMOKE_FAIL
+              exit $rc
+            fi
+          done
+          echo SAN_SMOKE_PASS_3CASES
       - name: Publish evidence
         if: always()
         uses: actions/upload-artifact@v4
