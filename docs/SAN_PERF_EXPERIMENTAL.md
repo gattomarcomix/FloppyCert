@@ -1,20 +1,39 @@
 # Experimental SAN and Performance gates
 
-**Status:** Experimental. Manual `workflow_dispatch` only.
+**Status:** Experimental. Manual `workflow_dispatch` only.  
+**Not part of required FCP gates.** A PASS here does not authorize promotion.
 
-## Observed failure modes (2026-12-21)
+## Current evidence (2026-12-21)
+
+| Gate | SHA | Result | Notes |
+|------|-----|--------|-------|
+| PERF | `f493259a614a75638b350dc02609b0edd54cf226` | PASS | Release build + embedded micro; external benches absent (non-fatal) |
+| SAN  | `f493259a614a75638b350dc02609b0edd54cf226` | PASS | ASan+UBSan build + real `fib` smoke |
+
+SAN smoke has been expanded to three small cases (`fib`, array sum, simple pointer). Re-run required to confirm the expanded set.
+
+## Observed failure modes
 
 ### SAN_ASAN_UBSAN
-- On SHA `021fc6f3054b61f8c2571bc7f950732301335eed` (old integration): build fails in `winapi/src/wprivate.c:10` on deprecated `ATOMIC_VAR_INIT`.
-- On SHA `f493259a614a75638b350dc02609b0edd54cf226` (group-b): the same line is already fixed to a plain initializer. Use a post-fix SHA for SAN trials.
+- On SHA `021fc6f3054b61f8c2571bc7f950732301335eed`: build fails on deprecated `ATOMIC_VAR_INIT` in `winapi/src/wprivate.c:10`.
+- On post-fix SHA `f493259a…` the initializer is already corrected. Use a post-fix SHA.
 
 ### PERF_GATE
-- Release build succeeds.
-- `tools/perf_gate.py` looks for benches under `../bench/cases/` (sibling of the FloppyC checkout). Those files are absent in the isolated CI workspace, so the script exits 2.
-- Experimental workflow now treats exit 2 as non-fatal recording and adds a tiny embedded micro that always runs.
+- `tools/perf_gate.py` expects sibling `../bench/cases/`. Those files are absent in the isolated CI checkout, so the script exits 2.
+- Experimental workflow treats exit 2 as non-fatal recording and adds a tiny embedded micro.
 
-## Next expansion steps
-1. Re-run SAN on a post-fix SHA and confirm ASan/UBSan build + placeholder smoke.
-2. Once a real smoke set is chosen, replace the SAN placeholder.
-3. For PERF, either vendor a minimal bench set inside FloppyC or keep the embedded micro until external benches are available in CI.
-4. Only after repeated PASS, consider promoting the gates into FCP as optional further gates.
+## Path to optional FCP further gates
+
+Per FCP §6, sanitizer and performance are **further gates**. They become named optional gates only after:
+
+1. Repeated PASS on at least two distinct post-fix SHAs with the expanded smoke.
+2. Named evidence (run URL + artifacts) recorded for each.
+3. Explicit FCP amendment (version bump + changelog) that adds them as optional further gates, not required for promotion.
+4. No change to R3 semantics or promotion criteria until LINE 0 decides otherwise.
+
+Until that amendment, these workflows remain experimental and manual-only.
+
+## Next steps
+1. Confirm expanded 3-case SAN smoke on the current good SHA.
+2. Run the same expanded SAN on one additional recent SHA.
+3. If both PASS, prepare a short FCP proposal for optional SAN/PERF further gates.
