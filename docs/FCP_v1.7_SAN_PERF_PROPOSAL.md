@@ -1,4 +1,4 @@
-# FCP v1.7 proposal — PERF required (anti-regression) + SAN optional
+# FCP v1.7 proposal — PERF required (anti-regression) + SAN required for integration
 
 **Status:** Draft. Not normative until accepted and published in `FEDERATED_CERTIFICATION_PROTOCOL.md`.
 
@@ -12,9 +12,13 @@ Add to FCP §6 (Gate semantics):
   - No performance improvement is required. A result equal to or better than the baseline (within the noise band) is sufficient.
   - Absence of a PERF run on a promotion candidate is a blocker.
 
-- **SAN (ASan+UBSan)** remains an **optional further gate**.
-  - When run, any sanitizer error or leak is a hard FAIL. That SHA cannot be promoted until a subsequent fixing SHA obtains a clean SAN result.
-  - Absence of a SAN run is not a promotion blocker.
+- **SAN (ASan+UBSan)** is **required for integration chats** (LINE 0.A / 0.B / 0.C and any federated integrator preparing a candidate for LINE 0).
+  - A sanitizer error or leak is a hard FAIL. That SHA cannot be promoted until a subsequent fixing SHA obtains a clean SAN result.
+  - Absence of a SAN run on an integration candidate is a blocker.
+
+- **SAN remains optional for development chats** (LINE 1–7 and PLAN producers working on their own branches).
+  - When a development chat elects to run SAN, a leak or sanitizer error is still a hard FAIL for that SHA.
+  - Absence of the run on a pure development SHA is non-blocking.
 
 - R3 semantics and all existing required-gate rules are unchanged.
 
@@ -33,4 +37,4 @@ Add to FCP §6 (Gate semantics):
 
 ## Changelog entry (proposed)
 
-**v1.7 — 2026-12-21:** PERF is a required further gate. Promotion requires a PERF result with no regression >5% versus baseline; improvements are not required. SAN remains optional; when run, a leak or sanitizer error blocks promotion until fixed. R3 and other required-gate rules unchanged.
+**v1.7 — 2026-12-21:** PERF is a required further gate. Promotion requires a PERF result with no regression >5% versus baseline; improvements are not required. SAN is required for integration chats and optional for development chats; when run (or when required), a leak or sanitizer error blocks promotion until fixed. R3 and other required-gate rules unchanged.
