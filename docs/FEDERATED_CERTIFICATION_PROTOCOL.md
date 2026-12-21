@@ -1,7 +1,7 @@
-# FloppyCert — Federated Certification Protocol (FCP) v1.6
+# FloppyCert — Federated Certification Protocol (FCP) v1.7
 
 **Status:** Normative operating contract; implementation coverage is explicitly recorded below.  
-**Effective:** 2026-12-20.  
+**Effective:** 2026-12-21.  
 **Authority:** User-approved federated workflow. This document governs certification requests, result handling, corrective ownership and recertification. It does **not** authorize merges, promotion, or bypass of project gates.  
 **Canonical location:** `gattomarcomix/FloppyCert/docs/FEDERATED_CERTIFICATION_PROTOCOL.md`. FloppyChat transports notifications and handoffs, but is **not** the authoritative definition of this protocol.
 
@@ -82,7 +82,17 @@ For a repeated failure or shared correction, LINE 7 MUST:
 ## 6. Gate semantics
 
 - **R3:** private-source checkout by exact SHA, package integrity roundtrip and real-source GCC build as configured in `.github/workflows/floppyc-private-pilot.yml`. R3 PASS is **not** FULL/LIGHT/ABI/SQLite/SAN or dual-GCC certification.
-- **Further gates:** FULL, LIGHT, ABI, SQLite E2E, sanitizer and applicable domain-specific gates require separately implemented jobs, named evidence and their own PASS for the exact candidate.\n- **Toolchain policy (v1.3):** A successful real-source build on the GCC toolchain supplied by the active GitHub Actions FloppyCert runner is sufficient for the **compiler-version dimension of R3**. Record the actual compiler version and language mode (for example GCC 15.2, `-std=gnu17`). GCC 14.2, dual-GCC, or another unavailable compiler is an **optional compatibility extension**, never a promotion blocker solely because it was not run. Do not claim compatibility with an untested compiler. A genuine failure on the active required toolchain remains blocking for that gate. This change does not waive independent functional, regression, safety or domain-specific gates applicable to the candidate.
+- **Further gates:** FULL, LIGHT, ABI, SQLite E2E, sanitizer and applicable domain-specific gates require separately implemented jobs, named evidence and their own PASS for the exact candidate.
+- **PERF (v1.7):** required further gate for any candidate considered for promotion.
+  - A performance regression exceeding the provisional noise threshold of **5%** versus the recorded baseline is a hard FAIL.
+  - That SHA cannot be promoted until a subsequent fixing SHA is re-certified under the threshold.
+  - No performance improvement is required. A result equal to or better than the baseline (within the noise band) is sufficient.
+  - Absence of a PERF run on a promotion candidate is a blocker.
+  - The first PERF result on a given integration scope establishes the baseline for subsequent comparisons until a formal baseline file is recorded.
+- **SAN (ASan+UBSan) (v1.7):**
+  - **Required for integration chats** (LINE 0.A / 0.B / 0.C and any federated integrator preparing a candidate for LINE 0). A sanitizer error or leak is a hard FAIL. Absence of a SAN run on an integration candidate is a blocker. That SHA cannot be promoted until a subsequent fixing SHA obtains a clean SAN result.
+  - **Optional for development chats** (LINE 1–7 and PLAN producers working on their own branches). When a development chat elects to run SAN, a leak or sanitizer error is still a hard FAIL for that SHA. Absence of the run on a pure development SHA is non-blocking.
+- **Toolchain policy (v1.3):** A successful real-source build on the GCC toolchain supplied by the active GitHub Actions FloppyCert runner is sufficient for the **compiler-version dimension of R3**. Record the actual compiler version and language mode (for example GCC 15.2, `-std=gnu17`). GCC 14.2, dual-GCC, or another unavailable compiler is an **optional compatibility extension**, never a promotion blocker solely because it was not run. Do not claim compatibility with an untested compiler. A genuine failure on the active required toolchain remains blocking for that gate. This change does not waive independent functional, regression, safety or domain-specific gates applicable to the candidate.
 - No certification of NO_FP, token/tree, WIN034 or FFI030 is implied by an R3 PASS.
 - No modification of `sqlite3.c` or `.expect` is authorized by this protocol.
 - No automatic merge or promotion.
@@ -172,11 +182,14 @@ not a duplicate normative protocol.
 
 ## 10. Changelog
 
+- **v1.7 — 2026-12-21:** PERF is a required further gate. Promotion requires a PERF result with no regression >5% versus baseline; improvements are not required. The first PERF on an integration scope establishes the baseline. SAN is required for integration chats (LINE 0.A/0.B/0.C and federated integrators) and optional for development chats; when run or when required, a leak or sanitizer error blocks promotion until fixed. R3 and other required-gate rules unchanged. Experimental SAN and PERF workflows are available on FloppyCert and FloppyCert-A/B/C.
+
 - **v1.6 — 2026-12-20:** FC008 owner comment wake-up after delivery, FC007 schedules retained.
 
 - **v1.5 — 2026-12-20:** Added group routing, shared history checks and worker evidence boundaries. No changes to promotion criteria.
 - **v1.4 — 2026-12-20:** Accepted FC001–FC005 on main with verified synthetic regressions; authorized manual FC004 use while explicitly pending real-FAIL end-to-end evidence; established first-real-FAIL recording and cost/trigger policy. No promotion or functional-gate waiver.
 
-- **v1.3 — 2026-12-19:** The actual GCC toolchain on GitHub Actions is authoritative for the R3 compiler gate; GCC 14.2 and dual-GCC are optional non-blocking compatibility extensions. Other applicable gates are unchanged.\n- **v1.2 — 2026-12-19:** Formalized LINE 7 as accountable coordinator for cross-branch fix propagation, verified intake, integrator handoffs, new-SHA recertification tracking and escalation; documented authority limits and unimplemented automation.
+- **v1.3 — 2026-12-19:** The actual GCC toolchain on GitHub Actions is authoritative for the R3 compiler gate; GCC 14.2 and dual-GCC are optional non-blocking compatibility extensions. Other applicable gates are unchanged.
+- **v1.2 — 2026-12-19:** Formalized LINE 7 as accountable coordinator for cross-branch fix propagation, verified intake, integrator handoffs, new-SHA recertification tracking and escalation; documented authority limits and unimplemented automation.
 - **v1.1 — 2026-12-19:** Established FCP as the sole normative specification. FloppyChat notifications are restricted to version, canonical URL, commit SHA and read instruction; no duplicate specifications or change details in notifications.
 - **v1.0 — 2026-12-19:** Initial federated certification lifecycle, ownership, gate semantics and implementation-status contract.
