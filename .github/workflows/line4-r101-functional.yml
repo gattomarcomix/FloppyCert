@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      SOURCE_SHA: ${{ github.event.inputs.source_sha || '4fc45d5936639b47f790d7a5d425b472139d3acf' }}
+      SOURCE_SHA: ${{ github.event.inputs.source_sha || '16b64c570a533304119ca8cc14a3827ec6271538' }}
     steps:
       - name: Checkout FloppyCert harness
         uses: actions/checkout@v5
