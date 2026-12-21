@@ -44,7 +44,7 @@ jobs:
           test "$(git -C floppyc-real rev-parse HEAD)" = "$SOURCE_SHA"
           test "$(git -C floppyc-real branch --show-current)" = ""
           changed="$(git -C floppyc-real diff-tree --no-commit-id --name-only -r HEAD | LC_ALL=C sort)"
-          expected="$(printf '%s\n' 'verification/d024_gil_ownership/audit.py' 'verification/d024_gil_ownership/test_audit.py' | LC_ALL=C sort)"
+          expected="verification/d024_gil_ownership/test_audit.py"
           test "$changed" = "$expected"
           git -C floppyc-real diff --exit-code HEAD^ HEAD -- '*.expect' 'third_party/sqlite/sqlite3.c'
           test -f floppyc-real/third_party/sqlite/sqlite3.c
