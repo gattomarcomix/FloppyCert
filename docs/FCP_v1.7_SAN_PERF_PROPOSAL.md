@@ -1,4 +1,4 @@
-# FCP v1.7 proposal — Optional SAN and PERF further gates
+# FCP v1.7 proposal — PERF required (anti-regression) + SAN optional
 
 **Status:** Draft. Not normative until accepted and published in `FEDERATED_CERTIFICATION_PROTOCOL.md`.
 
@@ -6,12 +6,16 @@
 
 Add to FCP §6 (Gate semantics):
 
-- **SAN (ASan+UBSan)** and **PERF** are **optional further gates**. They are not required for promotion.
-- When a SAN or PERF run is executed for a candidate SHA:
-  - A sanitizer error or leak is a hard FAIL. That SHA cannot be promoted until a subsequent fixing SHA obtains a clean SAN result.
-  - A performance regression exceeding the provisional noise threshold of **5%** versus the recorded baseline is a hard FAIL. That SHA cannot be promoted until a subsequent fixing SHA is re-certified under the threshold.
-  - Results inside the noise band are recorded and non-blocking.
-- Absence of a SAN or PERF run is not a promotion blocker.
+- **PERF** is a **required further gate** for any candidate considered for promotion.
+  - A performance regression exceeding the provisional noise threshold of **5%** versus the recorded baseline is a hard FAIL.
+  - That SHA cannot be promoted until a subsequent fixing SHA is re-certified under the threshold.
+  - No performance improvement is required. A result equal to or better than the baseline (within the noise band) is sufficient.
+  - Absence of a PERF run on a promotion candidate is a blocker.
+
+- **SAN (ASan+UBSan)** remains an **optional further gate**.
+  - When run, any sanitizer error or leak is a hard FAIL. That SHA cannot be promoted until a subsequent fixing SHA obtains a clean SAN result.
+  - Absence of a SAN run is not a promotion blocker.
+
 - R3 semantics and all existing required-gate rules are unchanged.
 
 ## Evidence supporting the proposal
@@ -29,4 +33,4 @@ Add to FCP §6 (Gate semantics):
 
 ## Changelog entry (proposed)
 
-**v1.7 — 2026-12-21:** Added SAN and PERF as optional further gates. When run, a leak/sanitizer error or a performance regression >5% blocks promotion of that SHA until fixed and re-certified. Absence of the run is non-blocking. R3 and required-gate rules unchanged.
+**v1.7 — 2026-12-21:** PERF is a required further gate. Promotion requires a PERF result with no regression >5% versus baseline; improvements are not required. SAN remains optional; when run, a leak or sanitizer error blocks promotion until fixed. R3 and other required-gate rules unchanged.
