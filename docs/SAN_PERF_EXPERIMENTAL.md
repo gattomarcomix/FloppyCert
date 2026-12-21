@@ -1,7 +1,7 @@
 # Experimental SAN and Performance gates
 
 **Status:** Experimental. Manual `workflow_dispatch` only.  
-**Proposed for FCP:** PERF required (anti-regression only); SAN optional with leak blocking.
+**Proposed for FCP:** PERF required (anti-regression); SAN required for integration chats, optional for development.
 
 ## Current evidence (2026-12-21)
 
@@ -13,22 +13,24 @@
 
 ## Provisional policy (pending FCP amendment)
 
-- **PERF (required for promotion candidates):**
+- **PERF (required for any promotion candidate):**
   - Must be run.
   - Regression > provisional **5%** noise threshold versus recorded baseline = hard FAIL.
   - No improvement required; equal or better (within noise) is sufficient.
   - Absence of the run blocks promotion.
 
-- **SAN (optional):**
-  - When run, any leak or sanitizer error = hard FAIL (promotion blocked until fixed).
-  - Absence of the run is non-blocking.
+- **SAN:**
+  - **Required for integration chats** (LINE 0.A/0.B/0.C and federated integrators).
+    Absence or a leak/sanitizer error blocks promotion of that SHA.
+  - **Optional for development chats** (LINE 1–7 / PLAN producers).
+    When run, a leak or sanitizer error is still a hard FAIL; absence is non-blocking.
 
 Threshold and baseline are provisional until formalized in FCP and tool-supported.
 
 ## Path to FCP
 
 1. Dual-SHA SAN evidence: done.
-2. Draft FCP v1.7 amendment: PERF required (anti-regression), SAN optional.
+2. Draft FCP v1.7 amendment: PERF required (anti-regression); SAN required for integration, optional for development.
 3. LINE 0 acceptance before the amendment becomes normative.
 
 Until the amendment is published, these workflows remain experimental and manual-only.
