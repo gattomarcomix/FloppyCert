@@ -1,0 +1,75 @@
+name: FloppyC SAN gate (experimental reduced)
+run-name: 'SAN SHA ${{ inputs.source_sha }}'
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: 'Full 40-character FloppyC commit SHA'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  san-reduced:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout FloppyCert
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Validate configuration
+        env:
+          FLOPPYC_AUTH: ${{ secrets.FLOPPYC }}
+          FLOPPYC_REPO_TOKEN: ${{ secrets.FLOPPYC_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          [[ "$FLOPPYC_AUTH" == "FLOPPYC" ]] || { echo BLOCKED_AUTHORIZATION; exit 1; }
+          [[ -n "$FLOPPYC_REPO_TOKEN" ]] || { echo BLOCKED_SOURCE_ACCESS; exit 1; }
+      - name: Validate SHA
+        env:
+          CANDIDATE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo BLOCKED_INVALID_SOURCE_SHA; exit 1; }
+          echo "CANDIDATE_SHA=$CANDIDATE_SHA" >> "$GITHUB_ENV"
+      - name: Checkout exact FloppyC
+        uses: actions/checkout@v5
+        with:
+          repository: gattomarcomix/FloppyC
+          ref: ${{ env.CANDIDATE_SHA }}
+          token: ${{ secrets.FLOPPYC_REPO_TOKEN }}
+          path: floppyc-real
+          persist-credentials: false
+      - name: Verify SHA
+        run: |
+          set -euo pipefail
+          actual=$(git -C floppyc-real rev-parse HEAD)
+          [[ "$actual" == "$CANDIDATE_SHA" ]] || { echo BLOCKED_SHA_MISMATCH; exit 1; }
+      - name: SAN build (ASan+UBSan, reduced)
+        run: |
+          set -euo pipefail
+          cd floppyc-real
+          make clean
+          make -j2 all WITH_SQLITE=0 WITH_INIH=1 \
+            CC='gcc -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all' \
+            GCC_OPT='-O1 -g' 2>&1 | tee ../san-build.log
+          test -s babyc
+          echo SAN_BUILD_PASS
+      - name: Minimal smoke under sanitizers
+        run: |
+          set -euo pipefail
+          cd floppyc-real
+          export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1
+          export UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
+          # Placeholder: replace with real small smoke once validated
+          echo "SAN_SMOKE_PLACEHOLDER_PASS"
+          # Example future: timeout 30s ./babyc some-small-test.c
+      - name: Publish evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: san-experimental-${{ env.CANDIDATE_SHA }}
+          path: san-build.log
+          if-no-files-found: warn
+          retention-days: 7
