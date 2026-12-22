@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generation": 1,
-  "updated_at": "2026-12-22T21:12:00Z",
+  "generation": 2,
+  "updated_at": "2026-12-22T21:35:00Z",
   "blocks": [
     {
       "block_id": "FC009-GROUP-A-MAPPING",
@@ -53,7 +53,10 @@
       "description": "PERF FAIL reported on identical binaries; recertification or measurement correction required before promotion.",
       "release_condition": {
         "perf": "PASS",
-        "measurement_reliable": true
+        "measurement_reliable": true,
+        "aa_control": "PASS",
+        "raw_samples": "retained",
+        "mad_relative": "<=0.05"
       }
     },
     {
@@ -68,7 +71,9 @@
       "created_at": "2026-12-22T05:00:00Z",
       "description": "PLAN 002.B PERF gate not yet passed.",
       "release_condition": {
-        "perf": "PASS"
+        "perf": "PASS",
+        "measurement_reliable": true,
+        "aa_control": "PASS"
       }
     },
     {
@@ -81,15 +86,38 @@
       "allowed_operations": ["DEVELOP", "DIAGNOSE", "PREPARE_PATCH", "CERTIFY"],
       "status": "ACTIVE",
       "created_at": "2026-12-22T03:00:00Z",
-      "description": "Six PERF cells in FAIL and full SAN missing on PLAN 002.C candidates.",
+      "description": "Six PERF cells in FAIL and full SAN missing on PLAN 002.C candidates. High MAD (5.8-36.9%) observed on CI-C049.",
       "release_condition": {
         "perf": "PASS",
-        "san": "PASS"
+        "san": "PASS",
+        "measurement_reliable": true,
+        "aa_control": "PASS",
+        "raw_samples": "retained",
+        "aggregate_duration_s": ">=1.0"
       },
       "evidence": [
         "run 50962734544",
-        "SHA b3d1ce10ad53c5141694911135173169dfc81d9a"
+        "SHA b3d1ce10ad53c5141694911135173169dfc81d9a",
+        "CI-C049 MAD 5.8-36.9%"
       ]
+    },
+    {
+      "block_id": "PERF-MEASUREMENT-RELIABILITY",
+      "type": "MEASUREMENT",
+      "owner": "PLAN 002.C / FloppyCert-C",
+      "affected_lines": ["LINE-0", "LINE-2", "LINE-5", "LINE-6"],
+      "affected_plans": ["002.B", "002.C"],
+      "blocked_operations": ["PROMOTE"],
+      "allowed_operations": ["DEVELOP", "DIAGNOSE", "PREPARE_PATCH", "CERTIFY", "INTEGRATE"],
+      "status": "ACTIVE",
+      "created_at": "2026-12-22T21:35:00Z",
+      "description": "PERF measurements with high relative MAD are not reliable against the 5% threshold. Methodology improvement required: aggregate batches >=1s, equal iterations, raw samples retained, A/A same-binary control. Threshold remains 5%.",
+      "release_condition": {
+        "methodology_adopted": true,
+        "aa_control_available": true,
+        "raw_samples_retained": true,
+        "min_aggregate_duration_s": 1.0
+      }
     },
     {
       "block_id": "LINE4-REALIGN-AUTH",
