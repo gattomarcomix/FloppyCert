@@ -120,17 +120,31 @@ def main():
             print(f"FC009_NOTIFY {msg.replace(chr(10), ' | ')}")
             notifications.append(msg)
 
-    if notifications and DEST in FLEET:
-        body = "\n\n".join(notifications)
-        body += "\n\n---\nFCP v1.9 — hierarchical alignment is mandatory. This notice is a binding order. LINE owner realigns. No automatic merge."
-        try:
-            api("POST", f"/repos/{DEST}/issues/1/comments", dest_token, {"body": body})
-            print(f"FC009_ISSUE_COMMENT_POSTED repo={DEST}")
-        except Exception as exc:
-            print(f"FC009_ISSUE_COMMENT_FAILED {type(exc).__name__}")
+    publish_binding_order(notifications, DEST, dest_token)
 
+
+def publish_binding_order(notifications, dest, token):
+    """Publish FC009 orders and report success only after GitHub confirms POST."""
     print(f"FC009_NOTIFICATIONS={len(notifications)}")
+    if not notifications:
+        print("FC009_STATUS=NO_BINDING_ORDER_REQUIRED")
+        return False
+    if dest not in FLEET:
+        print("FC009_STATUS=BLOCKED_INVALID_DEST")
+        raise RuntimeError("BLOCKED_INVALID_DEST")
+
+    body = "\n\n".join(notifications)
+    body += "\n\n---\nFCP v1.10 — hierarchical alignment is mandatory. This notice is a binding order. LINE owner realigns. No automatic merge."
+    try:
+        api("POST", f"/repos/{dest}/issues/1/comments", token, {"body": body})
+    except Exception as exc:
+        print(f"FC009_ISSUE_COMMENT_FAILED {type(exc).__name__}")
+        print("FC009_STATUS=ISSUE_COMMENT_FAILED")
+        raise RuntimeError("FC009_ISSUE_COMMENT_FAILED") from exc
+
+    print(f"FC009_ISSUE_COMMENT_POSTED repo={dest}")
     print("FC009_STATUS=BINDING_ORDER_ISSUED")
+    return True
 
 
 if __name__ == "__main__":
