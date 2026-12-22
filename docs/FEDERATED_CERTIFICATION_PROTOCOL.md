@@ -1,4 +1,4 @@
-# FloppyCert — Federated Certification Protocol (FCP) v1.9
+# FloppyCert — Federated Certification Protocol (FCP) v1.10
 
 **Status:** Normative operating contract; implementation coverage is explicitly recorded below.  
 **Effective:** 2026-12-21.  
@@ -209,6 +209,26 @@ synthetic triage PASS substitutes for required functional gates.
 only new actionable defects through the existing FAIL -> owner -> fix SHA
 -> integrated SHA -> gate chain. FloppyChat carries short notifications,
 not a duplicate normative protocol.
+
+
+## 6A. Binding gate failure notifications (v1.10)
+
+When a gate fails on a SHA belonging to a LINE branch, the poller posts a binding notification on issue #1 of the owning FloppyCert repository:
+
+```
+{GATE}_FAIL
+branch: <line-branch>
+sha: <sha>
+run_id: <run-id>
+reason: <gate> gate failed
+BINDING: the LINE must work on this failure before any other objective.
+```
+
+Gates covered: `BUILD` (R3), `SAN`, `PERF`.
+
+**Rule:** A LINE that receives a `{GATE}_FAIL` notification MUST address that failure before undertaking any other productive work. The notification is an order. Continuing other objectives while a binding FAIL is open is a protocol violation.
+
+The LINE resolves the failure by publishing a new SHA that obtains a PASS on the same gate, then requests recertification via FC008.
 
 ## 10. Changelog
 
