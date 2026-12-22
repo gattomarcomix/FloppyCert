@@ -1,14 +1,44 @@
 {
   "schema_version": 1,
-  "generation": 1,
-  "updated_at": "2026-12-22T20:00:00Z",
+  "generation": 2,
+  "updated_at": "2026-12-22T21:00:00Z",
   "plans": {
     "001.A": {
       "branch": "plan/001-a-linear",
+      "candidate_sha": "3df856c5",
       "qualified_sha": "3df856c5",
       "r3": "PASS",
+      "san": "UNKNOWN",
+      "perf": "UNKNOWN",
       "qualification": "QUALIFIED",
       "note": "Override obsolete f903f6ab; set by LINE 0 certified baseline"
+    },
+    "001.B": {
+      "branch": "plan/001-b-jsonb100",
+      "candidate_sha": null,
+      "qualified_sha": null,
+      "r3": "UNKNOWN",
+      "san": "UNKNOWN",
+      "perf": "UNKNOWN",
+      "qualification": "HOLD"
+    },
+    "001.C": {
+      "branch": "plan/001-c",
+      "candidate_sha": null,
+      "qualified_sha": null,
+      "r3": "UNKNOWN",
+      "san": "UNKNOWN",
+      "perf": "UNKNOWN",
+      "qualification": "HOLD"
+    },
+    "001.D": {
+      "branch": "plan/001-d",
+      "candidate_sha": null,
+      "qualified_sha": null,
+      "r3": "UNKNOWN",
+      "san": "UNKNOWN",
+      "perf": "UNKNOWN",
+      "qualification": "HOLD"
     }
   }
 }
