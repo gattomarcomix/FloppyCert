@@ -14,6 +14,7 @@ import urllib.request
 
 from fc002_registry import registry
 from fc_registry import load_registry, qualified_sha_for_plan, update_plan, save_registry_local
+from fc_blocks import load_blocks, auto_resolve_policy_blocks, save_blocks_local
 
 SOURCE = "gattomarcomix/FloppyC"
 HUB = "gattomarcomix/FloppyCert"
@@ -198,6 +199,16 @@ def main():
     except Exception as exc:
         print(f"REGISTRY_ERROR {exc}", file=sys.stderr)
         raise
+
+    # Auto-resolve policy-aligned administrative blocks (hub only)
+    if DEST == HUB:
+        try:
+            blocks = load_blocks(dest_token)
+            if auto_resolve_policy_blocks(blocks, canon):
+                save_blocks_local(blocks)
+                print("BLOCKS_REGISTRY_SAVED_LOCAL")
+        except Exception as exc:
+            print(f"BLOCKS_AUTO_RESOLVE_ERROR {type(exc).__name__}: {exc}", file=sys.stderr)
 
     branches = [
         b for b in pages(f"/repos/{SOURCE}/branches", source_token, 20)
