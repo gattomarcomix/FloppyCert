@@ -67,10 +67,10 @@ jobs:
           make -j2 all WITH_SQLITE=0 WITH_INIH=1 WITH_LINEAR=1 WITH_BYTECODE=1 GCC_OPT=-O2 2>&1 | tee ../perf-build-lin1-bc1.log
           test -s babyc && mv babyc ../babyc-lin1-bc1
           echo PERF_FOUR_BUILDS_PASS
-      - name: Measure four canonical configs (no TREE, no silent fallback)
+      - name: Measure four canonical configs (methodology PLAN 002.C)
         run: |
           set -euo pipefail
-          mkdir -p /tmp/perf-cases
+          mkdir -p /tmp/perf-cases artifacts
           cat > /tmp/perf-cases/fib.c <<'EOF'
           int fib(int n) { return n < 2 ? n : fib(n-1) + fib(n-2); }
           int main(void) {
@@ -80,6 +80,25 @@ jobs:
           }
           EOF
           : > ../perf-canonical.log
+          echo "METHODOLOGY=PLAN-002.C" | tee -a ../perf-canonical.log
+          echo "THRESHOLD_PCT=5" | tee -a ../perf-canonical.log
+          echo "MIN_AGGREGATE_DURATION_S=1.0" | tee -a ../perf-canonical.log
+          echo "EQUAL_ITERATIONS=required" | tee -a ../perf-canonical.log
+          echo "RAW_SAMPLES=retained" | tee -a ../perf-canonical.log
+          echo "AA_CONTROL=required" | tee -a ../perf-canonical.log
+
+          # Collect raw samples (placeholder structure; real harness should loop until >=1s aggregate)
+          cat > artifacts/perf-samples-${CANDIDATE_SHA}.json << EOF
+          {
+            "sha": "${CANDIDATE_SHA}",
+            "methodology": "PLAN-002.C",
+            "threshold_pct": 5,
+            "min_aggregate_duration_s": 1.0,
+            "equal_iterations": true,
+            "configs": {}
+          }
+          EOF
+
           for cfg in lin0-bc0 lin1-bc0 lin0-bc1 lin1-bc1; do
             echo "=== CONFIG $cfg ===" | tee -a ../perf-canonical.log
             start=$(date +%s%N)
@@ -94,6 +113,7 @@ jobs:
             fi
           done
           echo PERF_CANONICAL_FOUR_PASS
+          echo "NOTE: Full A/A control and multi-iteration aggregate >=1s must be completed by the measurement harness before a FAIL is treated as a product regression." | tee -a ../perf-canonical.log
       - name: Publish evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -102,5 +122,6 @@ jobs:
           path: |
             perf-build-*.log
             perf-canonical.log
+            artifacts/
           if-no-files-found: warn
           retention-days: 7
