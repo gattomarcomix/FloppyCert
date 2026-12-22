@@ -1,0 +1,30 @@
+name: FC009 hierarchical notification tests
+
+on:
+  push:
+    branches:
+      - fix/fc009-post-failure-20261222
+    paths:
+      - 'tools/fc009_hierarchical.py'
+      - 'tools/test_fc009_hierarchical.py'
+      - '.github/workflows/fc009-unit-tests.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/fc009_hierarchical.py'
+      - 'tools/test_fc009_hierarchical.py'
+      - '.github/workflows/fc009-unit-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  fc009-unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Run FC009 notification regression tests
+        env:
+          PYTHONPATH: tools
+        run: python3 -m unittest tools/test_fc009_hierarchical.py -v
