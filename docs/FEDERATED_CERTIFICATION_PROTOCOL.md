@@ -232,7 +232,7 @@ The LINE resolves the failure by publishing a new SHA that obtains a PASS on the
 
 ## 10. Changelog
 
-- **v1.9 — 2026-12-21:** Authorize controlled, automatable merge of certified PLAN baseline SHAs onto subordinate LINE branches. Constraints: R3 (and required gates) must pass first; FC009 notifies; conflicts abort and return to owner; merge commit is logged and reversible; FC008 certifies the result. Does not authorize promotion or arbitrary merges. PERF measurement restricted to four canonical LINEAR/BYTECODE configurations; TREE disabled.
+- **v1.10 — 2026-12-22:** Binding gate failure notifications. On BUILD (R3), SAN or PERF failure for a LINE SHA, the poller posts a `{GATE}_FAIL` notice on issue #1. The LINE must address the failure before any other objective. Continuing other work while a binding FAIL is open is a protocol violation.\n\n- **v1.9 — 2026-12-21:** Authorize controlled, automatable merge of certified PLAN baseline SHAs onto subordinate LINE branches. Constraints: R3 (and required gates) must pass first; FC009 notifies; conflicts abort and return to owner; merge commit is logged and reversible; FC008 certifies the result. Does not authorize promotion or arbitrary merges. PERF measurement restricted to four canonical LINEAR/BYTECODE configurations; TREE disabled.
 
 - **v1.8 — 2026-12-21:** Hierarchical alignment (FC009). LINEs MUST align to their reference PLAN 001.x baseline. Immediate operational requirement before automation. No automatic merges at that time.
 
