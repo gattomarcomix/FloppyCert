@@ -127,7 +127,8 @@ def main():
             api("POST", f"/repos/{DEST}/issues/1/comments", dest_token, {"body": body})
             print(f"FC009_ISSUE_COMMENT_POSTED repo={DEST}")
         except Exception as exc:
-            print(f"FC009_ISSUE_COMMENT_FAILED {type(exc).__name__}")
+            print(f"FC009_ISSUE_COMMENT_FAILED {type(exc).__name__}", file=sys.stderr)
+            raise
 
     print(f"FC009_NOTIFICATIONS={len(notifications)}")
     print("FC009_STATUS=BINDING_ORDER_ISSUED")
