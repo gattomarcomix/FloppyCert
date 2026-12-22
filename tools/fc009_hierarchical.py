@@ -107,8 +107,32 @@ def main():
             plan_baselines.setdefault(group, []).append((name, sha))
 
     notifications = []
+    # LINE 1: canonical incremental policy, independent of PLAN B HOLD.
+    import base64
+    registry_file = api("GET", f"/repos/{HUB}/contents/registry/qualified_baselines.json", dest_token)
+    registry = json.loads(base64.b64decode(registry_file["content"]))
+    policy = registry.get("line_alignment_policy", {}).get("1", {})
+    incremental = policy.get("mode") == "INCREMENTAL"
+    if incremental:
+        for key in policy["acquire_when_qualified"]:
+            entry = registry["plans"][key]
+            if entry.get("qualification") != "QUALIFIED":
+                continue
+            candidate = entry["qualified_sha"]
+            commit = api("GET", f"/repos/{SOURCE}/commits/{candidate}", source_token)
+            sha = commit["sha"]
+            if not SHA_RE.fullmatch(sha) or not sha.startswith(candidate):
+                raise RuntimeError("FC009_INVALID_CANONICAL_SHA")
+            if sha not in success_shas:
+                print(f"FC009_CANONICAL_R3_NOT_VISIBLE {key} {sha}")
+                continue
+            failed = any(run.get("display_title") == f"{gate} SHA {sha}" and run.get("conclusion") == "failure" for peer in FLEET for gate in ("SAN", "PERF") for run in pages(f"/repos/{peer}/actions/workflows/floppyc-{gate.lower()}-gate-experimental.yml/runs", dest_token, 2))
+            if failed:
+                print(f"FC009_CANONICAL_GATE_FAIL {key} {sha}")
+                continue
+            notifications.append(f"FC009 BINDING ORDER: LINE 1 acquire canonical PLAN {key} {sha} incrementally; PLAN B HOLD does not block A or CORE after A acquisition. Preserve history, merge, manifest, FC008. Integration promotion requires A+B and all gates.")
     for group, baselines in plan_baselines.items():
-        lines = PLAN_TO_LINES.get(group, [])
+        lines = [n for n in PLAN_TO_LINES.get(group, []) if not (incremental and n == "1")]
         for plan_name, plan_sha in baselines:
             print(f"FC009_BASELINE group={group} plan={plan_name} sha={plan_sha}")
             line_list = ", ".join(f"line/{n}-*" for n in lines) if lines else "(none)"
@@ -122,7 +146,7 @@ def main():
 
     if notifications and DEST in FLEET:
         body = "\n\n".join(notifications)
-        body += "\n\n---\nFCP v1.9 — hierarchical alignment is mandatory. This notice is a binding order. LINE owner realigns. No automatic merge."
+        body += "\n\n---\nFCP v1.10 — hierarchical alignment is mandatory. This notice is a binding order. LINE owner realigns. No automatic merge."
         try:
             api("POST", f"/repos/{DEST}/issues/1/comments", dest_token, {"body": body})
             print(f"FC009_ISSUE_COMMENT_POSTED repo={DEST}")
@@ -131,7 +155,7 @@ def main():
             raise
 
     print(f"FC009_NOTIFICATIONS={len(notifications)}")
-    print("FC009_STATUS=BINDING_ORDER_ISSUED")
+    print("FC009_STATUS=BINDING_ORDER_ISSUED" if notifications and DEST in FLEET else "FC009_STATUS=NO_ORDER")
 
 
 if __name__ == "__main__":
