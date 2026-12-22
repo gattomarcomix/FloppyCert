@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "generation": 1,
+  "updated_at": "2026-12-22T21:12:00Z",
+  "blocks": [
+    {
+      "block_id": "FC009-GROUP-A-MAPPING",
+      "type": "INFRASTRUCTURE",
+      "owner": "FloppyCert hub maintainer",
+      "affected_lines": ["LINE-1", "LINE-2", "LINE-4"],
+      "affected_plans": ["001.A"],
+      "blocked_operations": ["CERTIFY", "INTEGRATE", "PROMOTE"],
+      "allowed_operations": ["DEVELOP", "DIAGNOSE", "PREPARE_PATCH", "UNIT_TEST"],
+      "status": "RESOLVED",
+      "created_at": "2026-12-22T11:00:00Z",
+      "resolved_at": "2026-12-22T19:54:00Z",
+      "description": "Obsolete PLAN-A baseline mapping (f903f6ab) in FloppyCert-A poller prevented R3 dispatch even after LINE 0 certified 3df856c5.",
+      "release_condition": {
+        "canonical_registry": "active",
+        "qualified_sha": "3df856c5",
+        "poller_alignment": "PASS"
+      },
+      "evidence": [
+        "registry/qualified_baselines.json",
+        "FloppyCert commit ae1e0dc5"
+      ]
+    },
+    {
+      "block_id": "PLAN-B-HOLD",
+      "type": "CERTIFICATION",
+      "owner": "PLAN 001.B",
+      "affected_lines": ["LINE-2"],
+      "affected_plans": ["001.B"],
+      "blocked_operations": ["CERTIFY", "INTEGRATE", "PROMOTE"],
+      "allowed_operations": ["DEVELOP", "DIAGNOSE", "PREPARE_PATCH"],
+      "status": "ACTIVE",
+      "created_at": "2026-12-22T04:00:00Z",
+      "description": "PLAN-B remains in HOLD; worker/poller corrections and qualification pending.",
+      "release_condition": {
+        "r3": "PASS",
+        "qualification": "QUALIFIED"
+      }
+    },
+    {
+      "block_id": "LINE6-PERF-IDENTICAL-BINARIES",
+      "type": "CERTIFICATION",
+      "owner": "LINE-6",
+      "affected_lines": ["LINE-6"],
+      "blocked_operations": ["PROMOTE"],
+      "allowed_operations": ["DEVELOP", "DIAGNOSE", "PREPARE_PATCH", "CERTIFY"],
+      "status": "ACTIVE",
+      "created_at": "2026-12-22T02:00:00Z",
+      "description": "PERF FAIL reported on identical binaries; recertification or measurement correction required before promotion.",
+      "release_condition": {
+        "perf": "PASS",
+        "measurement_reliable": true
+      }
+    },
+    {
+      "block_id": "PLAN002B-PERF-GATE",
+      "type": "CERTIFICATION",
+      "owner": "PLAN 002.B",
+      "affected_lines": ["LINE-2", "LINE-5"],
+      "affected_plans": ["002.B"],
+      "blocked_operations": ["INTEGRATE", "PROMOTE"],
+      "allowed_operations": ["DEVELOP", "DIAGNOSE", "PREPARE_PATCH", "CERTIFY"],
+      "status": "ACTIVE",
+      "created_at": "2026-12-22T05:00:00Z",
+      "description": "PLAN 002.B PERF gate not yet passed.",
+      "release_condition": {
+        "perf": "PASS"
+      }
+    },
+    {
+      "block_id": "PLAN002C-PERF-SAN",
+      "type": "CERTIFICATION",
+      "owner": "PLAN 002.C",
+      "affected_lines": ["LINE-6"],
+      "affected_plans": ["002.C"],
+      "blocked_operations": ["INTEGRATE", "PROMOTE"],
+      "allowed_operations": ["DEVELOP", "DIAGNOSE", "PREPARE_PATCH", "CERTIFY"],
+      "status": "ACTIVE",
+      "created_at": "2026-12-22T03:00:00Z",
+      "description": "Six PERF cells in FAIL and full SAN missing on PLAN 002.C candidates.",
+      "release_condition": {
+        "perf": "PASS",
+        "san": "PASS"
+      },
+      "evidence": [
+        "run 50962734544",
+        "SHA b3d1ce10ad53c5141694911135173169dfc81d9a"
+      ]
+    },
+    {
+      "block_id": "LINE4-REALIGN-AUTH",
+      "type": "ADMINISTRATIVE",
+      "owner": "LINE-0",
+      "affected_lines": ["LINE-4"],
+      "blocked_operations": ["INTEGRATE"],
+      "allowed_operations": ["DEVELOP", "DIAGNOSE", "PREPARE_PATCH", "CERTIFY"],
+      "status": "ACTIVE",
+      "created_at": "2026-12-22T06:00:00Z",
+      "description": "LINE 4 waiting for explicit authorization to realign to new baseline.",
+      "release_condition": {
+        "authorization": "granted"
+      }
+    },
+    {
+      "block_id": "LINE1-FC009-CONTRADICTION",
+      "type": "ADMINISTRATIVE",
+      "owner": "LINE-0",
+      "affected_lines": ["LINE-1"],
+      "blocked_operations": ["CERTIFY"],
+      "allowed_operations": ["DEVELOP", "DIAGNOSE", "PREPARE_PATCH"],
+      "status": "ACTIVE",
+      "created_at": "2026-12-22T08:00:00Z",
+      "description": "Contradiction between registry and FC009 directives blocking clean certification path.",
+      "release_condition": {
+        "directives_aligned": true
+      }
+    },
+    {
+      "block_id": "LINE0-POLLER-REGRESSION",
+      "type": "INFRASTRUCTURE",
+      "owner": "FloppyCert hub maintainer",
+      "affected_lines": ["LINE-0"],
+      "blocked_operations": ["CERTIFY", "INTEGRATE"],
+      "allowed_operations": ["DEVELOP", "DIAGNOSE"],
+      "status": "RESOLVED",
+      "created_at": "2026-12-22T00:00:00Z",
+      "resolved_at": "2026-12-22T19:50:00Z",
+      "description": "Central poller regression and missing certifications; fixed by permissions + false-SUCCESS correction and canonical registry.",
+      "release_condition": {
+        "poller_permissions": "issues:write",
+        "exception_handling": "raises",
+        "canonical_registry": "active"
+      }
+    },
+    {
+      "block_id": "FULL-SAN-UNAVAILABLE",
+      "type": "INFRASTRUCTURE",
+      "owner": "FloppyCert-C / LINE-7",
+      "affected_lines": ["LINE-0", "LINE-6"],
+      "blocked_operations": ["INTEGRATE", "PROMOTE"],
+      "allowed_operations": ["DEVELOP", "DIAGNOSE", "PREPARE_PATCH", "CERTIFY"],
+      "status": "ACTIVE",
+      "created_at": "2026-12-22T03:00:00Z",
+      "description": "Full four-mode exact-SHA ASan+UBSan workflow not yet available for integrators.",
+      "release_condition": {
+        "san_workflow": "available",
+        "san": "PASS"
+      }
+    },
+    {
+      "block_id": "RUNNER-BLOB-NOT-FOUND",
+      "type": "INFRASTRUCTURE",
+      "owner": "GitHub Actions / FloppyCert maintainer",
+      "affected_lines": ["LINE-2"],
+      "blocked_operations": ["CERTIFY"],
+      "allowed_operations": ["DEVELOP", "DIAGNOSE", "PREPARE_PATCH"],
+      "status": "ACTIVE",
+      "created_at": "2026-12-22T11:00:00Z",
+      "description": "Actions runner BlobNotFound on focused SAN runs (infrastructure).",
+      "release_condition": {
+        "runner_service": "restored"
+      }
+    }
+  ]
+}
