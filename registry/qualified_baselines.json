@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generation": 2,
-  "updated_at": "2026-12-22T21:00:00Z",
+  "generation": 3,
+  "updated_at": "2026-12-22T22:42:00Z",
   "plans": {
     "001.A": {
       "branch": "plan/001-a-linear",
@@ -39,6 +39,24 @@
       "san": "UNKNOWN",
       "perf": "UNKNOWN",
       "qualification": "HOLD"
+    }
+  },
+  "line_alignment_policy": {
+    "1": {
+      "mode": "INCREMENTAL",
+      "acquire_when_qualified": [
+        "001.A",
+        "001.B"
+      ],
+      "core_development_requires": [
+        "001.A"
+      ],
+      "integration_promotion_requires": [
+        "001.A",
+        "001.B"
+      ],
+      "all_applicable_gates_required": true,
+      "directive_commit": "22dece60ab003b37c9e1fda0c80396c592770322"
     }
   }
 }
