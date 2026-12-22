@@ -13,7 +13,7 @@ import urllib.parse
 import urllib.request
 
 from fc002_registry import registry
-from fc_registry import load_registry, qualified_sha_for_plan
+from fc_registry import load_registry, qualified_sha_for_plan, update_plan, save_registry_local
 
 SOURCE = "gattomarcomix/FloppyC"
 HUB = "gattomarcomix/FloppyCert"
@@ -260,6 +260,32 @@ def main():
     summary = registry(branches, all_runs)
     by_sha = {candidate["sha"]: candidate for candidate in summary["candidates"]}
     print(f"FC002_CANDIDATES={len(by_sha)}")
+
+    # Auto-update canonical registry on hub when a PLAN tip has successful R3
+    if DEST == HUB:
+        updated = False
+        for b in branches:
+            n = b["name"]
+            s = b["commit"]["sha"]
+            if not n.startswith("plan/001-"):
+                continue
+            key = None
+            if n.startswith("plan/001-a") or n.startswith("plan/001-b"):
+                key = "001.A"
+            elif n.startswith("plan/001-c") or n.startswith("plan/001-d"):
+                key = "001.C"
+            if not key:
+                continue
+            state, _ = decision(history_r3.get(s, []), dest_token)
+            if state == "SUCCESS_RECORDED":
+                current = qualified_sha_for_plan(canon, key)
+                if current != s:
+                    update_plan(canon, key, candidate_sha=s, qualified_sha=s, r3="PASS", qualification="QUALIFIED", branch=n)
+                    print(f"REGISTRY_UPDATE plan={key} sha={s}")
+                    updated = True
+        if updated:
+            save_registry_local(canon)
+            print("REGISTRY_SAVED_LOCAL")
 
     seen = set()
     dispatched = 0
