@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generation": 2,
-  "updated_at": "2026-12-22T21:35:00Z",
+  "generation": 3,
+  "updated_at": "2026-12-22T22:53:00Z",
   "blocks": [
     {
       "block_id": "FC009-GROUP-A-MAPPING",
@@ -140,12 +140,18 @@
       "affected_lines": ["LINE-1"],
       "blocked_operations": ["CERTIFY"],
       "allowed_operations": ["DEVELOP", "DIAGNOSE", "PREPARE_PATCH"],
-      "status": "ACTIVE",
+      "status": "RESOLVED",
       "created_at": "2026-12-22T08:00:00Z",
-      "description": "Contradiction between registry and FC009 directives blocking clean certification path.",
+      "resolved_at": "2026-12-22T22:53:00Z",
+      "description": "Contradiction between registry and FC009 directives. Resolved by line_alignment_policy.1.mode=INCREMENTAL in qualified_baselines.json and corresponding logic in fc009_hierarchical.py. LINE 1 may acquire PLAN-A 3df856c5 independently of PLAN-B HOLD.",
       "release_condition": {
-        "directives_aligned": true
-      }
+        "directives_aligned": true,
+        "incremental_policy": "active"
+      },
+      "evidence": [
+        "registry/qualified_baselines.json line_alignment_policy.1",
+        "tools/fc009_hierarchical.py INCREMENTAL path"
+      ]
     },
     {
       "block_id": "LINE0-POLLER-REGRESSION",
