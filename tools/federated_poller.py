@@ -16,6 +16,7 @@ from fc002_registry import registry
 from fc_registry import load_registry, qualified_sha_for_plan, update_plan, save_registry_local
 from fc_blocks import load_blocks, auto_resolve_policy_blocks, save_blocks_local
 from fc010_failure_reporting import scan_and_report as fc010_scan
+from fc_applicability import applicability, should_block, format_applicability_notice
 
 SOURCE = "gattomarcomix/FloppyC"
 HUB = "gattomarcomix/FloppyCert"
@@ -396,6 +397,33 @@ def main():
     except Exception as exc:
         print(f"FC010_FAILED {exc}", file=sys.stderr)
         raise
+
+    # Applicability: for each recent non-success PERF/SAN SHA, determine which current line tips are affected
+    line_tips = {b["name"]: b["commit"]["sha"] for b in branches if b["name"].startswith("line/")}
+    for gate, hist in (("PERF", history_perf), ("SAN", history_san), ("BUILD", history_r3)):
+        for sha, runs in hist.items():
+            if not any(r.get("conclusion") in ("failure", "timed_out", "cancelled", "startup_failure") for r in runs):
+                continue
+            affected = []
+            for lname, lsha in line_tips.items():
+                result = applicability(source_token, lsha, sha)
+                if should_block(result):
+                    affected.append(lname)
+            notice = format_applicability_notice(
+                owner=DEST,
+                sha=sha,
+                gate=gate,
+                result="RECEIVED" if affected else "NOT_RECEIVED",
+                affected_lines=affected,
+                reason="code-following applicability check",
+            )
+            print(f"APPLICABILITY gate={gate} sha={sha} affected={affected or 'none'}")
+            # Optional: post only when there are affected lines (avoid noise)
+            if affected:
+                try:
+                    api("POST", f"/repos/{DEST}/issues/1/comments", dest_token, {"body": notice})
+                except Exception as exc:
+                    print(f"APPLICABILITY_NOTIFY_ERROR {type(exc).__name__}")
 
     print("CERTIFICATION_STATUS=CHECK_INDIVIDUAL_RUNS")
 
