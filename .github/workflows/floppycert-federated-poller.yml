@@ -39,6 +39,10 @@ jobs:
             git add registry/blocks.json
             changed=true
           fi
+          if ! git diff --quiet registry/comment_queue.json; then
+            git add registry/comment_queue.json
+            changed=true
+          fi
           if [ "$changed" = true ]; then
             git config user.name "FloppyCert poller"
             git config user.email "poller@floppycert.local"
@@ -52,6 +56,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 tools/fc_ihr_fanout.py
+      - name: Comment queue purge (after confirmed acquisition)
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/fc_comment_queue.py
       - name: FC009 hierarchical baseline detection
         if: always()
         env:
