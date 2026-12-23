@@ -60,8 +60,7 @@
       "actor": "LINE-6",
       "repository": "gattomarcomix/FloppyC",
       "authorized_branches": [
-        "line/6",
-        "line/LINE-6"
+        "line/6-winapi"
       ]
     },
     {
