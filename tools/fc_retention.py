@@ -62,7 +62,7 @@ def parse_ts(value):
     if not value:
         return None
     try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
     except Exception:
         return None
 
@@ -77,10 +77,8 @@ def is_protected(event):
         return True
     if event.get("acquired") is False or event.get("consumed") is False:
         return True
-    # Multi-recipient: protect until all expected receipts exist
     recipients = event.get("recipients") or []
     if recipients and event.get("event") == "RECONCILIATION_READY":
-        # Presence of matching ACKs is checked by the caller via consumed registry
         if not event.get("all_acked"):
             return True
     return False
@@ -109,6 +107,21 @@ def get_json(token, repo, path):
         return None
 
 
+def file_age(token, repo, path, event):
+    """Prefer message timestamp, else last commit date of the path."""
+    if isinstance(event, dict):
+        ts = parse_ts(event.get("timestamp") or event.get("created_at"))
+        if ts:
+            return ts
+    try:
+        commits = api("GET", f"/repos/{repo}/commits?path={path}&per_page=1", token)
+        if isinstance(commits, list) and commits:
+            return parse_ts(commits[0].get("commit", {}).get("committer", {}).get("date"))
+    except Exception:
+        pass
+    return None
+
+
 def delete_file(token, repo, path):
     try:
         item = api("GET", f"/repos/{repo}/contents/{path}", token)
@@ -127,7 +140,6 @@ def delete_file(token, repo, path):
 
 
 def move_to_quarantine(token, repo, src, dest_dir):
-    """Copy content to quarantine path then delete original. Returns True on success."""
     try:
         item = api("GET", f"/repos/{repo}/contents/{src}", token)
     except RuntimeError:
@@ -179,7 +191,6 @@ def save_receipts(token, data):
 
 
 def process_repo(token, repo, roots, receipts):
-    """Apply retention to the given roots (e.g. outbox, broadcast, inbox)."""
     q_count = 0
     p_count = 0
     quarantine_root = "quarantine"
@@ -187,38 +198,26 @@ def process_repo(token, repo, roots, receipts):
     cutoff_p = now() - timedelta(days=QUARANTINE_DAYS + PURGE_DAYS)
 
     for root in roots:
-        # Walk one level of directories plus the root itself
-        entries = list_dir(token, repo, root)
-        # Also list subdirs
         try:
             listing = api("GET", f"/repos/{repo}/contents/{root}", token)
         except RuntimeError:
             listing = []
         dirs = [e["path"] for e in listing if isinstance(listing, list) and e.get("type") == "dir"] if isinstance(listing, list) else []
-
-        candidates = [(root, entries)] + [(d, list_dir(token, repo, d)) for d in dirs]
+        candidates = [(root, list_dir(token, repo, root))] + [(d, list_dir(token, repo, d)) for d in dirs]
 
         for base, files in candidates:
             for f in files:
                 path = f["path"]
-                if path.endswith(".gitkeep") or path.endswith("README.md") or path.endswith("consumed.json"):
+                if path.endswith((".gitkeep", "README.md", "consumed.json")):
                     continue
-                ts = parse_ts(f.get("git_url") and None)  # prefer content timestamp
-                event = None
-                if path.endswith(".json"):
-                    try:
-                        event = get_json(token, repo, path)
-                        ts = parse_ts(event.get("timestamp") if event else None) or ts
-                    except Exception:
-                        event = None
-                if ts is None:
-                    # Fallback: skip if we cannot determine age
-                    continue
+                event = get_json(token, repo, path) if path.endswith(".json") else None
                 if is_protected(event):
                     continue
+                ts = file_age(token, repo, path, event)
+                if ts is None:
+                    continue
 
-                if ts < cutoff_p and base.startswith(quarantine_root):
-                    # Already in quarantine and old enough to purge
+                if base.startswith(quarantine_root) and ts < cutoff_p:
                     if delete_file(token, repo, path):
                         receipts.setdefault("purged", []).append({
                             "path": path,
@@ -228,7 +227,7 @@ def process_repo(token, repo, roots, receipts):
                         })
                         p_count += 1
                         print(f"RETENTION_PURGED {repo}/{path}")
-                elif ts < cutoff_q and not base.startswith(quarantine_root):
+                elif not base.startswith(quarantine_root) and ts < cutoff_q:
                     dest = f"{quarantine_root}/{base}"
                     if move_to_quarantine(token, repo, path, dest):
                         receipts.setdefault("quarantined", []).append({
@@ -251,11 +250,8 @@ def main():
         sys.exit(2)
 
     receipts = load_receipts(cert_token)
-
-    # Always maintain public outboxes
     q1, p1 = process_repo(cert_token, CERT_REPO, ["outbox"], receipts)
 
-    # FloppyChat only if a write-capable token is present
     q2 = p2 = 0
     if chat_token:
         try:
