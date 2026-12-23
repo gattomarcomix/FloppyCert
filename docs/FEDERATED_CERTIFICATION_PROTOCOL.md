@@ -144,7 +144,14 @@ No LINE may continue indefinitely developing on a baseline superseded by its ref
 - Full required certification matrix, automatic gate aggregation or promotion.
 - Persistent, unbounded SHA deduplication: the current poller inspects bounded GitHub run history; old SHA requests may recur after history falls outside the scan.
 - Guaranteed five-minute start: GitHub scheduled workflows can be delayed or skipped; backlog is bounded to four dispatches per run.
-- FC009 automatic hierarchical alignment (rule is normative; automation is future).
+- FC011 DEV_TEST runner dispatch: the request and receipt path is operational; a public runner is not started until a run_id exists. process must not claim RUNNING without one.
+- Private FloppyC workflow transfer: censused in registry/fc011_private_workflow_census.json; disable only after public equivalence is verified.
+
+**Implemented and no longer future:**
+- FC009 hierarchical detection and incremental alignment (IHR).
+- BG001 fail-closed branch guard against registry/authorized_branches.json.
+- FC011 request/receipt cycle with public outbox receipts.
+- Retention and quarantine on public outboxes.
 
 ### FC008 — LINE and PLAN delivery (v1.6)
 
