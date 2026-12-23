@@ -1,0 +1,16 @@
+{
+  "event": "RECONCILIATION_ACK",
+  "id": "IHR-PLAN001A-20261223-D05BE-1770",
+  "recipient": "LINE-4",
+  "source_commit": "d05be28959439c6b71c4aaa0c5069972c9cb87a1",
+  "acquired_files": [
+    "tests/1770_linear_initmap_allocation_fail_closed.py"
+  ],
+  "status": "ACQUIRED",
+  "timestamp": "2026-12-23T17:08:00Z",
+  "reconciliation_commit": "746f1a6e1e9aee96b84dd5d0ab17c636e61b54d9",
+  "reconciliation": "Semantic superset on line/4-linear: retained LINE4 scanner-safe allocation/guard checks and existing early-transfer negatives; incorporated PLAN-A nested loop break/continue and equivalent early-goto-before-abort coverage. PLAN-A source SHA256 independently verified against exact source commit.",
+  "to": [
+    "LINE-4"
+  ]
+}
