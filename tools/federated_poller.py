@@ -15,6 +15,7 @@ import urllib.request
 from fc002_registry import registry
 from fc_registry import load_registry, qualified_sha_for_plan, update_plan, save_registry_local
 from fc_blocks import load_blocks, auto_resolve_policy_blocks, save_blocks_local
+from fc010_failure_reporting import scan_and_report as fc010_scan
 
 SOURCE = "gattomarcomix/FloppyC"
 HUB = "gattomarcomix/FloppyCert"
@@ -141,23 +142,6 @@ LINE_TO_GROUP = {
     "3": "B", "5": "B", "6": "B",
 }
 
-
-def notify_gate_fail(dest_token, gate, sha, branch, run_id, reason):
-    """Post a binding FAIL notification. LINE must address this before other work."""
-    body = (
-        f"{gate}_FAIL\n"
-        f"branch: {branch}\n"
-        f"sha: {sha}\n"
-        f"run_id: {run_id}\n"
-        f"reason: {reason}\n"
-        f"BINDING: the LINE must work on this failure before any other objective.\n"
-        f"FCP — gate failure is blocking."
-    )
-    try:
-        api("POST", f"/repos/{DEST}/issues/1/comments", dest_token, {"body": body})
-        print(f"{gate}_FAIL_NOTIFIED sha={sha} branch={branch}")
-    except Exception as exc:
-        print(f"{gate}_FAIL_NOTIFY_ERROR {type(exc).__name__}")
 
 def line_group(name):
     for n, g in LINE_TO_GROUP.items():
@@ -387,6 +371,7 @@ def main():
                     print(f"ALIGNMENT_FAIL_NOTIFIED branch={name}")
                 except Exception as exc:
                     print(f"ALIGNMENT_FAIL_NOTIFY_ERROR {type(exc).__name__}")
+                    raise
                 continue
 
         api(
@@ -402,25 +387,15 @@ def main():
     print(f"NEW_DISPATCHES={dispatched}")
     print(f"RETRIES_ACCEPTED={retried}")
     print(f"EXTRA_GATE_DISPATCHES={extra}")
-    
-    # Scan recent FAIL runs and emit binding notifications
-    for gate, wf, title_re in (
-        ("BUILD", WORKFLOW_R3, RUN_RE_R3),
-        ("SAN", WORKFLOW_SAN, RUN_RE_SAN),
-        ("PERF", WORKFLOW_PERF, RUN_RE_PERF),
-    ):
-        for run in pages(f"/repos/{DEST}/actions/workflows/{wf}/runs", dest_token, 2):
-            if run.get("conclusion") != "failure":
-                continue
-            m = title_re.fullmatch(run.get("display_title", ""))
-            if not m:
-                continue
-            sha = m.group(1)
-            # Find owning branch
-            branch = next((b["name"] for b in branches if b["commit"]["sha"] == sha), "unknown")
-            if not branch.startswith("line/"):
-                continue
-            notify_gate_fail(dest_token, gate, sha, branch, run.get("id"), f"{gate} gate failed")
+
+    # FC010: guaranteed failure reporting for every non-success certification run
+    # Covers BUILD/SAN/PERF, all failure conclusions, plan/ and ci/ branches, unknown SHAs.
+    # Raises on notification failure so the poller does not silently succeed.
+    try:
+        fc010_scan(dest_token, branches)
+    except Exception as exc:
+        print(f"FC010_FAILED {exc}", file=sys.stderr)
+        raise
 
     print("CERTIFICATION_STATUS=CHECK_INDIVIDUAL_RUNS")
 
