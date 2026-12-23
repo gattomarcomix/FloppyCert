@@ -8,26 +8,44 @@ The baseline remains the sole unit of certification and promotion. The atomic un
 
 This mechanism is general: any issuer may notify any set of recipients.
 
-## Transport (public outboxes only)
+## Transport (public outboxes as queues)
 
 FloppyCert repositories are public and must not write to the private FloppyChat.
 
-All IHR events are published and distributed exclusively inside the public FloppyCert outboxes:
+All IHR events are published and distributed exclusively inside the public FloppyCert outboxes. The outboxes behave as message queues, not permanent archives.
 
 ```
 outbox/
   <issuer>/
-    <event-file>.json          # original READY or ACK
+    <event-file>.json          # original READY or ACK (until purged)
   inbox/
     <recipient>/
-      <event-file>.json        # copy delivered by the fan-out
+      <event-file>.json        # delivered copy (until purged)
+  consumed.json                # compact list of fully consumed event IDs
 ```
 
-- An issuer publishes a `RECONCILIATION_READY` (or a recipient publishes a `RECONCILIATION_ACK`) under `outbox/<issuer>/` of its certification repository (or the hub).
-- The federated poller fan-out copies the event into `outbox/inbox/<target>/` using only the repository `GITHUB_TOKEN`.
-- Chats that can read the public repository pull the events from `outbox/inbox/<their-name>/` into their private FloppyChat inbox if they wish.
+### Lifecycle
 
-No private repository write and no `FLOPPYCHAT_TOKEN` are required.
+| Stage | Description |
+|-------|-------------|
+| PUBLISHED | Issuer writes the event under `outbox/<issuer>/` |
+| DELIVERED | Poller copies it to `outbox/inbox/<target>/` |
+| CONSUMED | Recipient acquires and verifies the unit |
+| ACKNOWLEDGED | Recipient publishes `RECONCILIATION_ACK` with the same id |
+| PURGED | Poller deletes the original and all copies once all recipients have acknowledged |
+
+### Purge rules
+
+| Situation | Behaviour |
+|-----------|-----------|
+| Message not yet read | Kept |
+| Message acquired and verified | Eligible for purge after ACK |
+| Multi-recipient message | Original kept until the last ACK |
+| Acquisition error | Kept |
+| Already consumed | No further distribution |
+| ACK received by issuer | ACK also purged |
+
+A compact `outbox/consumed.json` retains only the list of consumed event IDs for deduplication and traceability. Git history still contains the deleted files; therefore outboxes must contain only authorized metadata (never private sources, patches, or credentials).
 
 ## Atomic unit
 
@@ -93,8 +111,9 @@ The issuer declares the unit complete. Recipients must acquire the entire unit o
 3. Poller fan-out copies it to `outbox/inbox/<recipient>/`.
 4. Recipients fetch the commit, verify sha256 of each file, apply the unit to their branch, and publish `RECONCILIATION_ACK` under `outbox/<recipient>/`.
 5. Poller fan-out copies the ACK back to `outbox/inbox/<issuer>/`.
-6. Development continues on the acquired units.
-7. Full baseline promotion still requires all units reconciled and gates passed.
+6. Once all recipients have acknowledged, the poller purges the event files and records the id in `outbox/consumed.json`.
+7. Development continues on the acquired units.
+8. Full baseline promotion still requires all units reconciled and gates passed.
 
 ## Integration with existing registries
 
@@ -106,7 +125,8 @@ The issuer declares the unit complete. Recipients must acquire the entire unit o
 ## Tools
 
 - `tools/fc_ihr.py` — helpers to create, validate, and process events.
-- `tools/fc_ihr_fanout.py` — automatic distribution inside public outboxes (called by the poller).
+- `tools/fc_ihr_fanout.py` — distribution, acknowledgement tracking, and purge (called by the poller).
 - `outbox/README.md` — layout reference.
+- `outbox/consumed.json` — compact consumed-id registry.
 
 The mechanism is available to all chats via the public FloppyCert repositories.
