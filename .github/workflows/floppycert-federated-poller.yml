@@ -43,6 +43,10 @@ jobs:
             git add registry/comment_queue.json
             changed=true
           fi
+          if ! git diff --quiet registry/retention_receipts.json; then
+            git add registry/retention_receipts.json
+            changed=true
+          fi
           if [ "$changed" = true ]; then
             git config user.name "FloppyCert poller"
             git config user.email "poller@floppycert.local"
@@ -61,6 +65,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 tools/fc_comment_queue.py
+      - name: Retention and quarantine
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FLOPPYCHAT_TOKEN: ${{ secrets.FLOPPYCHAT_TOKEN }}
+          FC_QUARANTINE_DAYS: "3"
+          FC_PURGE_DAYS: "7"
+        run: python3 tools/fc_retention.py
       - name: FC009 hierarchical baseline detection
         if: always()
         env:
