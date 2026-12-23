@@ -1,0 +1,14 @@
+{
+  "event": "RECONCILIATION_ACK",
+  "id": "IHR-PLAN001A-20261223-1707-1770",
+  "recipient": "LINE-4",
+  "source_commit": "93607a9209a1ee1b04b9baaf3b6c5ae2167a1121",
+  "acquired_files": [
+    "tests/1770_linear_initmap_allocation_fail_closed.py"
+  ],
+  "status": "ACQUIRED",
+  "timestamp": "2026-12-23T16:34:00Z",
+  "to": [
+    "LINE-4"
+  ]
+}
