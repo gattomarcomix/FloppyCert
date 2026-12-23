@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""FC011 Public Remote Execution — fully automated cycle.
+"""FC011 Public Remote Execution.
 
 submit  → PENDING in registry
-process → RUNNING + public outbox receipt (no private source)
+process → does NOT claim RUNNING without a run_id
 receipt → terminal state + public outbox update
 
-Fail-closed. No request ends without a persistent public receipt.
+CERT reuses the existing SHA-pinned FC008 path.
+DEV_TEST stays PENDING with classification DISPATCH_REQUIRED until a public runner accepts it.
+Fail-closed. No false RUNNING. No private source published.
 """
 import argparse
 import json
@@ -54,7 +56,6 @@ def save(data, token):
     api("PUT", f"/repos/{repo()}/contents/{REGISTRY}", token, body)
 
 def publish_receipt(token, record):
-    """Public metadata only. No source, no secret, no reserved artifact."""
     name = f"outbox/{now().replace(':','').replace('-','')}-FC011-{record.get('id')}.json"
     payload = {
         "event": "FC011_RECEIPT",
@@ -121,17 +122,27 @@ def receipt(args, token):
     return 0
 
 def process(args, token):
+    """Do not claim RUNNING without a run_id."""
     data = load()
     pending = [r for r in data.get("requests") or [] if r.get("state") == "PENDING"]
     print(f"FC011_PENDING={len(pending)}")
+    changed = False
     for r in pending:
-        r["state"] = "RUNNING"
-        r["updated_at"] = now()
-        r["classification"] = "ACCEPTED"
-        path = publish_receipt(token, r)
-        print(json.dumps({"event": "FC011_ACCEPTED", "id": r.get("id"), "service": r.get("service"), "sha": r.get("sha"), "group": r.get("group"), "receipt": path}))
+        if r.get("service") == "CERT":
+            r["classification"] = "USE_FC008"
+            r["updated_at"] = now()
+            path = publish_receipt(token, r)
+            print(json.dumps({"event": "FC011_CERT_USE_FC008", "id": r.get("id"), "sha": r.get("sha"), "receipt": path}))
+            changed = True
+        else:
+            r["classification"] = "DISPATCH_REQUIRED"
+            r["updated_at"] = now()
+            path = publish_receipt(token, r)
+            print(json.dumps({"event": "FC011_DISPATCH_REQUIRED", "id": r.get("id"), "sha": r.get("sha"), "receipt": path}))
+            changed = True
+        # State stays PENDING until a run_id exists. receipt() is the only path to RUNNING/PASS/FAIL.
     data["updated_at"] = now()
-    if pending:
+    if changed:
         save(data, token)
     print("FC011_PROCESS_DONE")
     return 0
