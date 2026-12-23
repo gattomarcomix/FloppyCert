@@ -47,16 +47,11 @@ jobs:
           else
             echo "No registry changes"
           fi
-      - name: IHR automatic fan-out
+      - name: IHR automatic fan-out (public FloppyCert outboxes only)
         if: always()
         env:
-          FLOPPYCHAT_TOKEN: ${{ secrets.FLOPPYCHAT_TOKEN }}
-        run: |
-          if [ -z "$FLOPPYCHAT_TOKEN" ]; then
-            echo "IHR_FANOUT_ERROR: FLOPPYCHAT_TOKEN secret is empty or not configured"
-            exit 2
-          fi
-          python3 tools/fc_ihr_fanout.py
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/fc_ihr_fanout.py
       - name: FC009 hierarchical baseline detection
         if: always()
         env:
