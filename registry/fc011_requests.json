@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-23T20:35:00Z",
+  "services": [
+    "DEV_TEST",
+    "CERT"
+  ],
+  "states": [
+    "PENDING",
+    "RUNNING",
+    "PASS",
+    "FAIL",
+    "INFRA_FAIL",
+    "CANCELLED"
+  ],
+  "workers": {
+    "A": "gattomarcomix/FloppyCert-A",
+    "B": "gattomarcomix/FloppyCert-B",
+    "C": "gattomarcomix/FloppyCert-C"
+  },
+  "requests": []
+}
