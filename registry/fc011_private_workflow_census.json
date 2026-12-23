@@ -1,7 +1,16 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-23T20:44:00Z",
+  "updated_at": "2026-12-23T22:47:00Z",
   "status": "OPEN",
   "rule": "No new test may be commissioned to private FloppyC runners. Existing private workflows must be censused, classified and transferred. No necessary test is eliminated during migration.",
-  "entries": []
+  "entries": [
+    {
+      "path": ".github/workflows/floppycert-federated-dispatch.yml",
+      "repository": "gattomarcomix/FloppyC",
+      "classification": "DISPATCH",
+      "public_equivalent": "FloppyCert floppycert-federated-poller.yml",
+      "status": "TRANSFER_PENDING",
+      "notes": "Private dispatch workflow. New tests must use the public poller. Disable only after equivalence is verified."
+    }
+  ]
 }
