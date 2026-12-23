@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-23T22:47:00Z",
+  "updated_at": "2026-12-23T22:52:00Z",
   "verified_against": "gattomarcomix/FloppyC branches",
   "reserved": [
     "main",
@@ -96,6 +96,22 @@
       "authorized_branches": [
         "plan/001-d-certification"
       ]
+    },
+    {
+      "actor": "PLAN-002.B",
+      "repository": "gattomarcomix/FloppyC",
+      "authorized_branches": [
+        "ci/group-b-platform-native"
+      ],
+      "notes": "No plan/002.B branch exists. Verified group branch."
+    },
+    {
+      "actor": "PLAN-002.C",
+      "repository": "gattomarcomix/FloppyC",
+      "authorized_branches": [
+        "ci/group-c-abi-ffi"
+      ],
+      "notes": "No plan/002.C branch exists. Verified group branch."
     },
     {
       "actor": "FloppyCert-poller",
