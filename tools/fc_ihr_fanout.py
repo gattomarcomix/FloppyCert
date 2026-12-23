@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Automatic fan-out of IHR RECONCILIATION_READY events.
+"""Automatic bidirectional fan-out of IHR events.
 
-Scans FloppyChat outboxes for new READY manifests and copies them
-into the inboxes of the declared recipients. Idempotent.
+Scans FloppyChat outboxes for RECONCILIATION_READY and RECONCILIATION_ACK
+and delivers them to the appropriate counterpart (recipients or issuer).
+Idempotent. Requires FLOPPYCHAT_TOKEN. Fails loudly on access or delivery errors.
 """
 import json
 import os
+import sys
 import urllib.error
 import urllib.request
 
@@ -31,20 +33,30 @@ def api(method, url, token, body=None):
             raw = resp.read()
             return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as exc:
-        if exc.code == 404:
-            return None
+        # Do not swallow 404: distinguish missing from inaccessible
         raise RuntimeError(f"GitHub API {method} {url}: HTTP {exc.code}") from exc
 
 
 def list_dir(token, path):
-    result = api("GET", f"/repos/{CHAT}/contents/{path}", token)
+    try:
+        result = api("GET", f"/repos/{CHAT}/contents/{path}", token)
+    except RuntimeError as exc:
+        if "HTTP 404" in str(exc):
+            return []  # directory truly absent
+        raise
     if not isinstance(result, list):
-        return []
+        raise RuntimeError(f"IHR_FANOUT unexpected response for {path}")
     return [item for item in result if item.get("type") == "file" and item["name"].endswith(".json")]
 
 
 def file_exists(token, path):
-    return api("GET", f"/repos/{CHAT}/contents/{path}", token) is not None
+    try:
+        api("GET", f"/repos/{CHAT}/contents/{path}", token)
+        return True
+    except RuntimeError as exc:
+        if "HTTP 404" in str(exc):
+            return False
+        raise
 
 
 def get_json(token, path):
@@ -60,20 +72,32 @@ def put_file(token, path, content, message):
         "message": message,
         "content": __import__("base64").b64encode(content.encode("utf-8")).decode("ascii"),
     }
-    existing = api("GET", f"/repos/{CHAT}/contents/{path}", token)
-    if existing and "sha" in existing:
-        body["sha"] = existing["sha"]
+    try:
+        existing = api("GET", f"/repos/{CHAT}/contents/{path}", token)
+        if existing and "sha" in existing:
+            body["sha"] = existing["sha"]
+    except RuntimeError as exc:
+        if "HTTP 404" not in str(exc):
+            raise
     api("PUT", f"/repos/{CHAT}/contents/{path}", token, body)
 
 
 def fanout(token):
-    """Scan outboxes and fan READY events to recipient inboxes. Returns number of copies made."""
+    """Scan outboxes and fan READY to recipients and ACK back to issuer.
+
+    Returns number of copies made. Raises on access or delivery failure.
+    """
     copies = 0
-    # Discover outbox directories (outbox/LINE-N or outbox/PLAN-...)
-    root = api("GET", f"/repos/{CHAT}/contents/outbox", token)
+    try:
+        root = api("GET", f"/repos/{CHAT}/contents/outbox", token)
+    except RuntimeError as exc:
+        if "HTTP 404" in str(exc):
+            print("IHR_FANOUT no outbox directory (absent)")
+            return 0
+        raise RuntimeError(f"IHR_FANOUT cannot access outbox: {exc}") from exc
+
     if not isinstance(root, list):
-        print("IHR_FANOUT no outbox directory")
-        return 0
+        raise RuntimeError("IHR_FANOUT outbox response is not a directory listing")
 
     for entry in root:
         if entry.get("type") != "dir":
@@ -83,33 +107,67 @@ def fanout(token):
             path = item["path"]
             try:
                 event = get_json(token, path)
-            except Exception:
+            except Exception as exc:
+                raise RuntimeError(f"IHR_FANOUT failed to read {path}: {exc}") from exc
+            if not event:
                 continue
-            if not event or event.get("event") != "RECONCILIATION_READY":
-                continue
-            recipients = event.get("recipients") or []
+
+            kind = event.get("event")
             event_id = event.get("id", item["name"])
-            for recip in recipients:
-                dest = f"inbox/{recip}/{item['name']}"
+
+            if kind == "RECONCILIATION_READY":
+                recipients = event.get("recipients") or []
+                for recip in recipients:
+                    dest = f"inbox/{recip}/{item['name']}"
+                    if file_exists(token, dest):
+                        continue
+                    copy = dict(event)
+                    copy["to"] = [recip]
+                    put_file(
+                        token,
+                        dest,
+                        json.dumps(copy, indent=2) + "\n",
+                        f"IHR: fan-out RECONCILIATION_READY {event_id} to {recip}",
+                    )
+                    print(f"IHR_FANOUT_COPIED {path} -> {dest}")
+                    copies += 1
+
+            elif kind == "RECONCILIATION_ACK":
+                # Deliver ACK back to the original issuer
+                issuer = event.get("issuer") or event.get("from")
+                if not issuer:
+                    # Try to infer from path outbox/<issuer>/...
+                    parts = path.split("/")
+                    if len(parts) >= 2:
+                        issuer = parts[1]
+                if not issuer:
+                    print(f"IHR_FANOUT_ACK_NO_ISSUER {path}")
+                    continue
+                dest = f"inbox/{issuer}/{item['name']}"
                 if file_exists(token, dest):
                     continue
-                # Normalize the copy for the recipient inbox
                 copy = dict(event)
-                copy["to"] = [recip]
+                copy["to"] = [issuer]
                 put_file(
                     token,
                     dest,
                     json.dumps(copy, indent=2) + "\n",
-                    f"IHR: fan-out RECONCILIATION_READY {event_id} to {recip}",
+                    f"IHR: fan-out RECONCILIATION_ACK {event_id} to {issuer}",
                 )
-                print(f"IHR_FANOUT_COPIED {path} -> {dest}")
+                print(f"IHR_FANOUT_ACK_COPIED {path} -> {dest}")
                 copies += 1
+
     print(f"IHR_FANOUT_COPIES={copies}")
     return copies
 
 
 if __name__ == "__main__":
-    token = os.environ.get("FLOPPYCHAT_TOKEN") or os.environ.get("GITHUB_TOKEN", "")
+    token = os.environ.get("FLOPPYCHAT_TOKEN", "").strip()
     if not token:
-        raise SystemExit("no token")
-    fanout(token)
+        print("IHR_FANOUT_ERROR: FLOPPYCHAT_TOKEN is required and was empty", file=sys.stderr)
+        sys.exit(2)
+    try:
+        fanout(token)
+    except Exception as exc:
+        print(f"IHR_FANOUT_FAILED: {exc}", file=sys.stderr)
+        sys.exit(1)
