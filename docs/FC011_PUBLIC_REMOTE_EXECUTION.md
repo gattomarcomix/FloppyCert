@@ -3,7 +3,7 @@
 Date: 2026-12-23
 Authority: LINE 0
 Applicability: all LINEs, PLANs, integration chats and FloppyCert infrastructure.
-References: Rev.2, FCP v1.10, FC008, FC010, GATE_APPLICABILITY, IHR.
+References: Rev.2, FCP v1.11, FC008, FC010, GATE_APPLICABILITY, IHR.
 Priority: P0 — enabling infrastructure for development.
 
 ## 1. Binding architectural principle
@@ -70,6 +70,8 @@ States: PENDING, RUNNING, PASS, FAIL, INFRA_FAIL, CANCELLED.
 
 No request ends without a persistent receipt. FC010 covers failures including those before steps start.
 
+`process` must not move a request to RUNNING unless a run_id exists. CERT stays PENDING with classification USE_FC008. DEV_TEST stays PENDING with classification DISPATCH_REQUIRED until a public runner accepts it. `receipt` is the only path to RUNNING, PASS, FAIL, INFRA_FAIL or CANCELLED.
+
 ## 7. Elimination of private-runner dependence
 
 New tests must not be commissioned to private FloppyC runners.
@@ -99,6 +101,7 @@ FC011 is operational when an Instant chat commissions a single remote test, the 
 ## 11. Implementation status
 
 - Canonical directive: this file
+- Normative reference: FCP v1.11 section 12
 - Request registry: `registry/fc011_requests.json` (hub and each worker)
 - Helper: `tools/fc011_remote_exec.py` (submit, receipt, process)
 - Poller step: processes pending requests and records receipts
@@ -107,4 +110,4 @@ FC011 is operational when an Instant chat commissions a single remote test, the 
 - Conformity: LINE 7
 - Distribution: FloppyChat broadcast
 
-Current boundary: the request/receipt path is complete. Actual runner dispatch reuses the existing protected SHA-pinned execution path. Private workflow census and transfer remain an open operational task tracked under FC011.
+Current boundary: the request/receipt path is complete. process does not claim RUNNING without a run_id. CERT uses the existing SHA-pinned FC008 path. DEV_TEST dispatch is not yet operational and stays DISPATCH_REQUIRED. Private workflow census and transfer remain open under FC011.
