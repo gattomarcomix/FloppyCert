@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "IHR Events",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": ["event", "id", "issuer", "recipients", "source_commit", "files", "status", "baseline_promoted", "certification", "timestamp"],
+      "properties": {
+        "event": {"const": "RECONCILIATION_READY"},
+        "id": {"type": "string"},
+        "issuer": {"type": "string"},
+        "recipients": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+        "source_commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["path", "sha256"],
+            "properties": {
+              "path": {"type": "string"},
+              "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+            }
+          }
+        },
+        "status": {"const": "RECONCILED"},
+        "baseline_promoted": {"type": "boolean"},
+        "certification": {"enum": ["PENDING", "PASS", "FAIL"]},
+        "timestamp": {"type": "string", "format": "date-time"}
+      }
+    },
+    {
+      "type": "object",
+      "required": ["event", "id", "recipient", "source_commit", "acquired_files", "status", "timestamp"],
+      "properties": {
+        "event": {"const": "RECONCILIATION_ACK"},
+        "id": {"type": "string"},
+        "recipient": {"type": "string"},
+        "source_commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "acquired_files": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+        "status": {"const": "ACQUIRED"},
+        "timestamp": {"type": "string", "format": "date-time"}
+      }
+    }
+  ]
+}
