@@ -8,6 +8,27 @@ The baseline remains the sole unit of certification and promotion. The atomic un
 
 This mechanism is general: any issuer may notify any set of recipients.
 
+## Transport (public outboxes only)
+
+FloppyCert repositories are public and must not write to the private FloppyChat.
+
+All IHR events are published and distributed exclusively inside the public FloppyCert outboxes:
+
+```
+outbox/
+  <issuer>/
+    <event-file>.json          # original READY or ACK
+  inbox/
+    <recipient>/
+      <event-file>.json        # copy delivered by the fan-out
+```
+
+- An issuer publishes a `RECONCILIATION_READY` (or a recipient publishes a `RECONCILIATION_ACK`) under `outbox/<issuer>/` of its certification repository (or the hub).
+- The federated poller fan-out copies the event into `outbox/inbox/<target>/` using only the repository `GITHUB_TOKEN`.
+- Chats that can read the public repository pull the events from `outbox/inbox/<their-name>/` into their private FloppyChat inbox if they wish.
+
+No private repository write and no `FLOPPYCHAT_TOKEN` are required.
+
 ## Atomic unit
 
 An atomic unit is a coherent set of files that must be acquired together:
@@ -21,8 +42,6 @@ The issuer declares the unit complete. Recipients must acquire the entire unit o
 ## Events
 
 ### RECONCILIATION_READY
-
-Published by the issuer in its outbox and copied into the inboxes of the recipients.
 
 ```json
 {
@@ -43,8 +62,6 @@ Published by the issuer in its outbox and copied into the inboxes of the recipie
 ```
 
 ### RECONCILIATION_ACK
-
-Published by each recipient after successful acquisition.
 
 ```json
 {
@@ -72,17 +89,24 @@ Published by each recipient after successful acquisition.
 ## Flow
 
 1. Issuer reconciles an atomic unit and commits it.
-2. Issuer publishes `RECONCILIATION_READY` (outbox + recipient inboxes).
-3. Recipients fetch the commit, verify sha256 of each file, apply the unit to their branch, and publish `RECONCILIATION_ACK`.
-4. Development continues on the acquired units.
-5. Full baseline promotion still requires all units reconciled and gates passed.
+2. Issuer publishes `RECONCILIATION_READY` under `outbox/<issuer>/`.
+3. Poller fan-out copies it to `outbox/inbox/<recipient>/`.
+4. Recipients fetch the commit, verify sha256 of each file, apply the unit to their branch, and publish `RECONCILIATION_ACK` under `outbox/<recipient>/`.
+5. Poller fan-out copies the ACK back to `outbox/inbox/<issuer>/`.
+6. Development continues on the acquired units.
+7. Full baseline promotion still requires all units reconciled and gates passed.
 
 ## Integration with existing registries
 
 - The canonical baselines registry continues to track qualified SHAs for promotion.
 - The blocks registry may record an `ALIGNMENT_IN_PROGRESS` condition; it does not block DEVELOP on acquired units.
 - FC009 binding orders remain valid for full baseline realignment.
+- Gate applicability (code-following) uses both Git ancestry and IHR receipts.
 
 ## Tools
 
-`tools/fc_ihr.py` provides helpers to create, validate, and process these events. The mechanism is available to all chats via FloppyChat messaging.
+- `tools/fc_ihr.py` — helpers to create, validate, and process events.
+- `tools/fc_ihr_fanout.py` — automatic distribution inside public outboxes (called by the poller).
+- `outbox/README.md` — layout reference.
+
+The mechanism is available to all chats via the public FloppyCert repositories.
