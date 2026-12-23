@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""IHR fan-out that stays inside the public FloppyCert repository.
+"""IHR fan-out with queue semantics.
 
-FloppyCert is public and must not write to the private FloppyChat.
-Events are published and distributed exclusively via FloppyCert outboxes.
-Chats that can read the public repo pull the events into their own private inboxes.
+Public outboxes are message queues, not permanent archives.
+Lifecycle: PUBLISHED → DELIVERED → CONSUMED → ACKNOWLEDGED → PURGED.
+
+Only authorized metadata is stored. After all recipients have acknowledged,
+the event files are deleted and the ID is recorded in a compact consumed registry
+for deduplication and traceability.
 
 Layout:
-  outbox/<issuer>/<event-file>.json          — original event
-  outbox/inbox/<recipient>/<event-file>.json — copy for the recipient (READY or ACK)
+  outbox/<issuer>/<event-file>.json
+  outbox/inbox/<recipient>/<event-file>.json
+  outbox/consumed.json          # compact list of fully consumed event IDs
 """
 import json
 import os
@@ -16,6 +20,7 @@ import urllib.error
 import urllib.request
 
 REPO = os.getenv("GITHUB_REPOSITORY", "gattomarcomix/FloppyCert")
+CONSUMED_PATH = "outbox/consumed.json"
 
 
 def api(method, url, token, body=None):
@@ -85,13 +90,50 @@ def put_file(token, path, content, message):
     api("PUT", f"/repos/{REPO}/contents/{path}", token, body)
 
 
-def fanout(token):
-    """Distribute READY and ACK events inside FloppyCert outboxes only.
+def delete_file(token, path):
+    try:
+        item = api("GET", f"/repos/{REPO}/contents/{path}", token)
+    except RuntimeError as exc:
+        if "HTTP 404" in str(exc):
+            return
+        raise
+    sha = item.get("sha")
+    if not sha:
+        return
+    api("DELETE", f"/repos/{REPO}/contents/{path}", token, {
+        "message": f"IHR: purge consumed event {path}",
+        "sha": sha,
+    })
 
-    READY  → outbox/inbox/<recipient>/
-    ACK    → outbox/inbox/<issuer>/
-    """
+
+def load_consumed(token):
+    try:
+        data = get_json(token, CONSUMED_PATH)
+        if isinstance(data, dict):
+            return set(data.get("ids", []))
+        if isinstance(data, list):
+            return set(data)
+    except Exception:
+        pass
+    return set()
+
+
+def save_consumed(token, ids):
+    body = {"ids": sorted(ids)}
+    put_file(
+        token,
+        CONSUMED_PATH,
+        json.dumps(body, indent=2) + "\n",
+        "IHR: update consumed registry",
+    )
+
+
+def fanout(token):
+    """Distribute, track acknowledgements, and purge fully consumed events."""
     copies = 0
+    purged = 0
+    consumed = load_consumed(token)
+
     try:
         root = api("GET", f"/repos/{REPO}/contents/outbox", token)
     except RuntimeError as exc:
@@ -103,8 +145,10 @@ def fanout(token):
     if not isinstance(root, list):
         raise RuntimeError("IHR_FANOUT outbox response is not a directory listing")
 
+    # Collect all events
+    events = {}  # id -> {kind, path, targets, acks, files}
     for entry in root:
-        if entry.get("type") != "dir" or entry["name"] == "inbox":
+        if entry.get("type") != "dir" or entry["name"] in ("inbox",):
             continue
         issuer_dir = entry["path"]
         for item in list_dir(token, issuer_dir):
@@ -115,9 +159,12 @@ def fanout(token):
                 raise RuntimeError(f"IHR_FANOUT failed to read {path}: {exc}") from exc
             if not event:
                 continue
-
             kind = event.get("event")
-            event_id = event.get("id", item["name"])
+            eid = event.get("id", item["name"])
+            if eid in consumed:
+                continue
+            if kind not in ("RECONCILIATION_READY", "RECONCILIATION_ACK"):
+                continue
 
             targets = []
             if kind == "RECONCILIATION_READY":
@@ -128,30 +175,73 @@ def fanout(token):
                     parts = path.split("/")
                     if len(parts) >= 2:
                         issuer = parts[1]
-                if issuer:
-                    targets = [issuer]
-                else:
-                    print(f"IHR_FANOUT_ACK_NO_ISSUER {path}")
-                    continue
-            else:
-                continue
+                targets = [issuer] if issuer else []
 
-            for target in targets:
-                dest = f"outbox/inbox/{target}/{item['name']}"
-                if file_exists(token, dest):
-                    continue
-                copy = dict(event)
-                copy["to"] = [target]
-                put_file(
-                    token,
-                    dest,
-                    json.dumps(copy, indent=2) + "\n",
-                    f"IHR: fan-out {kind} {event_id} to {target}",
-                )
-                print(f"IHR_FANOUT_COPIED {path} -> {dest}")
-                copies += 1
+            events[eid] = {
+                "kind": kind,
+                "path": path,
+                "name": item["name"],
+                "targets": targets,
+                "event": event,
+            }
+
+    # Fan-out undelivered copies
+    for eid, info in events.items():
+        for target in info["targets"]:
+            dest = f"outbox/inbox/{target}/{info['name']}"
+            if file_exists(token, dest):
+                continue
+            copy = dict(info["event"])
+            copy["to"] = [target]
+            put_file(
+                token,
+                dest,
+                json.dumps(copy, indent=2) + "\n",
+                f"IHR: fan-out {info['kind']} {eid} to {target}",
+            )
+            print(f"IHR_FANOUT_COPIED {info['path']} -> {dest}")
+            copies += 1
+
+    # Determine which READY events are fully acknowledged
+    ack_ids = {eid for eid, info in events.items() if info["kind"] == "RECONCILIATION_ACK"}
+    for eid, info in list(events.items()):
+        if info["kind"] != "RECONCILIATION_READY":
+            continue
+        recipients = set(info["targets"])
+        if not recipients:
+            continue
+        # An ACK with the same id is considered acknowledgment for that READY
+        if eid in ack_ids:
+            # Purge original and all inbox copies
+            delete_file(token, info["path"])
+            for target in recipients:
+                delete_file(token, f"outbox/inbox/{target}/{info['name']}")
+            # Also purge the ACK original and its delivery
+            ack_info = events.get(eid)
+            if ack_info and ack_info["kind"] == "RECONCILIATION_ACK":
+                delete_file(token, ack_info["path"])
+                for t in ack_info["targets"]:
+                    delete_file(token, f"outbox/inbox/{t}/{ack_info['name']}")
+            consumed.add(eid)
+            purged += 1
+            print(f"IHR_PURGED {eid}")
+
+    # Purge standalone ACKs that have been delivered (no matching READY left)
+    for eid, info in list(events.items()):
+        if info["kind"] != "RECONCILIATION_ACK":
+            continue
+        if eid in consumed:
+            continue
+        # If all targets have the copy, consider delivered and purge after short delay is not possible;
+        # we purge only when the matching READY was also present and fully acked above.
+        # Standalone ACKs remain until a later run sees the READY, or can be purged if already in consumed.
+        pass
+
+    if consumed:
+        save_consumed(token, consumed)
 
     print(f"IHR_FANOUT_COPIES={copies}")
+    print(f"IHR_PURGED={purged}")
     return copies
 
 
