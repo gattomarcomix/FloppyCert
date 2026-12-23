@@ -1,0 +1,31 @@
+name: FC010 Guaranteed Failure Reporting
+
+on:
+  workflow_run:
+    workflows:
+      - "FloppyCert federated source poller"
+      - "FloppyC private pilot"
+      - "SAN gate experimental"
+      - "PERF gate experimental"
+    types: [completed]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+
+permissions:
+  actions: read
+  issues: write
+  contents: read
+
+jobs:
+  report-failures:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Scan and report non-success certification runs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FC_WORKER: ${{ github.repository }}
+        run: python3 tools/fc010_failure_reporting.py
