@@ -50,9 +50,13 @@ jobs:
       - name: IHR automatic fan-out
         if: always()
         env:
-          GITHUB_TOKEN: ${{ github.token }}
           FLOPPYCHAT_TOKEN: ${{ secrets.FLOPPYCHAT_TOKEN }}
-        run: python3 tools/fc_ihr_fanout.py
+        run: |
+          if [ -z "$FLOPPYCHAT_TOKEN" ]; then
+            echo "IHR_FANOUT_ERROR: FLOPPYCHAT_TOKEN secret is empty or not configured"
+            exit 2
+          fi
+          python3 tools/fc_ihr_fanout.py
       - name: FC009 hierarchical baseline detection
         if: always()
         env:
