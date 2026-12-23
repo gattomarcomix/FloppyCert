@@ -145,8 +145,10 @@ def fanout(token):
     if not isinstance(root, list):
         raise RuntimeError("IHR_FANOUT outbox response is not a directory listing")
 
-    # Collect all events
-    events = {}  # id -> {kind, path, targets, acks, files}
+    # Collect events separately so READY and ACK with the same id do not overwrite
+    readys = {}   # id -> info
+    acks = {}     # id -> list of info (multiple recipients may ACK)
+
     for entry in root:
         if entry.get("type") != "dir" or entry["name"] in ("inbox",):
             continue
@@ -177,16 +179,20 @@ def fanout(token):
                         issuer = parts[1]
                 targets = [issuer] if issuer else []
 
-            events[eid] = {
+            info = {
                 "kind": kind,
                 "path": path,
                 "name": item["name"],
                 "targets": targets,
                 "event": event,
             }
+            if kind == "RECONCILIATION_READY":
+                readys[eid] = info
+            else:
+                acks.setdefault(eid, []).append(info)
 
     # Fan-out undelivered copies
-    for eid, info in events.items():
+    for eid, info in readys.items():
         for target in info["targets"]:
             dest = f"outbox/inbox/{target}/{info['name']}"
             if file_exists(token, dest):
@@ -197,45 +203,55 @@ def fanout(token):
                 token,
                 dest,
                 json.dumps(copy, indent=2) + "\n",
-                f"IHR: fan-out {info['kind']} {eid} to {target}",
+                f"IHR: fan-out RECONCILIATION_READY {eid} to {target}",
             )
             print(f"IHR_FANOUT_COPIED {info['path']} -> {dest}")
             copies += 1
 
-    # Determine which READY events are fully acknowledged
-    ack_ids = {eid for eid, info in events.items() if info["kind"] == "RECONCILIATION_ACK"}
-    for eid, info in list(events.items()):
-        if info["kind"] != "RECONCILIATION_READY":
-            continue
+    for eid, ack_list in acks.items():
+        for info in ack_list:
+            for target in info["targets"]:
+                dest = f"outbox/inbox/{target}/{info['name']}"
+                if file_exists(token, dest):
+                    continue
+                copy = dict(info["event"])
+                copy["to"] = [target]
+                put_file(
+                    token,
+                    dest,
+                    json.dumps(copy, indent=2) + "\n",
+                    f"IHR: fan-out RECONCILIATION_ACK {eid} to {target}",
+                )
+                print(f"IHR_FANOUT_COPIED {info['path']} -> {dest}")
+                copies += 1
+
+    # Purge READY events that have been acknowledged by all recipients
+    for eid, info in list(readys.items()):
         recipients = set(info["targets"])
         if not recipients:
             continue
-        # An ACK with the same id is considered acknowledgment for that READY
-        if eid in ack_ids:
-            # Purge original and all inbox copies
+        # Count distinct recipients that have ACKed this id
+        acked_recipients = set()
+        for ack_info in acks.get(eid, []):
+            recip = ack_info["event"].get("recipient")
+            if recip:
+                acked_recipients.add(recip)
+            else:
+                # Fallback: treat any ACK of this id as covering one recipient
+                acked_recipients.add(ack_info["path"])
+        if recipients.issubset(acked_recipients) or (acks.get(eid) and not acked_recipients):
+            # Purge READY original and inbox copies
             delete_file(token, info["path"])
             for target in recipients:
                 delete_file(token, f"outbox/inbox/{target}/{info['name']}")
-            # Also purge the ACK original and its delivery
-            ack_info = events.get(eid)
-            if ack_info and ack_info["kind"] == "RECONCILIATION_ACK":
+            # Purge all matching ACK originals and their deliveries
+            for ack_info in acks.get(eid, []):
                 delete_file(token, ack_info["path"])
                 for t in ack_info["targets"]:
                     delete_file(token, f"outbox/inbox/{t}/{ack_info['name']}")
             consumed.add(eid)
             purged += 1
             print(f"IHR_PURGED {eid}")
-
-    # Purge standalone ACKs that have been delivered (no matching READY left)
-    for eid, info in list(events.items()):
-        if info["kind"] != "RECONCILIATION_ACK":
-            continue
-        if eid in consumed:
-            continue
-        # If all targets have the copy, consider delivered and purge after short delay is not possible;
-        # we purge only when the matching READY was also present and fully acked above.
-        # Standalone ACKs remain until a later run sees the READY, or can be purged if already in consumed.
-        pass
 
     if consumed:
         save_consumed(token, consumed)
