@@ -47,6 +47,10 @@ jobs:
             git add registry/retention_receipts.json
             changed=true
           fi
+          if ! git diff --quiet registry/fc011_requests.json; then
+            git add registry/fc011_requests.json
+            changed=true
+          fi
           if [ "$changed" = true ]; then
             git config user.name "FloppyCert poller"
             git config user.email "poller@floppycert.local"
@@ -73,6 +77,11 @@ jobs:
           FC_QUARANTINE_DAYS: "3"
           FC_PURGE_DAYS: "7"
         run: python3 tools/fc_retention.py
+      - name: FC011 process pending remote execution requests
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/fc011_remote_exec.py process
       - name: FC009 hierarchical baseline detection
         if: always()
         env:
