@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-23T19:50:00Z",
+  "updated_at": "2026-12-23T20:18:00Z",
   "reserved": [
     "main",
     "integration",
@@ -108,6 +108,13 @@
         "main"
       ],
       "scope": "registry and outbox only"
+    },
+    {
+      "actor": "PLAN-001.C",
+      "repository": "gattomarcomix/FloppyC",
+      "authorized_branches": [
+        "plan/001-c-abi-ffi"
+      ]
     }
   ]
 }
