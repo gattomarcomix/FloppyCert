@@ -1,0 +1,23 @@
+{
+  "event": "RECONCILIATION_READY",
+  "id": "IHR-PLAN001A-20261223-D05BE-1770",
+  "issuer": "PLAN-001-A",
+  "recipients": [
+    "LINE-4",
+    "LINE-0"
+  ],
+  "source_commit": "d05be28959439c6b71c4aaa0c5069972c9cb87a1",
+  "files": [
+    {
+      "path": "tests/1770_linear_initmap_allocation_fail_closed.py",
+      "sha256": "6235bc92eab7cf492026e288a68a309ccb592c9be238a69bcb18d99a1bfaddfc"
+    }
+  ],
+  "status": "RECONCILED",
+  "baseline_promoted": false,
+  "certification": "PENDING",
+  "timestamp": "2026-12-23T16:41:00Z",
+  "to": [
+    "LINE-4"
+  ]
+}
