@@ -800,6 +800,66 @@
     "7999429755": {
       "body_preview": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: ab825ce48f23d798de5829ae6e1ff002b90e123f\napplicability: RECEIVED\naffecte",
       "archived_at": "2026-12-23T16:03:21Z"
+    },
+    "7999651749": {
+      "body_preview": "SAN_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 021fc6f3054b61f8c2571bc7f950732301335eed\napplicability: RECEIVED\naffected_",
+      "archived_at": "2026-12-23T16:10:01Z"
+    },
+    "7999655252": {
+      "body_preview": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: b4ab2da31a5b72b6c52ba8e27111c1a1145530b0\napplicability: RECEIVED\naffecte",
+      "archived_at": "2026-12-23T16:10:08Z"
+    },
+    "7999658813": {
+      "body_preview": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 3e972c9bb14ac729b4b13d91552734e0c7ec0a57\napplicability: RECEIVED\naffecte",
+      "archived_at": "2026-12-23T16:10:14Z"
+    },
+    "7999662351": {
+      "body_preview": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 3f8e4c06417bdc94e585963a3720914ae8e1aaac\napplicability: RECEIVED\naffecte",
+      "archived_at": "2026-12-23T16:10:21Z"
+    },
+    "7999666189": {
+      "body_preview": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 1a6bc02bc9d931032deed47c7b2a9136931e6582\napplicability: RECEIVED\naffecte",
+      "archived_at": "2026-12-23T16:10:28Z"
+    },
+    "7999669530": {
+      "body_preview": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: adcda9fc9163e9ee458a98fbcd033a0bc8e0fd97\napplicability: RECEIVED\naffecte",
+      "archived_at": "2026-12-23T16:10:34Z"
+    },
+    "7999673181": {
+      "body_preview": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: ae6929ccad6b75aa5774f42eb6e65f818ad5ba8b\napplicability: RECEIVED\naffecte",
+      "archived_at": "2026-12-23T16:10:40Z"
+    },
+    "7999676889": {
+      "body_preview": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 6b0d931bb0347659e69b0d9b190fa65a74e9dac9\napplicability: RECEIVED\naffecte",
+      "archived_at": "2026-12-23T16:10:47Z"
+    },
+    "7999680482": {
+      "body_preview": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 4a8078706bde559263cdb367e2fd9ecd47e01931\napplicability: RECEIVED\naffecte",
+      "archived_at": "2026-12-23T16:10:53Z"
+    },
+    "7999684895": {
+      "body_preview": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 5d8e89ab53b0e313883199e95585e04957d695df\napplicability: RECEIVED\naffecte",
+      "archived_at": "2026-12-23T16:11:01Z"
+    },
+    "7999688531": {
+      "body_preview": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 196ca5199e5e126a10dc25540191d826059954a9\napplicability: RECEIVED\naffecte",
+      "archived_at": "2026-12-23T16:11:08Z"
+    },
+    "7999692298": {
+      "body_preview": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 63d7070ef4fecabe8543ae98628bca92b7ae83bb\napplicability: RECEIVED\naffecte",
+      "archived_at": "2026-12-23T16:11:14Z"
+    },
+    "7999696028": {
+      "body_preview": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 1d9bd6d896730b720fa80d7a4c2ea5c287ec945b\napplicability: RECEIVED\naffecte",
+      "archived_at": "2026-12-23T16:11:21Z"
+    },
+    "7999706465": {
+      "body_preview": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: a4ec248d6af98d2120ab588935e24190f18dd83c\napplicability: RECEIVED\naffecte",
+      "archived_at": "2026-12-23T16:11:39Z"
+    },
+    "7999742536": {
+      "body_preview": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 42f874237405e8575b60311cdca77a39cf42506a\napplicability: RECEIVED\naffecte",
+      "archived_at": "2026-12-23T16:12:44Z"
     }
   },
   "consumed_ids": [
@@ -1002,6 +1062,21 @@
     "7999414748",
     "7999418686",
     "7999423382",
-    "7999429755"
+    "7999429755",
+    "7999651749",
+    "7999655252",
+    "7999658813",
+    "7999662351",
+    "7999666189",
+    "7999669530",
+    "7999673181",
+    "7999676889",
+    "7999680482",
+    "7999684895",
+    "7999688531",
+    "7999692298",
+    "7999696028",
+    "7999706465",
+    "7999742536"
   ]
 }
