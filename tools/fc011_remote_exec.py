@@ -1,14 +1,11 @@
 #!/usr/bin/env python3
-"""FC011 Public Remote Execution.
+"""FC011 Public Remote Execution — fully automated cycle.
 
-Commands:
-  submit  --id <id> --actor <chat> --sha <sha> --service DEV_TEST|CERT --test <id> --group A|B|C
-  receipt --id <id> --state PASS|FAIL|INFRA_FAIL|CANCELLED|RUNNING --run <run_id> --sha <sha>
-  process
+submit  → PENDING in registry
+process → RUNNING + public outbox receipt (no private source)
+receipt → terminal state + public outbox update
 
-process lists pending requests and records a persistent status. CERT reuses the existing
-SHA-pinned certification path. DEV_TEST is recorded for the competent worker.
-Fail-closed. No request ends without a receipt. No private source is published.
+Fail-closed. No request ends without a persistent public receipt.
 """
 import argparse
 import json
@@ -39,19 +36,49 @@ def api(method, url, token, body=None):
 def now():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
+def repo():
+    return os.getenv("GITHUB_REPOSITORY", "gattomarcomix/FloppyCert")
+
 def load():
     with open(REGISTRY, encoding="utf-8") as f:
         return json.load(f)
 
-def save(data, token, repo):
+def save(data, token):
     body = {"message": "chore: update FC011 request registry", "content": __import__("base64").b64encode((json.dumps(data, indent=2)+"\n").encode()).decode()}
     try:
-        existing = api("GET", f"/repos/{repo}/contents/{REGISTRY}", token)
+        existing = api("GET", f"/repos/{repo()}/contents/{REGISTRY}", token)
         if existing and "sha" in existing:
             body["sha"] = existing["sha"]
     except Exception:
         pass
-    api("PUT", f"/repos/{repo}/contents/{REGISTRY}", token, body)
+    api("PUT", f"/repos/{repo()}/contents/{REGISTRY}", token, body)
+
+def publish_receipt(token, record):
+    """Public metadata only. No source, no secret, no reserved artifact."""
+    name = f"outbox/{now().replace(':','').replace('-','')}-FC011-{record.get('id')}.json"
+    payload = {
+        "event": "FC011_RECEIPT",
+        "id": record.get("id"),
+        "actor": record.get("actor"),
+        "service": record.get("service"),
+        "sha": record.get("sha_executed") or record.get("sha"),
+        "group": record.get("group"),
+        "state": record.get("state"),
+        "run_id": record.get("run_id"),
+        "run_url": record.get("run_url"),
+        "exit_code": record.get("exit_code"),
+        "classification": record.get("classification"),
+        "timestamp": now(),
+    }
+    body = {"message": f"fc011: receipt {record.get('id')}", "content": __import__("base64").b64encode((json.dumps(payload, indent=2)+"\n").encode()).decode()}
+    try:
+        existing = api("GET", f"/repos/{repo()}/contents/{name}", token)
+        if existing and "sha" in existing:
+            body["sha"] = existing["sha"]
+    except Exception:
+        pass
+    api("PUT", f"/repos/{repo()}/contents/{name}", token, body)
+    return name
 
 def submit(args, token):
     if args.service not in SERVICES:
@@ -61,14 +88,13 @@ def submit(args, token):
         print("FC011_FAIL: exact SHA and test id required", file=sys.stderr)
         return 2
     data = load()
-    for r in data.get("requests") or []:
-        if r.get("id") == args.id:
-            print(f"FC011_FAIL: duplicate request id {args.id}", file=sys.stderr)
-            return 2
+    if any(r.get("id") == args.id for r in data.get("requests") or []):
+        print(f"FC011_FAIL: duplicate request id {args.id}", file=sys.stderr)
+        return 2
     record = {"id": args.id, "actor": args.actor, "repository": args.repo, "branch": args.branch, "sha": args.sha, "service": args.service, "test": args.test, "group": args.group, "timeout_s": args.timeout, "state": "PENDING", "created_at": now(), "run_id": None, "run_url": None, "exit_code": None, "classification": None}
     data.setdefault("requests", []).append(record)
     data["updated_at"] = now()
-    save(data, token, os.getenv("GITHUB_REPOSITORY", "gattomarcomix/FloppyCert"))
+    save(data, token)
     print(json.dumps({"status": "PENDING", "request": record}, indent=2))
     return 0
 
@@ -84,13 +110,14 @@ def receipt(args, token):
     found["state"] = args.state
     found["sha_executed"] = args.sha or found.get("sha")
     found["run_id"] = args.run
-    found["run_url"] = f"https://github.com/{os.getenv('GITHUB_REPOSITORY','gattomarcomix/FloppyCert')}/actions/runs/{args.run}" if args.run else None
+    found["run_url"] = f"https://github.com/{repo()}/actions/runs/{args.run}" if args.run else None
     found["exit_code"] = args.exit_code
     found["classification"] = args.classification
     found["updated_at"] = now()
     data["updated_at"] = now()
-    save(data, token, os.getenv("GITHUB_REPOSITORY", "gattomarcomix/FloppyCert"))
-    print(json.dumps({"status": args.state, "request": found}, indent=2))
+    save(data, token)
+    path = publish_receipt(token, found)
+    print(json.dumps({"status": args.state, "receipt": path, "request": found}, indent=2))
     return 0
 
 def process(args, token):
@@ -101,10 +128,11 @@ def process(args, token):
         r["state"] = "RUNNING"
         r["updated_at"] = now()
         r["classification"] = "ACCEPTED"
-        print(json.dumps({"event": "FC011_ACCEPTED", "id": r.get("id"), "service": r.get("service"), "sha": r.get("sha"), "group": r.get("group")}))
+        path = publish_receipt(token, r)
+        print(json.dumps({"event": "FC011_ACCEPTED", "id": r.get("id"), "service": r.get("service"), "sha": r.get("sha"), "group": r.get("group"), "receipt": path}))
     data["updated_at"] = now()
     if pending:
-        save(data, token, os.getenv("GITHUB_REPOSITORY", "gattomarcomix/FloppyCert"))
+        save(data, token)
     print("FC011_PROCESS_DONE")
     return 0
 
