@@ -1,4 +1,4 @@
-# FloppyCert — Federated Certification Protocol (FCP) v1.13
+# FloppyCert — Federated Certification Protocol (FCP) v1.14
 
 **Status:** Normative operating contract; implementation coverage is explicitly recorded below.  
 **Effective:** 2026-12-23.  
@@ -13,6 +13,22 @@
 - **LINE 7:** accountable federated coordination owner for cross-branch correction propagation, documentation, dependency tracking and handoffs; no authority to modify another owner's source, merge or promote.
 - **FloppyCert:** independent runner and evidence producer. It does not own source fixes.
 - **FloppyChat:** append-only notification channel; its messages do not automatically awaken chat sessions.
+
+
+## 1A. Foundational principle — Problem ownership and solution sharing (WUESTA)
+
+This principle governs how the federation handles defects, regressions and anomalies. It is normative.
+
+**Four operational rules:**
+
+1. **Whoever detects a problem solves it or delegates it downward.** Detection creates ownership. The detector does not hand the problem upward as a request for the superior to solve it.
+2. **Whoever has no competent subordinates solves it autonomously.** A leaf owner (LINE or PLAN with no further delegation path) must produce the fix itself.
+3. **Solutions propagate upward for integration and downward for acquisition and reuse.** A fix committed by an owner is offered to integrators (up) and made available to sibling branches (down) so the federation reuses it rather than re-implementing.
+4. **Horizontal communications serve collaboration, not transfer of responsibility.** Peer-to-peer messages may coordinate, share diagnostics or request intake of an existing fix. They do not move ownership.
+
+**Reporting remains mandatory.** Anomalies must be recorded (outbox, issue, evidence). Reporting is not a request to a superior to resolve the anomaly. The hierarchy distributes problems; the federation shares solutions.
+
+**Consequence:** A chat that receives a binding `{GATE}_FAIL` or detects a defect must either produce a corrective SHA or explicitly delegate to a competent subordinate. Escalating to LINE 0 or LINE 7 solely to have them solve the problem is a protocol violation unless no competent owner exists.
 
 ## 2. Canonical cycle
 
