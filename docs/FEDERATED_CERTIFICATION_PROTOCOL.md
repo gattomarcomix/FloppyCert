@@ -289,6 +289,8 @@ Census: `registry/fc011_private_workflow_census.json`
 No new test may be commissioned to private FloppyC runners.
 
 ## 10. Changelog
+- **v1.14 — 2026-12-24:** Foundational principle (WUESTA). Whoever detects a problem solves it or delegates downward. Leaf owners solve autonomously. Solutions propagate up for integration and down for reuse. Horizontal communication is collaboration, not ownership transfer. Reporting is mandatory but is not a request for a superior to solve the problem.
+
 
 
 ## 13. PERF method and deduplication (v1.12)
