@@ -20,6 +20,7 @@ PUSH_ALLOWED = {
     "public-evidence-artifact.yml",
     "public-evidence-test.yml",
     "public-sanitizer-smoke.yml",
+    "floppyc-perf-gate-experimental.yml",
 }
 MANUAL_ONLY = {
     "encrypted-multifile-prototype.yml",
@@ -28,9 +29,10 @@ MANUAL_ONLY = {
     "floppyc-scale-synthetic.yml",
     "independent-evidence-consumer.yml",
     "runner-diagnostic.yml",
+    "floppyc-san-gate-experimental.yml",
 }
 R3 = "floppyc-private-pilot.yml"
-SCHEDULE_DISPATCH = {f"floppycert-poller-sched-{i:02d}.yml" for i in range(12)} | {"floppycert-poller-sched-b.yml", "floppycert-poller-sched-c.yml", "floppycert-poller-sched-d.yml"}
+SCHEDULE_DISPATCH = {f"floppycert-poller-sched-{i:02d}.yml" for i in range(12)} | {"floppycert-poller-sched-b.yml", "floppycert-poller-sched-c.yml", "floppycert-poller-sched-d.yml", "fc010-surveillance.yml"}
 MANUAL_ONLY |= {"fc013-coverage-validator.yml", "fc011-devtest.yml"}
 EXPECTED = SCHEDULED | PUSH_ALLOWED | MANUAL_ONLY | SCHEDULE_DISPATCH | {R3}
 
