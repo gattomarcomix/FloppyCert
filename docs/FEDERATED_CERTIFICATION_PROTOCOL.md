@@ -32,6 +32,9 @@ WESTA and the historical spelling WUESTA designate the same binding rules within
 
 Only corrective assignments travel downward. Evidence, mandatory alerts and status may travel in any required direction. If BG001 prevents editing the affected branch, retain ownership, prepare a reproducible test and proposed patch within authorized scope, and request intake by the authorized maintainer. Record HOLD for any missing permission. Never cross a branch boundary to satisfy this rule. Share a verified fix with its source SHA, evidence and applicability both upward and downward.
 
+
+**Clarification (2026-12-24):** Whoever detects a regression is responsible for the fix. Detection creates ownership. The detector solves or delegates downward. Escalating solely for a superior to solve is a protocol violation unless no competent owner exists.
+
 ## 2. Canonical cycle
 
 1. Producer commits a change to its own FloppyC branch and records full 40-hex commit SHA, branch and scope.
