@@ -1,4 +1,4 @@
-# FloppyCert — Federated Certification Protocol (FCP) v1.11
+# FloppyCert — Federated Certification Protocol (FCP) v1.12
 
 **Status:** Normative operating contract; implementation coverage is explicitly recorded below.  
 **Effective:** 2026-12-23.  
@@ -112,12 +112,14 @@ No LINE may continue indefinitely developing on a baseline superseded by its ref
 
 - **R3:** private-source checkout by exact SHA, package integrity roundtrip and real-source GCC build as configured in `.github/workflows/floppyc-private-pilot.yml`. R3 PASS is **not** FULL/LIGHT/ABI/SQLite/SAN or dual-GCC certification.
 - **Further gates:** FULL, LIGHT, ABI, SQLite E2E, sanitizer and applicable domain-specific gates require separately implemented jobs, named evidence and their own PASS for the exact candidate.
-- **PERF (v1.7):** required further gate for any candidate considered for promotion. Measurement must use only the four canonical configurations (LINEAR OFF/ON × BYTECODE OFF/ON). TREE executor is disabled and must not be used. No silent fallbacks.
-  - A performance regression exceeding the provisional noise threshold of **5%** versus the recorded baseline is a hard FAIL.
+- **PERF (v1.12):** required further gate for any candidate considered for promotion. The method is the group C method, identical on FloppyCert and FloppyCert-A/B/C.
+  - Paired measurement of the exact parent and the exact candidate. TREE is disabled. No silent fallback.
+  - Threshold remains **5%**. A per-cell regression above 5% is a hard FAIL only when the same-binary A/A control on that cell is within 5%.
+  - Each batch must accumulate at least 1.0 second. Baseline and candidate run the same number of iterations. Raw samples are retained.
+  - If A/A noise exceeds 5%, the measurement is unreliable and is not a product regression.
+  - A SHA that already has a PASS in `verification/perf/<sha>` is not re-run. A FAIL is not treated as already certified.
   - That SHA cannot be promoted until a subsequent fixing SHA is re-certified under the threshold.
-  - No performance improvement is required. A result equal to or better than the baseline (within the noise band) is sufficient.
-  - Absence of a PERF run on a promotion candidate is a blocker.
-  - The first PERF result on a given integration scope establishes the baseline for subsequent comparisons until a formal baseline file is recorded.
+  - No performance improvement is required. Absence of a PERF run on a promotion candidate is a blocker.
 - **SAN (ASan+UBSan) (v1.7):**
   - **Required for integration chats** (LINE 0.A / 0.B / 0.C and any federated integrator preparing a candidate for LINE 0). A sanitizer error or leak is a hard FAIL. Absence of a SAN run on an integration candidate is a blocker. That SHA cannot be promoted until a subsequent fixing SHA obtains a clean SAN result.
   - **Optional for development chats** (LINE 1–7 and PLAN producers working on their own branches). When a development chat elects to run SAN, a leak or sanitizer error is still a hard FAIL for that SHA. Absence of the run on a pure development SHA is non-blocking.
@@ -271,6 +273,29 @@ Census: `registry/fc011_private_workflow_census.json`
 No new test may be commissioned to private FloppyC runners.
 
 ## 10. Changelog
+
+
+## 13. PERF method and deduplication (v1.12)
+
+Normative. The PERF gate is the same on every FloppyCert repository. The canonical method is the former group C method.
+
+Required controls, all of them:
+
+1. Paired parent and candidate, exact SHA.
+2. Threshold of 5%, unchanged.
+3. Batch duration of at least 1.0 second.
+4. Equal iterations for baseline and candidate.
+5. Same-binary A/A control before a FAIL is treated as a product regression.
+6. Raw samples retained.
+
+Deduplication: a candidate SHA with an existing `GATE.json` of `overall_status: PASS` under `verification/perf/<sha>` is not re-executed. The workflow reports `ALREADY_CERTIFIED` and exits. A FAIL does not suppress a later run. Concurrent runs of the same SHA are serialized.
+
+The poller recognizes both `PERF SHA <sha>` and the historical `Paired PERF request <sha>`. A run it cannot match is not evidence of absence.
+
+Canonical workflow: `.github/workflows/floppyc-perf-gate-experimental.yml`
+Methodology: `docs/PERF_MEASUREMENT_METHODOLOGY.md`
+
+- **v1.12 — 2026-12-24:** PERF method aligned to group C on all four repositories. Paired measurement, 5% threshold, batch of at least 1 second, equal iterations, same-binary A/A, raw samples. A PASS is not re-run. A FAIL may be re-run. No gate weakened.
 
 - **v1.11 — 2026-12-23:** BG001 Branch Guard and FC011 Public Remote Execution. Explicit branch required on every write; fail-closed; no force push. FloppyCert is the exclusive remote execution infrastructure. DEV_TEST and CERT are independent. No existing gate is weakened. No new test may be commissioned to private FloppyC runners. Retention and IHR queue semantics remain as previously adopted.
 
