@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-23T22:54:00Z",
+  "updated_at": "2026-12-24",
   "verified_against": "gattomarcomix/FloppyC branches",
   "reserved": [
     "main",
@@ -128,6 +128,46 @@
         "main"
       ],
       "scope": "registry and outbox only"
+    },
+    {
+      "actor": "LINE-0",
+      "repository": "gattomarcomix/FloppyCert",
+      "authorized_branches": [
+        "line/0-fc014-full-infra",
+        "main"
+      ],
+      "scope": "FC014, SAN FULL, FC013, FC011 infrastructure; main for registry and verified propagation only",
+      "authority": "Marco 2026-12-24 CI001-093"
+    },
+    {
+      "actor": "LINE-0",
+      "repository": "gattomarcomix/FloppyCert-A",
+      "authorized_branches": [
+        "line/0-fc014-full-infra",
+        "main"
+      ],
+      "scope": "FC014, SAN FULL, FC013, FC011 infrastructure; main for registry and verified propagation only",
+      "authority": "Marco 2026-12-24 CI001-093"
+    },
+    {
+      "actor": "LINE-0",
+      "repository": "gattomarcomix/FloppyCert-B",
+      "authorized_branches": [
+        "line/0-fc014-full-infra",
+        "main"
+      ],
+      "scope": "FC014, SAN FULL, FC013, FC011 infrastructure; main for registry and verified propagation only",
+      "authority": "Marco 2026-12-24 CI001-093"
+    },
+    {
+      "actor": "LINE-0",
+      "repository": "gattomarcomix/FloppyCert-C",
+      "authorized_branches": [
+        "line/0-fc014-full-infra",
+        "main"
+      ],
+      "scope": "FC014, SAN FULL, FC013, FC011 infrastructure; main for registry and verified propagation only",
+      "authority": "Marco 2026-12-24 CI001-093"
     }
   ]
 }
