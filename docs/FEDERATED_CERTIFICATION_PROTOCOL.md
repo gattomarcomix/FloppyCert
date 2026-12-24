@@ -1,4 +1,4 @@
-# FloppyCert — Federated Certification Protocol (FCP) v1.15
+# FloppyCert — Federated Certification Protocol (FCP) v1.17
 
 **Status:** Normative operating contract; implementation coverage is explicitly recorded below.  
 **Effective:** 2026-12-24.  
@@ -34,6 +34,19 @@ Only corrective assignments travel downward. Evidence, mandatory alerts and stat
 
 
 **Clarification (2026-12-24):** Whoever detects a regression is responsible for the fix. Detection creates ownership. The detector solves or delegates downward. Escalating solely for a superior to solve is a protocol violation unless no competent owner exists.
+
+
+### 1A.1 Regression ownership
+
+Whoever detects a regression is responsible for the fix.
+
+- Detection creates ownership.
+- The detector must produce a corrective SHA, or explicitly delegate to a named competent subordinate, or document that no competent owner exists and request LINE 0 designation.
+- Escalating solely for a superior to solve the regression is a protocol violation unless no competent owner exists.
+- The fix propagates upward for integration and downward for reuse.
+- Continuing other productive work while a detected regression remains unowned is a protocol violation.
+
+This rule applies to BUILD, SAN, PERF and any other gate failure or anomaly discovered by a chat.
 
 ## 2. Canonical cycle
 
