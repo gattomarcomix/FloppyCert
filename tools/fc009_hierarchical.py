@@ -65,6 +65,29 @@ def pages(url, token, limit=None):
         page += 1
 
 
+def resolve_qualified_registry(registry, source_token):
+    """Resolve canonical qualified entries without silently overwriting conflicts."""
+    if registry.get("schema_version") != 1 or not isinstance(registry.get("plans"), dict):
+        raise RuntimeError("FC009_INVALID_CANONICAL_REGISTRY")
+    qualified = {}
+    for entry in registry["plans"].values():
+        if entry.get("qualification") != "QUALIFIED":
+            continue
+        candidate = entry.get("qualified_sha")
+        branch = entry.get("branch")
+        if not isinstance(branch, str) or not branch.startswith("plan/001-"):
+            raise RuntimeError("FC009_INVALID_CANONICAL_BRANCH")
+        if branch in qualified:
+            raise RuntimeError("FC009_DUPLICATE_CANONICAL_BRANCH")
+        if not isinstance(candidate, str) or not re.fullmatch(r"[0-9a-f]{7,40}", candidate):
+            raise RuntimeError("FC009_INVALID_CANONICAL_SHA")
+        resolved = api("GET", f"/repos/{SOURCE}/commits/{candidate}", source_token)["sha"]
+        if not SHA_RE.fullmatch(resolved) or not resolved.startswith(candidate):
+            raise RuntimeError("FC009_INVALID_CANONICAL_SHA")
+        qualified[branch] = resolved
+    return qualified
+
+
 def main():
     if DEST not in FLEET:
         raise RuntimeError("FC009_BLOCKED_UNKNOWN_DESTINATION")
@@ -96,17 +119,7 @@ def main():
     import base64
     registry_file = api("GET", f"/repos/{HUB}/contents/registry/qualified_baselines.json", dest_token)
     registry = json.loads(base64.b64decode(registry_file["content"]))
-    qualified = {}
-    for entry in registry["plans"].values():
-        if entry.get("qualification") != "QUALIFIED":
-            continue
-        candidate = entry.get("qualified_sha")
-        if not isinstance(candidate, str) or not re.fullmatch(r"[0-9a-f]{7,40}", candidate):
-            raise RuntimeError("FC009_INVALID_CANONICAL_SHA")
-        resolved = api("GET", f"/repos/{SOURCE}/commits/{candidate}", source_token)["sha"]
-        if not SHA_RE.fullmatch(resolved) or not resolved.startswith(candidate):
-            raise RuntimeError("FC009_INVALID_CANONICAL_SHA")
-        qualified[entry["branch"]] = resolved
+    qualified = resolve_qualified_registry(registry, source_token)
 
     for b in branches:
         name = b["name"]
