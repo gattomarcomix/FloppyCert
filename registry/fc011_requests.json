@@ -18,5 +18,26 @@
     "B": "gattomarcomix/FloppyCert-B",
     "C": "gattomarcomix/FloppyCert-C"
   },
-  "requests": []
+  "requests": [
+    {
+      "id": "FC011-UNIVERSAL-PILOT-b15bdab6",
+      "repository": "gattomarcomix/FloppyC",
+      "branch": "line/0-bo143-selective-pick-20261225",
+      "sha": "b15bdab6383743039b57e76c32d723140f1a7a35",
+      "service": "DEV_TEST",
+      "test": "smoke",
+      "timeout_seconds": 60,
+      "expected_results": "FC011_OK",
+      "artifacts": [
+        "build.log",
+        "interpreter-build.log"
+      ],
+      "request_id": "FC011-UNIVERSAL-PILOT-b15bdab6",
+      "requester": "Allineamento FloppyCert",
+      "state": "PENDING",
+      "created_at": "2026-12-25",
+      "authorized_manifest": "inbox/LINE-0/20261225-FC011-UNIVERSAL-PILOT-b15bdab6.json",
+      "execution": {}
+    }
+  ]
 }
