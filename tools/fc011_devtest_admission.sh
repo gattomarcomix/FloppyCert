@@ -20,7 +20,13 @@ validate_queue_standard() {
 case "$GITHUB_REPOSITORY" in
 gattomarcomix/FloppyCert)
 case "$TEST" in ""|smoke|build) ;; *) exit 2 ;; esac
-validate_queue_standard
+python3 - <<'PY'
+import json, os, sys
+from pathlib import Path
+sys.path.insert(0, "tools")
+from fc011_devtest_queue import validate_queue
+validate_queue(json.loads(Path("registry/fc011_requests.json").read_text()), os.environ["RID"], os.environ["SHA"], os.environ["TEST"])
+PY
 ;;
 gattomarcomix/FloppyCert-A)
 python3 - <<'PY'
