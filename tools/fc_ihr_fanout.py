@@ -19,7 +19,12 @@ import sys
 import urllib.error
 import urllib.request
 
-REPO = os.getenv("GITHUB_REPOSITORY", "gattomarcomix/FloppyCert")
+REPOSITORIES = {"gattomarcomix/FloppyCert" + suffix for suffix in ("", "-A", "-B", "-C")}
+REPO = os.getenv("GITHUB_REPOSITORY")
+
+def require_repository():
+    if REPO not in REPOSITORIES:
+        raise ValueError("IHR_BLOCKED_REPOSITORY_IDENTITY")
 CONSUMED_PATH = "outbox/consumed.json"
 PURGE_PATH = "outbox/purge_pending.json"
 
@@ -206,6 +211,7 @@ def journal_purge(token, eid, paths, consumed):
 
 
 def fanout(token):
+    require_repository()
     """Distribute, track acknowledgements, and purge fully consumed events."""
     copies = 0
     purged = 0
