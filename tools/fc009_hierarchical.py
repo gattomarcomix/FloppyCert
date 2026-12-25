@@ -86,6 +86,23 @@ def gate_state(runs, label, sha):
     return "UNKNOWN"
 
 
+def qualification_ready(states, required_gates=("R3", "SAN", "PERF")):
+    """Evaluate an explicitly authorized gate scope; default is conservative.
+
+    The caller must establish any exemption from authoritative policy.
+    A known failure on the candidate is never waived by an exemption.
+    This is an acquisition decision, not a development HOLD decision.
+    """
+    gates = {"R3", "SAN", "PERF"}
+    required = set(required_gates)
+    if "R3" not in required or not required <= gates:
+        raise ValueError("FC009_INVALID_REQUIRED_GATES")
+    if set(states) != gates or any(value not in ("PASS", "FAIL", "UNKNOWN")
+                                   for value in states.values()):
+        raise ValueError("FC009_INVALID_GATE_STATES")
+    return "FAIL" not in states.values() and all(states[gate] == "PASS" for gate in required)
+
+
 def resolve_qualified_registry(registry, source_token):
     """Resolve canonical qualified entries without silently overwriting conflicts."""
     if registry.get("schema_version") != 1 or not isinstance(registry.get("plans"), dict):
@@ -162,7 +179,7 @@ def main():
             states = {gate: gate_state(
                 (run for peer in FLEET for run in gate_runs(peer, gate)), gate, sha)
                 for gate in ("SAN", "PERF")}
-            if any(state != "PASS" for state in states.values()):
+            if not qualification_ready({"R3": "PASS", **states}):
                 print(f"FC009_SKIP_UNQUALIFIED plan={name} sha={sha} gates={states}")
                 continue
             plan_baselines.setdefault(group, []).append((name, sha))
@@ -187,7 +204,7 @@ def main():
             states = {gate: gate_state(
                 (run for peer in FLEET for run in gate_runs(peer, gate)), gate, sha)
                 for gate in ("SAN", "PERF")}
-            if any(state != "PASS" for state in states.values()):
+            if not qualification_ready({"R3": "PASS", **states}):
                 print(f"FC009_CANONICAL_GATE_NOT_PROVEN {key} {sha} gates={states}")
                 continue
             notifications.append(f"FC009 BINDING ORDER: LINE 1 acquire canonical PLAN {key} {sha} incrementally; PLAN B HOLD does not block A or CORE after A acquisition. Preserve history, merge, manifest, FC008. Integration promotion requires A+B and all gates.")
