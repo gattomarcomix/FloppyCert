@@ -3,5 +3,6 @@
     "",
     "smoke",
     "build"
-  ]
+  ],
+  "cert_dispatch_mode": "owner_poll"
 }
