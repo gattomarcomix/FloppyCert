@@ -35,16 +35,7 @@ jobs:
         env:
           MARKER: ${{ secrets.FLOPPYC }}
         run: |
-          set -euo pipefail
-          test "$MARKER" = FLOPPYC
-          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]
-          [[ "$RID" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$ ]]
-          case "$TEST" in ""|smoke|build) ;; *) exit 2 ;; esac
-          jq -e --arg id "$RID" --arg sha "$SHA" --arg test "$TEST" '
-            [.requests[] | select(.id == $id)] |
-            length == 1 and (.[0] | .service == "DEV_TEST" and .sha == $sha
-            and (.test // "") == $test and .state == "PENDING" and .dispatched_at != null)
-          ' registry/fc011_requests.json >/dev/null
+          bash tools/fc011_devtest_admission.sh
       - uses: actions/checkout@v5
         with:
           repository: gattomarcomix/FloppyC
