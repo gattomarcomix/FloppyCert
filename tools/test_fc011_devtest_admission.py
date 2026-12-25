@@ -7,7 +7,7 @@ class DevAdmissionTests(unittest.TestCase):
     def invoke(self, node, selector, execution=None, change=None, duplicate=False, marker="FLOPPYC", remove=()):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for name in ("tools/fc011_devtest_admission.sh", "tools/fc011_devtest_contract.py", "tools/fc011_profiles.py", "config/fc011_node_profiles.json"):
+            for name in ("tools/fc011_devtest_admission.sh", "tools/fc011_devtest_contract.py", "tools/fc011_devtest_queue.py", "tools/fc011_profiles.py", "config/fc011_node_profiles.json"):
                 dest = root / name
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / name, dest)
@@ -36,17 +36,18 @@ class DevAdmissionTests(unittest.TestCase):
         for suffix in ("","-A","-B","-C"):
             node = BASE+suffix
             legacy = suffix == "-A"
+            universal = suffix == ""
             cases = [
-                (dict(remove=("id",),change={"request_id":"test-1"}), legacy),
+                (dict(remove=("id",),change={"request_id":"test-1"}), legacy or universal),
                 (dict(change={"id":None,"request_id":"test-1"}), False),
                 (dict(change={"id":"other","request_id":"test-1"}), False),
-                (dict(change={"dispatched_at":""}), not legacy),
-                (dict(change={"dispatched_at":False}), not legacy),
-                (dict(change={"dispatched_at":0}), not legacy),
+                (dict(change={"dispatched_at":""}), not legacy and not universal),
+                (dict(change={"dispatched_at":False}), not legacy and not universal),
+                (dict(change={"dispatched_at":0}), not legacy and not universal),
                 (dict(remove=("dispatched_at",)), False),
                 (dict(change={"service":"CERT"}), False),
                 (dict(change={"test":"build"}), False),
-                (dict(execution={"executor":"BYTECODE"}), not legacy),
+                (dict(execution={"executor":"BYTECODE"}), not legacy and not universal),
             ]
             for kwargs, expected in cases:
                 with self.subTest(node=node,kwargs=kwargs):
