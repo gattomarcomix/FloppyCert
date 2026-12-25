@@ -6,6 +6,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1] / ".github" / "workflows"
 SCHEDULED = {"floppycert-federated-poller.yml"}
+FC008_ONLY = {"fc014-full-regression.yml"}
 EXPECTED_CRON = "1-59/5 * * * *"
 PUSH_ALLOWED = {
     "b011-functional-exact-sha.yml",
@@ -35,7 +36,7 @@ R3 = "floppyc-private-pilot.yml"
 SCHEDULE_DISPATCH = {f"floppycert-poller-sched-{i:02d}.yml" for i in range(12)} | {"floppycert-poller-sched-b.yml", "floppycert-poller-sched-c.yml", "floppycert-poller-sched-d.yml"}
 SURVEILLANCE = {"fc010-surveillance.yml"}
 MANUAL_ONLY |= {"fc013-coverage-validator.yml", "fc011-devtest.yml"}
-EXPECTED = SCHEDULED | PUSH_ALLOWED | MANUAL_ONLY | SCHEDULE_DISPATCH | SURVEILLANCE | {R3}
+EXPECTED = SCHEDULED | FC008_ONLY | PUSH_ALLOWED | MANUAL_ONLY | SCHEDULE_DISPATCH | SURVEILLANCE | {R3}
 
 
 def check():
@@ -51,6 +52,7 @@ def check():
             source,
         ))
         required = ({"issue_comment", "schedule", "workflow_dispatch"} if name in SCHEDULED else
+                    {"issue_comment", "push"} if name in FC008_ONLY else
                     {"push", "workflow_dispatch"} if name in PUSH_ALLOWED else
                     {"workflow_dispatch", "repository_dispatch"} if name == R3 else
                     {"schedule", "workflow_dispatch", "workflow_run"} if name in SURVEILLANCE else
@@ -68,6 +70,17 @@ def check():
             crons = re.findall(r"(?m)^    - cron: '([^']+)'[ \\t]*$", source)
             if crons != [EXPECTED_CRON]:
                 raise ValueError("FC005_SCHEDULE_DRIFT:" + name)
+        if name in FC008_ONLY:
+            required_guard = (
+                "  issue_comment:\n    types: [created]\n" in source
+                and "!github.event.issue.pull_request" in source
+                and "github.event.issue.number == 1" in source
+                and "github.event.comment.body == '/fc008 poll'" in source
+                and "github.event.comment.user.id == 94183109" in source
+                and "github.actor == github.repository_owner" in source
+            )
+            if not required_guard:
+                raise ValueError("FC005_FC008_GUARD_DRIFT:" + name)
     return len(files)
 
 
