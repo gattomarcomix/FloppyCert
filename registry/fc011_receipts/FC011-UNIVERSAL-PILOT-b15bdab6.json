@@ -1,0 +1,22 @@
+{
+  "service": "DEV_TEST",
+  "sha": "b15bdab6383743039b57e76c32d723140f1a7a35",
+  "requester": "Allineamento FloppyCert",
+  "run_id": 51853436438,
+  "evidence": [
+    {
+      "gate": "DEV_TEST",
+      "run_id": 51853436438,
+      "url": "https://github.com/gattomarcomix/FloppyCert/actions/runs/51853436438",
+      "attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "revision": "9147cde1dfe92f135422510c18f5d9449cba1346",
+      "worker_workflow_sha": "d3e70efd08747a24fc7c356d0a2307f8273138cf"
+    }
+  ],
+  "request_id": "FC011-UNIVERSAL-PILOT-b15bdab6",
+  "state": "PASS",
+  "test": "smoke",
+  "branch": "line/0-bo143-selective-pick-20261225"
+}
