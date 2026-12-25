@@ -22,7 +22,10 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone, timedelta
 
-CERT_REPO = os.getenv("GITHUB_REPOSITORY", "gattomarcomix/FloppyCert")
+CERT_REPO = os.environ.get("GITHUB_REPOSITORY")
+HUB = "gattomarcomix/FloppyCert"
+if CERT_REPO not in {HUB, HUB + "-A", HUB + "-B", HUB + "-C"}:
+    raise RuntimeError("RETENTION: invalid instance identity")
 CHAT_REPO = "gattomarcomix/FloppyChat"
 QUARANTINE_DAYS = int(os.getenv("FC_QUARANTINE_DAYS", "3"))
 PURGE_DAYS = int(os.getenv("FC_PURGE_DAYS", "7"))
@@ -244,13 +247,14 @@ def process_repo(token, repo, roots, receipts):
 
 def main():
     cert_token = os.environ.get("GITHUB_TOKEN", "").strip()
-    chat_token = os.environ.get("FLOPPYCHAT_TOKEN", "").strip()
+    chat_token = os.environ.get("FLOPPYCHAT_TOKEN", "").strip() if CERT_REPO == HUB else ""
     if not cert_token:
         print("RETENTION_ERROR: GITHUB_TOKEN required", file=sys.stderr)
         sys.exit(2)
 
     receipts = load_receipts(cert_token)
-    q1, p1 = process_repo(cert_token, CERT_REPO, ["outbox"], receipts)
+    roots = ["outbox"] if CERT_REPO == HUB else ["outbox", "quarantine"]
+    q1, p1 = process_repo(cert_token, CERT_REPO, roots, receipts)
 
     q2 = p2 = 0
     if chat_token:
