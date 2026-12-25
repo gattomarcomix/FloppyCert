@@ -46,16 +46,9 @@ jobs:
       - name: Verify SHA and build
         working-directory: candidate
         run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$SHA"
-          make clean >/dev/null 2>&1
-          make -j2 all WITH_SQLITE=0 WITH_INIH=1 GCC_OPT=-O2 >/dev/null 2>&1
-          test -x babyc
+          bash ../tools/fc011_devtest_standard.sh build
       - name: Execute smoke
         if: inputs.test != 'build'
         working-directory: candidate
         run: |
-          set -euo pipefail
-          printf '%s\n' '#include <stdio.h>' 'int main(void) { printf("FC011_OK\n"); return 0; }' > fc011_smoke.c
-          timeout 60 ./babyc fc011_smoke.c > "$RUNNER_TEMP/smoke" 2>&1
-          grep -Fxq FC011_OK "$RUNNER_TEMP/smoke"
+          bash ../tools/fc011_devtest_standard.sh smoke
