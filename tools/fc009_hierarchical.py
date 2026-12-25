@@ -93,6 +93,21 @@ def main():
             gate_history[key] = list(pages(f"/repos/{peer}/actions/workflows/floppyc-{gate.lower()}-gate-experimental.yml/runs", dest_token, 2))
         return gate_history[key]
 
+    import base64
+    registry_file = api("GET", f"/repos/{HUB}/contents/registry/qualified_baselines.json", dest_token)
+    registry = json.loads(base64.b64decode(registry_file["content"]))
+    qualified = {}
+    for entry in registry["plans"].values():
+        if entry.get("qualification") != "QUALIFIED":
+            continue
+        candidate = entry.get("qualified_sha")
+        if not isinstance(candidate, str) or not re.fullmatch(r"[0-9a-f]{7,40}", candidate):
+            raise RuntimeError("FC009_INVALID_CANONICAL_SHA")
+        resolved = api("GET", f"/repos/{SOURCE}/commits/{candidate}", source_token)["sha"]
+        if not SHA_RE.fullmatch(resolved) or not resolved.startswith(candidate):
+            raise RuntimeError("FC009_INVALID_CANONICAL_SHA")
+        qualified[entry["branch"]] = resolved
+
     for b in branches:
         name = b["name"]
         sha = b["commit"]["sha"]
@@ -105,6 +120,8 @@ def main():
         elif name.startswith("plan/001-c") or name.startswith("plan/001-d"):
             group = "C"
         else:
+            continue
+        if qualified.get(name) != sha:
             continue
         if sha in success_shas:
             # Additional qualification: no SAN/PERF FAIL on this SHA
@@ -125,9 +142,6 @@ def main():
 
     notifications = []
     # LINE 1: canonical incremental policy, independent of PLAN B HOLD.
-    import base64
-    registry_file = api("GET", f"/repos/{HUB}/contents/registry/qualified_baselines.json", dest_token)
-    registry = json.loads(base64.b64decode(registry_file["content"]))
     policy = registry.get("line_alignment_policy", {}).get("1", {})
     incremental = policy.get("mode") == "INCREMENTAL"
     if incremental:
@@ -163,7 +177,7 @@ def main():
 
     if notifications and DEST in FLEET:
         body = "\n\n".join(notifications)
-        body += "\n\n---\nFCP v1.10 — hierarchical alignment is mandatory. This notice is a binding order. LINE owner realigns. No automatic merge."
+        body += "\n\n---\nFCP v1.19 — hierarchical alignment is mandatory. This notice is a binding order. LINE owner realigns. No automatic merge."
         try:
             api("POST", f"/repos/{DEST}/issues/1/comments", dest_token, {"body": body})
             print(f"FC009_ISSUE_COMMENT_POSTED repo={DEST}")
