@@ -159,19 +159,11 @@ def main():
         if qualified.get(name) != sha:
             continue
         if sha in success_shas:
-            # Additional qualification: no SAN/PERF FAIL on this SHA
-            # (Domain gates A021/B011 require per-PLAN logic; not enforced here yet)
-            san_fail = False
-            perf_fail = False
-            for peer in FLEET:
-                for run in gate_runs(peer, "SAN"):
-                    if run.get("display_title") == f"SAN SHA {sha}" and run.get("conclusion") == "failure":
-                        san_fail = True
-                for run in gate_runs(peer, "PERF"):
-                    if run.get("display_title") == f"PERF SHA {sha}" and run.get("conclusion") == "failure":
-                        perf_fail = True
-            if san_fail or perf_fail:
-                print(f"FC009_SKIP_UNQUALIFIED plan={name} sha={sha} san_fail={san_fail} perf_fail={perf_fail}")
+            states = {gate: gate_state(
+                (run for peer in FLEET for run in gate_runs(peer, gate)), gate, sha)
+                for gate in ("SAN", "PERF")}
+            if any(state != "PASS" for state in states.values()):
+                print(f"FC009_SKIP_UNQUALIFIED plan={name} sha={sha} gates={states}")
                 continue
             plan_baselines.setdefault(group, []).append((name, sha))
 
@@ -192,9 +184,11 @@ def main():
             if sha not in success_shas:
                 print(f"FC009_CANONICAL_R3_NOT_VISIBLE {key} {sha}")
                 continue
-            failed = any(run.get("display_title") == f"{gate} SHA {sha}" and run.get("conclusion") == "failure" for peer in FLEET for gate in ("SAN", "PERF") for run in gate_runs(peer, gate))
-            if failed:
-                print(f"FC009_CANONICAL_GATE_FAIL {key} {sha}")
+            states = {gate: gate_state(
+                (run for peer in FLEET for run in gate_runs(peer, gate)), gate, sha)
+                for gate in ("SAN", "PERF")}
+            if any(state != "PASS" for state in states.values()):
+                print(f"FC009_CANONICAL_GATE_NOT_PROVEN {key} {sha} gates={states}")
                 continue
             notifications.append(f"FC009 BINDING ORDER: LINE 1 acquire canonical PLAN {key} {sha} incrementally; PLAN B HOLD does not block A or CORE after A acquisition. Preserve history, merge, manifest, FC008. Integration promotion requires A+B and all gates.")
     for group, baselines in plan_baselines.items():
