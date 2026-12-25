@@ -42,8 +42,9 @@ def api(method, url, token, body=None):
     )
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
-            raw = resp.read()
-            return json.loads(raw) if raw else {}
+            import io
+            with io.TextIOWrapper(resp, encoding="utf-8") as stream:
+                return json.load(stream)
     except urllib.error.HTTPError as exc:
         remaining = exc.headers.get("X-RateLimit-Remaining", "unknown")
         reset = exc.headers.get("X-RateLimit-Reset", "unknown")
@@ -52,17 +53,21 @@ def api(method, url, token, body=None):
                            f"rate_remaining={remaining} rate_reset={reset} retry_after={retry}") from exc
 
 
-def pages(url, token, limit=5):
-    for page in range(1, limit + 1):
+def pages(url, token, limit=None):
+    page = 1
+    while True:
         sep = "&" if "?" in url else "?"
         result = api("GET", f"{url}{sep}per_page=100&page={page}", token)
         items = result if isinstance(result, list) else result.get("workflow_runs", [])
         yield from items
         if len(items) < 100:
             break
+        page += 1
 
 
 def main():
+    if DEST not in FLEET:
+        raise RuntimeError("FC009_BLOCKED_UNKNOWN_DESTINATION")
     source_token = os.environ.get("FLOPPYC_REPO_TOKEN", "")
     dest_token = os.environ.get("GITHUB_TOKEN", "")
     if not source_token or not dest_token:
