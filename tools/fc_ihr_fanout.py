@@ -54,6 +54,8 @@ def list_dir(token, path):
         raise
     if not isinstance(result, list):
         raise RuntimeError(f"IHR_FANOUT unexpected response for {path}")
+    if len(result) >= 1000:
+        raise RuntimeError(f"IHR_FANOUT_DIRECTORY_POTENTIALLY_TRUNCATED:{path}")
     return [item for item in result if item.get("type") == "file" and item["name"].endswith(".json")]
 
 
@@ -109,13 +111,14 @@ def delete_file(token, path):
 def load_consumed(token):
     try:
         data = get_json(token, CONSUMED_PATH)
-        if isinstance(data, dict):
-            return set(data.get("ids", []))
-        if isinstance(data, list):
-            return set(data)
-    except Exception:
-        pass
-    return set()
+        ids = data.get("ids") if isinstance(data, dict) else data
+        if isinstance(ids, list) and all(isinstance(eid, str) and eid for eid in ids):
+            return set(ids)
+    except RuntimeError as exc:
+        if "HTTP 404" in str(exc):
+            return set()
+        raise
+    raise RuntimeError("IHR_FANOUT_INVALID_CONSUMED_REGISTRY")
 
 
 def save_consumed(token, ids):
@@ -144,6 +147,9 @@ def fanout(token):
 
     if not isinstance(root, list):
         raise RuntimeError("IHR_FANOUT outbox response is not a directory listing")
+
+    if len(root) >= 1000:
+        raise RuntimeError("IHR_FANOUT_DIRECTORY_POTENTIALLY_TRUNCATED:outbox")
 
     # Collect events separately so READY and ACK with the same id do not overwrite
     readys = {}   # id -> info
@@ -187,6 +193,8 @@ def fanout(token):
                 "event": event,
             }
             if kind == "RECONCILIATION_READY":
+                if eid in readys:
+                    raise RuntimeError(f"IHR_FANOUT_DUPLICATE_READY:{eid}")
                 readys[eid] = info
             else:
                 acks.setdefault(eid, []).append(info)
@@ -239,7 +247,7 @@ def fanout(token):
             else:
                 # Fallback: treat any ACK of this id as covering one recipient
                 acked_recipients.add(ack_info["path"])
-        if recipients.issubset(acked_recipients) or (acks.get(eid) and not acked_recipients):
+        if recipients.issubset(acked_recipients):
             # Purge READY original and inbox copies
             delete_file(token, info["path"])
             for target in recipients:
