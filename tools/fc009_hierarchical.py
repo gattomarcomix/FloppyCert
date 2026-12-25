@@ -16,11 +16,7 @@ HUB = "gattomarcomix/FloppyCert"
 FLEET = [HUB] + [HUB + "-" + c for c in "ABC"]
 DEST = os.getenv("FC_WORKER", HUB)
 
-PLAN_TO_LINES = {
-    "A": ["1", "2", "4"],
-    "B": ["3", "5", "6"],
-    "C": [],
-}
+PLAN_TO_LINES = {"A": ["1", "2", "4"], "B": ["3", "5", "6"], "C": []}
 
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 RUN_RE_R3 = re.compile(r"^R3 SHA ([0-9a-f]{40})$")
@@ -65,6 +61,39 @@ def pages(url, token, limit=None):
         page += 1
 
 
+
+def validate_designations(data):
+    """Validate LINE-0's explicit, gate-qualified PLAN baseline registry."""
+    if data == {}:
+        return {}
+    if not isinstance(data, dict) or data.get("schema") != "fc009-designations/v1":
+        raise RuntimeError("FC009_INVALID_DESIGNATION_SCHEMA")
+    plans = data.get("plans")
+    if not isinstance(plans, dict):
+        raise RuntimeError("FC009_INVALID_DESIGNATION_PLANS")
+    assigned_lines = set()
+    for name, item in plans.items():
+        if not name.startswith("plan/001-") or not isinstance(item, dict):
+            raise RuntimeError("FC009_INVALID_DESIGNATION_ENTRY")
+        sha = item.get("sha")
+        domain = item.get("domain_gate")
+        lines = item.get("lines")
+        if not isinstance(sha, str) or not SHA_RE.fullmatch(sha):
+            raise RuntimeError("FC009_INVALID_DESIGNATION_SHA:" + name)
+        if (not isinstance(domain, dict) or domain.get("status") != "PASS"
+                or not isinstance(domain.get("evidence"), str) or not domain["evidence"].strip()):
+            raise RuntimeError("FC009_DOMAIN_GATE_NOT_PROVEN:" + name)
+        if (not isinstance(lines, list) or not lines
+                or any(line not in {"1", "2", "3", "4", "5", "6", "7"} for line in lines)
+                or len(set(lines)) != len(lines)):
+            raise RuntimeError("FC009_INVALID_LINE_ASSIGNMENT:" + name)
+        overlap = assigned_lines.intersection(lines)
+        if overlap:
+            raise RuntimeError("FC009_AMBIGUOUS_LINE_ASSIGNMENT:" + ",".join(sorted(overlap)))
+        assigned_lines.update(lines)
+    return plans
+
+
 def gate_pass(runs, label, sha):
     """Require exact-SHA, completed PASS receipts; missing/active/failing is not PASS."""
     title = f"{label} SHA {sha}"
@@ -84,6 +113,42 @@ def gate_state(runs, label, sha):
                        for run in matched):
         return "PASS"
     return "UNKNOWN"
+
+
+def exact_gate_pass(label, sha, token):
+    return exact_gate_state(label, sha, token) == "PASS"
+
+
+def exact_gate_state(label, sha, token):
+    runs = []
+    workflow = "floppyc-san-gate-experimental.yml" if label == "SAN" else "floppyc-perf-gate-experimental.yml"
+    for peer in FLEET:
+        runs.extend(pages(f"/repos/{peer}/actions/workflows/{workflow}/runs", token, 2))
+    return gate_state(runs, label, sha)
+
+
+def publish_notifications(notifications, dest, token):
+    if not notifications:
+        print("FC009_STATUS=NO_QUALIFIED_BASELINE")
+        return False
+    if dest not in FLEET:
+        raise RuntimeError("FC009_BLOCKED_UNKNOWN_DESTINATION")
+    body = "\n\n".join(notifications)
+    body += "\n\n---\nFCP v1.19 — hierarchical alignment is mandatory. This notice is a binding order. LINE owner realigns. No automatic merge."
+    try:
+        api("POST", f"/repos/{dest}/issues/1/comments", token, {"body": body})
+    except Exception as exc:
+        print(f"FC009_ISSUE_COMMENT_FAILED {type(exc).__name__}", file=sys.stderr)
+        raise RuntimeError("FC009_ISSUE_COMMENT_FAILED") from exc
+    print(f"FC009_ISSUE_COMMENT_POSTED repo={dest}")
+    print("FC009_STATUS=BINDING_ORDER_ISSUED")
+    return True
+
+
+def load_designations():
+    path = os.path.join(os.path.dirname(__file__), "fc009_designations.json")
+    with open(path, "r", encoding="utf-8") as handle:
+        return validate_designations(json.load(handle))
 
 
 def load_required_gates():
@@ -139,7 +204,7 @@ def resolve_qualified_registry(registry, source_token):
     return qualified
 
 
-def main():
+def incremental_main():
     if DEST not in FLEET:
         raise RuntimeError("FC009_BLOCKED_UNKNOWN_DESTINATION")
     source_token = os.environ.get("FLOPPYC_REPO_TOKEN", "")
@@ -246,6 +311,87 @@ def main():
 
     print(f"FC009_NOTIFICATIONS={len(notifications)}")
     print("FC009_STATUS=BINDING_ORDER_ISSUED" if notifications and DEST in FLEET else "FC009_STATUS=NO_ORDER")
+
+
+def designated_main():
+    if DEST not in FLEET:
+        raise RuntimeError("FC009_BLOCKED_UNKNOWN_DESTINATION")
+    source_token = os.environ.get("FLOPPYC_REPO_TOKEN", "")
+    dest_token = os.environ.get("GITHUB_TOKEN", "")
+    if not source_token or not dest_token:
+        raise RuntimeError("BLOCKED_AUTH")
+
+    import base64
+    registry_file = api("GET", f"/repos/{HUB}/contents/registry/qualified_baselines.json", dest_token)
+    registry = json.loads(base64.b64decode(registry_file["content"]))
+    canonical = resolve_qualified_registry(registry, source_token)
+    designations = {name: item for name, item in load_designations().items()
+                    if canonical.get(name) == item["sha"]}
+    if not designations:
+        print("FC009_QUALIFIED_BASELINES=0")
+        print("FC009_NOTIFICATIONS=0")
+        print("FC009_STATUS=NO_QUALIFIED_BASELINE")
+        return
+
+    r3_receipts = {}
+    for peer in FLEET:
+        for run in pages(f"/repos/{peer}/actions/workflows/floppyc-private-pilot.yml/runs", dest_token, 3):
+            match = RUN_RE_R3.fullmatch(run.get("display_title", ""))
+            if match:
+                r3_receipts.setdefault(match.group(1), []).append(run)
+    success_shas = {sha for sha, runs in r3_receipts.items()
+                    if gate_pass(runs, "R3", sha)}
+
+    print(f"FC009_CERTIFIED_SHAS={len(success_shas)}")
+
+    branches = list(pages(f"/repos/{SOURCE}/branches", source_token, 10))
+    plan_baselines = []
+    for b in branches:
+        name = b["name"]
+        sha = b["commit"]["sha"]
+        if not name.startswith("plan/001-"):
+            continue
+        if not SHA_RE.fullmatch(sha):
+            continue
+        designation = designations.get(name)
+        if not designation or designation.get("sha") != sha:
+            continue
+        if sha not in success_shas:
+            print(f"FC009_SKIP_UNQUALIFIED plan={name} sha={sha} reason=R3_NOT_PASS")
+            continue
+        states = {"R3": "PASS", **{gate: exact_gate_state(gate, sha, dest_token)
+                                    for gate in ("SAN", "PERF")}}
+        if not qualification_ready(states, load_required_gates()):
+            print(f"FC009_SKIP_UNQUALIFIED plan={name} sha={sha} gates={states}")
+            continue
+        if sha in success_shas:
+            plan_baselines.append((name, sha, designation["lines"]))
+
+
+    notifications = []
+    for plan_name, plan_sha, lines in plan_baselines:
+            print(f"FC009_BASELINE plan={plan_name} sha={plan_sha}")
+            line_list = ", ".join(f"line/{n}-*" for n in lines)
+            msg = (
+                f"FC009 BINDING ORDER: {plan_name} certified baseline {plan_sha}.\n"
+                f"LINE {line_list} MUST realign on its next turn.\n"
+                f"Failure to realign before the next productive commit is a protocol violation."
+            )
+            print(f"FC009_NOTIFY {msg.replace(chr(10), ' | ')}")
+            notifications.append(msg)
+
+    print(f"FC009_NOTIFICATIONS={len(notifications)}")
+    publish_notifications(notifications, DEST, dest_token)
+
+
+def main():
+    # Preserve existing authorized routing while sharing both capabilities.
+    if DEST not in FLEET:
+        raise RuntimeError("FC009_BLOCKED_UNKNOWN_DESTINATION")
+    if DEST == HUB:
+        incremental_main()
+    else:
+        designated_main()
 
 
 if __name__ == "__main__":
