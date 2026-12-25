@@ -45,7 +45,11 @@ def api(method, url, token, body=None):
             raw = resp.read()
             return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as exc:
-        raise RuntimeError(f"GitHub API {method} {url}: HTTP {exc.code}") from exc
+        remaining = exc.headers.get("X-RateLimit-Remaining", "unknown")
+        reset = exc.headers.get("X-RateLimit-Reset", "unknown")
+        retry = exc.headers.get("Retry-After", "unknown")
+        raise RuntimeError(f"GitHub API {method} {url}: HTTP {exc.code}; "
+                           f"rate_remaining={remaining} rate_reset={reset} retry_after={retry}") from exc
 
 
 def pages(url, token, limit=5):
@@ -76,6 +80,14 @@ def main():
 
     branches = list(pages(f"/repos/{SOURCE}/branches", source_token, 10))
     plan_baselines = {}
+    gate_history = {}
+
+    def gate_runs(peer, gate):
+        key = (peer, gate)
+        if key not in gate_history:
+            gate_history[key] = list(pages(f"/repos/{peer}/actions/workflows/floppyc-{gate.lower()}-gate-experimental.yml/runs", dest_token, 2))
+        return gate_history[key]
+
     for b in branches:
         name = b["name"]
         sha = b["commit"]["sha"]
@@ -95,10 +107,10 @@ def main():
             san_fail = False
             perf_fail = False
             for peer in FLEET:
-                for run in pages(f"/repos/{peer}/actions/workflows/floppyc-san-gate-experimental.yml/runs", dest_token, 2):
+                for run in gate_runs(peer, "SAN"):
                     if run.get("display_title") == f"SAN SHA {sha}" and run.get("conclusion") == "failure":
                         san_fail = True
-                for run in pages(f"/repos/{peer}/actions/workflows/floppyc-perf-gate-experimental.yml/runs", dest_token, 2):
+                for run in gate_runs(peer, "PERF"):
                     if run.get("display_title") == f"PERF SHA {sha}" and run.get("conclusion") == "failure":
                         perf_fail = True
             if san_fail or perf_fail:
@@ -126,7 +138,7 @@ def main():
             if sha not in success_shas:
                 print(f"FC009_CANONICAL_R3_NOT_VISIBLE {key} {sha}")
                 continue
-            failed = any(run.get("display_title") == f"{gate} SHA {sha}" and run.get("conclusion") == "failure" for peer in FLEET for gate in ("SAN", "PERF") for run in pages(f"/repos/{peer}/actions/workflows/floppyc-{gate.lower()}-gate-experimental.yml/runs", dest_token, 2))
+            failed = any(run.get("display_title") == f"{gate} SHA {sha}" and run.get("conclusion") == "failure" for peer in FLEET for gate in ("SAN", "PERF") for run in gate_runs(peer, gate))
             if failed:
                 print(f"FC009_CANONICAL_GATE_FAIL {key} {sha}")
                 continue
