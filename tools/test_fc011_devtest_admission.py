@@ -35,19 +35,17 @@ class DevAdmissionTests(unittest.TestCase):
     def test_legacy_queue_semantics(self):
         for suffix in ("","-A","-B","-C"):
             node = BASE+suffix
-            legacy = suffix == "-A"
-            universal = suffix == ""
             cases = [
-                (dict(remove=("id",),change={"request_id":"test-1"}), legacy or universal),
+                (dict(remove=("id",),change={"request_id":"test-1"}), True),
                 (dict(change={"id":None,"request_id":"test-1"}), False),
                 (dict(change={"id":"other","request_id":"test-1"}), False),
-                (dict(change={"dispatched_at":""}), not legacy and not universal),
-                (dict(change={"dispatched_at":False}), not legacy and not universal),
-                (dict(change={"dispatched_at":0}), not legacy and not universal),
+                (dict(change={"dispatched_at":""}), False),
+                (dict(change={"dispatched_at":False}), False),
+                (dict(change={"dispatched_at":0}), False),
                 (dict(remove=("dispatched_at",)), False),
                 (dict(change={"service":"CERT"}), False),
                 (dict(change={"test":"build"}), False),
-                (dict(execution={"executor":"BYTECODE"}), not legacy and not universal),
+                (dict(execution={"executor":"BYTECODE"}), False),
             ]
             for kwargs, expected in cases:
                 with self.subTest(node=node,kwargs=kwargs):
