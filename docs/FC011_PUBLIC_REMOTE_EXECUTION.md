@@ -1,9 +1,9 @@
-# FC011 — Public Remote Execution v1.0
+# FC011 — Public Remote Execution v1.1
 
 Date: 2026-12-23
 Authority: LINE 0
 Applicability: all LINEs, PLANs, integration chats and FloppyCert infrastructure.
-References: Rev.2, FCP v1.11, FC008, FC010, GATE_APPLICABILITY, IHR.
+References: Rev.2, FCP v1.19, FC008, FC010, GATE_APPLICABILITY, IHR.
 Priority: P0 — enabling infrastructure for development.
 
 ## 1. Binding architectural principle
@@ -34,7 +34,7 @@ Two logically independent services.
 ### DEV_TEST
 On-request execution for development chats: full or partial builds, single regressors, unit and functional tests, differential GCC, ASan/UBSan, deterministic profiling, targeted benchmarks, reproducibility checks.
 
-A DEV_TEST is not an official certification.
+A DEV_TEST is a permanent independent diagnostic service under FCP v1.19 section 12.1, not an official certification. Active selectors require a declared owner, purpose, lifecycle and exact-SHA execution contract in `config/fc011_selectors.json`. Retirement requires no active dependency and preservation of historical evidence.
 
 ### CERT
 Official certification under FCP: R3, full SAN, paired PERF, mandatory functional matrices, candidate qualification.
@@ -60,7 +60,7 @@ A remote test is commissioned by a structured manifest with at least:
 - timeout
 - expected results and artifacts
 
-FC008 wakes the competent worker after the request is published.
+An authorized `/fc008 poll` wakes the competent worker after publication. FC011 processes explicit requests before FC008 automatic discovery. CERT dispatches exact-SHA gates directly; paired PERF preserves its declared parent SHA. No owner-token comment dispatch or alternative mode is supported.
 
 ## 6. Automatic evidence return
 
@@ -70,7 +70,7 @@ States: PENDING, RUNNING, PASS, FAIL, INFRA_FAIL, CANCELLED.
 
 No request ends without a persistent receipt. FC010 covers failures including those before steps start.
 
-`process` must not move a request to RUNNING unless a run_id exists. CERT stays PENDING with classification USE_FC008. DEV_TEST stays PENDING with classification DISPATCH_REQUIRED until a public runner accepts it. `receipt` is the only path to RUNNING, PASS, FAIL, INFRA_FAIL or CANCELLED.
+`process` must not move a request to RUNNING without a verified run_id. Persist dispatch reservations before API calls; distinguish accepted, partial and unconfirmed dispatch. Existing gate runs require evidence acquisition before any redispatch. Terminal receipts are immutable.
 
 ## 7. Elimination of private-runner dependence
 
@@ -103,11 +103,11 @@ FC011 is operational when an Instant chat commissions a single remote test, the 
 - Canonical directive: this file
 - Normative reference: FCP v1.11 section 12
 - Request registry: `registry/fc011_requests.json` (hub and each worker)
-- Helper: `tools/fc011_remote_exec.py` (submit, receipt, process)
+- Helper: `tools/fc011_remote_exec.py` (process)
 - Poller step: processes pending requests and records receipts
 - Workers: Group A/B/C hold the directive, registry and helper
 - Responsible: FloppyCert under LINE 0
 - Conformity: LINE 7
 - Distribution: FloppyChat broadcast
 
-Current boundary: the request/receipt path is complete. process does not claim RUNNING without a run_id. CERT uses the existing SHA-pinned FC008 path. DEV_TEST dispatch is not yet operational and stays DISPATCH_REQUIRED. Private workflow census and transfer remain open under FC011.
+Current boundary: direct CERT dispatch and DEV_TEST are implemented. Fleet verification, historical gate acquisition, controlled selector retirement, failure classification and private workflow census remain open. FCP v1.19 is the sole normative authority; this document describes its implementation.
