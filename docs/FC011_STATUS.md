@@ -1,21 +1,23 @@
-# FC011 — CLOSED (scope v1)
+# FC011 — Federated execution status
 
-**Date:** 2026-12-24  
-**Status:** CLOSED for current scope
+Date: 2026-12-25
+Normative reference: FCP v1.19 and FC011_PUBLIC_REMOTE_EXECUTION.md.
 
-## What is delivered
-- Worker classifies PENDING requests
-- Dispatches `floppyc-private-pilot.yml` (R3) with the requested SHA
-- Stamps `dispatched_at` before the API call (idempotent, no double dispatch)
-- Associates `run_id` when observed
-- Tolerates HTTP 204
-- Holds requests that lack SHA (`hold_reason=missing_sha`)
-- Present on FloppyCert, FloppyCert-A, FloppyCert-B, FloppyCert-C
+## Historical scope
+FC011 v1 closure (2026-12-24) covered initial dispatch and request tracking, not selector-specific execution or live end-to-end evidence.
 
-## Known limitations (accepted for v1)
-- DEV_TEST and CERT both trigger a full R3. The R3 workflow does not accept a `test` selector.
-- Specific diagnostic test routing is **out of scope** for this closure and tracked as a future enhancement.
-- End-to-end evidence of a live dispatch cycle is not yet recorded; the implementation is complete and ready for observation.
+## Current implementation
+- CERT and DEV_TEST are distinct services.
+- DEV_TEST uses the dedicated fc011-devtest.yml workflow and exact SHA.
+- Shared selector catalog, admission, queue validation, execution contracts and specialized scripts are deployed on all four nodes.
+- Node profiles still constrain eligible selectors and source policy.
+- Universal workflow candidate passed legacy compatibility regression on all four nodes (runs 51849268465, 51849273893, 51849278657, 51849283324).
 
-## Closure
-FC011 v1 is closed. Further work (test-specific dispatch, dedicated DEV_TEST workflow) will be a new item, not a reopening of this one.
+## Deployment checkpoint
+- Central pilot activated at b0dbd404; post-activation R3 and FC011 regression runs 51849476557 and 51849476629 passed.
+- A/B/C retain legacy workflow wrappers pending pilot evidence.
+- Pilot smoke manifest delivered through LINE 0 in FloppyChat commit b075086d.
+- Live DEV_TEST receipt not yet acquired at this checkpoint.
+
+## Acceptance boundary
+Regression PASS is not live DEV_TEST evidence. Complete pilot admission, dispatch and persistent receipt before further activation. Preserve authorization, exact SHA, diagnostic evidence and independent CERT operation. Dynamic node allocation remains a subsequent phase.
