@@ -65,6 +65,16 @@ def pages(url, token, limit=None):
         page += 1
 
 
+def gate_pass(runs, label, sha):
+    """Require exact-SHA, completed PASS receipts; missing/active/failing is not PASS."""
+    title = f"{label} SHA {sha}"
+    matched = [run for run in runs if run.get("display_title") == title]
+    return bool(matched) and all(
+        run.get("status") == "completed" and run.get("conclusion") == "success"
+        for run in matched
+    )
+
+
 def resolve_qualified_registry(registry, source_token):
     """Resolve canonical qualified entries without silently overwriting conflicts."""
     if registry.get("schema_version") != 1 or not isinstance(registry.get("plans"), dict):
@@ -96,13 +106,14 @@ def main():
     if not source_token or not dest_token:
         raise RuntimeError("BLOCKED_AUTH")
 
-    success_shas = set()
+    r3_receipts = {}
     for peer in FLEET:
         for run in pages(f"/repos/{peer}/actions/workflows/floppyc-private-pilot.yml/runs", dest_token, 3):
-            if run.get("conclusion") == "success":
-                match = RUN_RE_R3.fullmatch(run.get("display_title", ""))
-                if match:
-                    success_shas.add(match.group(1))
+            match = RUN_RE_R3.fullmatch(run.get("display_title", ""))
+            if match:
+                r3_receipts.setdefault(match.group(1), []).append(run)
+    success_shas = {sha for sha, runs in r3_receipts.items()
+                    if gate_pass(runs, "R3", sha)}
 
     print(f"FC009_CERTIFIED_SHAS={len(success_shas)}")
 
