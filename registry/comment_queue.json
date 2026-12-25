@@ -15736,6 +15736,20 @@
       "conclusion": null,
       "created_at": "2026-12-25T21:48:12Z",
       "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 1d9bd6d896730b720fa80d7a4c2ea5c287ec945b\napplicability: RECEIVED\naffected_lines: line/0-ci001-pre-wshmem\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8077126671": {
+      "type": "FC008",
+      "created_at": "2026-12-25T21:43:59Z"
+    },
+    "8077253303": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "1d9bd6d896730b720fa80d7a4c2ea5c287ec945b",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-25T21:50:51Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 1d9bd6d896730b720fa80d7a4c2ea5c287ec945b\napplicability: RECEIVED\naffected_lines: line/0-ci001-pre-wshmem\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
     }
   },
   "consumed_ids": [
@@ -17325,8 +17339,10 @@
     "8077010800",
     "8077037068",
     "8077088361",
+    "8077126671",
     "8077151653",
-    "8077204316"
+    "8077204316",
+    "8077253303"
   ],
-  "updated_at": "2026-12-25T21:48:41Z"
+  "updated_at": "2026-12-25T21:51:43Z"
 }
