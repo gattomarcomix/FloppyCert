@@ -86,6 +86,19 @@ def gate_state(runs, label, sha):
     return "UNKNOWN"
 
 
+def load_required_gates():
+    """Load the local shared policy; no exemption is authorized by schema v1."""
+    path = os.path.join(os.path.dirname(__file__), "..", "config", "fc009_gate_policy.json")
+    with open(path, encoding="utf-8") as handle:
+        policy = json.load(handle)
+    if (policy.get("schema_version") != 1
+            or policy.get("default_required_gates") != ["R3", "SAN", "PERF"]
+            or policy.get("plan_overrides") != {}
+            or policy.get("known_candidate_failure_blocks_qualification") is not True):
+        raise RuntimeError("FC009_INVALID_GATE_POLICY")
+    return tuple(policy["default_required_gates"])
+
+
 def qualification_ready(states, required_gates=("R3", "SAN", "PERF")):
     """Evaluate an explicitly authorized gate scope; default is conservative.
 
@@ -179,7 +192,7 @@ def main():
             states = {gate: gate_state(
                 (run for peer in FLEET for run in gate_runs(peer, gate)), gate, sha)
                 for gate in ("SAN", "PERF")}
-            if not qualification_ready({"R3": "PASS", **states}):
+            if not qualification_ready({"R3": "PASS", **states}, load_required_gates()):
                 print(f"FC009_SKIP_UNQUALIFIED plan={name} sha={sha} gates={states}")
                 continue
             plan_baselines.setdefault(group, []).append((name, sha))
@@ -204,7 +217,7 @@ def main():
             states = {gate: gate_state(
                 (run for peer in FLEET for run in gate_runs(peer, gate)), gate, sha)
                 for gate in ("SAN", "PERF")}
-            if not qualification_ready({"R3": "PASS", **states}):
+            if not qualification_ready({"R3": "PASS", **states}, load_required_gates()):
                 print(f"FC009_CANONICAL_GATE_NOT_PROVEN {key} {sha} gates={states}")
                 continue
             notifications.append(f"FC009 BINDING ORDER: LINE 1 acquire canonical PLAN {key} {sha} incrementally; PLAN B HOLD does not block A or CORE after A acquisition. Preserve history, merge, manifest, FC008. Integration promotion requires A+B and all gates.")
