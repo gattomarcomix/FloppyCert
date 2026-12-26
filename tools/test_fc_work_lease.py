@@ -1287,5 +1287,58 @@ class DispatchAttestationTests(unittest.TestCase):
                                      evidence), evidence)
 
 
+
+class DispatchAttestationEmissionTests(unittest.TestCase):
+    def invoke(self, gate="R3", delta=None, failure=False):
+        from unittest.mock import patch, Mock
+        from fc_dispatch_preflight import preflight
+        from fc_dispatch_attestation import preflight_attestation
+        work, lease, _ = DispatchAttestationTests.prepare(self, gate)
+        env = DispatchPreflightTests.environment(self)
+        env.update(FCE_CORRELATION=preflight_attestation(work, lease,
+                   run_id=42, workflow_sha="c"*40)["correlation"],
+                   GITHUB_REPOSITORY=lease["worker"],
+                   GITHUB_RUN_ID="42", GITHUB_SHA="c"*40)
+        env.update(delta or {})
+        emit = Mock()
+        read = Mock(return_value=dict(ref="refs/heads/main",
+                    object=dict(type="commit", sha="1"*40)))
+        with patch("fc_dispatch_preflight.dispatch_git_readers", return_value=(read, Mock())), patch("fc_dispatch_preflight.read_dispatch_identity", return_value=(work, lease), side_effect=ValueError("blocked") if failure else None):
+            try:
+                result = preflight(gate, env, emit=emit)
+            except ValueError:
+                emit.assert_not_called()
+                raise
+        return result, emit, work, lease
+
+    setUp = WorkLeaseTests.setUp
+
+    def test_emission_all_gates(self):
+        import json
+        from fc_dispatch_attestation import preflight_attestation
+        for gate in ("R3", "SAN", "PERF"):
+            with self.subTest(gate=gate):
+                result, emit, work, lease = self.invoke(gate)
+                self.assertEqual(result, "IDENTITY_VERIFIED")
+                expected = preflight_attestation(work, lease, run_id=42, workflow_sha="c"*40)
+                emit.assert_called_once_with(json.dumps(expected, sort_keys=True,
+                                                        separators=(",", ":")))
+
+    def test_legacy_no_emission(self):
+        result, emit, _, _ = self.invoke(delta=dict(FCE_CORRELATION=""))
+        self.assertEqual(result, "LEGACY")
+        emit.assert_not_called()
+
+    def test_invalid_identity_no_emission(self):
+        for delta in (dict(GITHUB_RUN_ID=""), dict(GITHUB_RUN_ID="0"),
+                      dict(GITHUB_RUN_ID="042"), dict(GITHUB_RUN_ID="-1"),
+                      dict(GITHUB_SHA=""), dict(GITHUB_SHA="C"*40),
+                      dict(GITHUB_RUN_ATTEMPT="2")):
+            with self.subTest(delta=delta), self.assertRaises(ValueError):
+                self.invoke(delta=delta)
+        with self.assertRaises(ValueError):
+            self.invoke(failure=True)
+
+
 if __name__ == "__main__":
     unittest.main()
