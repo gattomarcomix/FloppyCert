@@ -405,5 +405,31 @@ class ScheduledCheckoutTests(unittest.TestCase):
                 guard.verify_scheduled_checkout(env, Mock(side_effect=bad))
 
 
+class ManifestGenerationTests(unittest.TestCase):
+    def test_generation_floor_and_conflict(self):
+        from unittest.mock import Mock, patch
+        from fc_federated_identity import HUB
+        read, read_blob = Mock(), Mock()
+        with patch("fc_generation_record.read_pinned_generation") as pinned:
+            with self.assertRaisesRegex(ValueError, "AUTHORITY_REQUIRED"):
+                guard.verify_manifest_generation(HUB, "a"*40, None, 0,
+                                                 read, read_blob)
+            pinned.assert_not_called()
+            pinned.return_value = None
+            def verify(previous, floor):
+                return guard.verify_manifest_generation(HUB, "a"*40,
+                    previous, floor, read, read_blob, authority_verified=True)
+            with self.assertRaisesRegex(ValueError, "GENERATION_UNVERIFIED"):
+                verify(None, 0)
+            pinned.return_value = ({"generation": 4, "blob": "b"*40}, "c"*40)
+            self.assertEqual(verify((3, "d"*40), 3)["generation"], 4)
+            for previous, floor, error in ((None, 5, "ROLLBACK"),
+                    ((5, "b"*40), 0, "ROLLBACK"),
+                    ((4, "d"*40), 0, "CONFLICT")):
+                with self.subTest(previous=previous, floor=floor):
+                    with self.assertRaisesRegex(ValueError, error):
+                        verify(previous, floor)
+
+
 if __name__ == "__main__":
     unittest.main()
