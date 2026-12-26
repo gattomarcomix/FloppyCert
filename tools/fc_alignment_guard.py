@@ -416,6 +416,41 @@ def verify_scheduled_checkout(environ, git_read):
     return repository, head
 
 
+def publish_manifest_generation(authority, expected_head, policy, previous,
+                                changes, read, read_blob, execute, *,
+                                authority_verified=False):
+    """Advance an existing verified manifest and generation in one CAS.
+
+    Bootstrap is deliberately excluded. No retry or implicit authority.
+    """
+    from fc_federated_identity import HUB
+    from fc_generation_record import read_pinned_generation
+    from fc_remote_cas import remote_files_transaction
+    if authority_verified is not True or authority != HUB:
+        raise ValueError("ALIGNMENT_AUTHORITY_REQUIRED")
+    path = "config/alignment_approvals.json"
+    generation_path = "config/alignment_approvals_generation.json"
+    result = read_pinned_generation(expected_head, generation_path, path,
+                                    "alignment-approvals", read, read_blob)
+    if result is None:
+        raise ValueError("ALIGNMENT_GENERATION_UNVERIFIED")
+    record, record_blob = result
+    old = build_approved_manifest(policy, previous, {}, authority_verified=True)
+    if git_blob_sha(old) != record["blob"]:
+        raise ValueError("ALIGNMENT_MANIFEST_PREIMAGE")
+    raw = build_approved_manifest(policy, previous, changes, authority_verified=True)
+    if raw == old:
+        return ("ALREADY_ALIGNED", None)
+    next_record = dict(record, generation=record["generation"] + 1,
+                       blob=git_blob_sha(raw))
+    generation_raw = (json.dumps(next_record, sort_keys=True,
+                      separators=(",", ":")) + "\n").encode("utf-8")
+    return remote_files_transaction(authority, "main", expected_head,
+        {path: record["blob"], generation_path: record_blob},
+        {path: raw, generation_path: generation_raw},
+        "Alignment: advance approved manifest generation", read, execute)
+
+
 def verify_manifest_generation(authority, expected_head, previous, trusted_floor,
                                read, read_blob, *, authority_verified=False):
     """Resolve a pinned manifest version; reject rollback and equivocation.
