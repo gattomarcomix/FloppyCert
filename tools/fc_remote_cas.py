@@ -286,6 +286,9 @@ def remote_files_transaction(repository, branch, expected_head, previous,
     if outcome[0] == "COMMITTED":
         if head == expected_head or blobs != desired:
             return ("HOLD_POSTFLIGHT_DRIFT", outcome[1])
+        if head != outcome[1]:
+            # Matching content at another head is not exact-commit evidence.
+            return ("CONTENT_CONVERGED", None)
         return outcome
     if blobs == desired:
         return ("CONTENT_CONVERGED", None)
