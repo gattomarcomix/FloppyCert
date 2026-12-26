@@ -238,5 +238,86 @@ class PinnedPublicationTests(unittest.TestCase):
             self.assertEqual(repo.raw, b"old")
 
 
+class PinnedTransferRepository(PinnedRepository):
+    def __init__(self):
+        super().__init__()
+        self.policy["binding"]["publish"].append(FLEET[2])
+        self.revoked_grant = "transfer"
+
+    def revoke(self):
+        self.policy["binding"][self.revoked_grant] = []
+        self.head = "2"*40
+
+    def execute(self, query, variables):
+        from test_fc_fenced_publication import TransferRepository
+        if self.policy_race == "at_commit":
+            self.revoke()
+        return TransferRepository.execute(self, query, variables)
+
+
+class PinnedTransferTests(unittest.TestCase):
+    def invoke(self, repo, **overrides):
+        from fc_federated_publication import transfer_pinned
+        args = dict(policy_path="policy.json", authenticated_worker=HUB,
+                    expected_head="1"*40, expected_fence=repo.fence,
+                    new_writer=FLEET[2], message="pinned transfer",
+                    read=Mock(wraps=repo.read), read_blob=Mock(wraps=repo.read_blob),
+                    execute=Mock(wraps=repo.execute))
+        args.update(overrides)
+        return transfer_pinned(**args), args
+
+    def test_success(self):
+        import json
+        repo = PinnedTransferRepository()
+        result, args = self.invoke(repo)
+        self.assertEqual(result, ("COMMITTED", "4"*40))
+        self.assertEqual(json.loads(repo.fence_raw),
+                         dict(repo.fence, epoch=42, writer=FLEET[2]))
+        self.assertEqual(repo.raw, b"old")
+        args["execute"].assert_called_once()
+        request = args["execute"].call_args.args[1]["input"]
+        self.assertEqual(request["expectedHeadOid"], "1"*40)
+        self.assertEqual(request["fileChanges"]["additions"][0]["path"], "fence.json")
+
+    def test_revocation_races(self):
+        for grant in ("transfer", "publish"):
+            for race, expected, calls in (
+                    ("after_policy", "HOLD_FENCE_PRECONDITION", 0),
+                    ("at_commit", "CONFLICT", 1)):
+                repo = PinnedTransferRepository()
+                original = repo.fence_raw
+                repo.revoked_grant = grant
+                repo.policy_race = race
+                result, args = self.invoke(repo)
+                self.assertEqual(result, (expected, None))
+                self.assertEqual(args["execute"].call_count, calls)
+                self.assertEqual(repo.fence_raw, original)
+                self.assertEqual(repo.raw, b"old")
+                self.assertEqual(repo.policy["binding"][grant], [])
+
+    def test_denials(self):
+        for kind, expected in (("transfer", "HOLD_TRANSFER_AUTHORITY"),
+                               ("publish", "HOLD_RECIPIENT_AUTHORITY"),
+                               ("missing", "HOLD_POLICY_UNVERIFIED"),
+                               ("stale", "HOLD_POLICY_UNVERIFIED"),
+                               ("overlap", "HOLD_POLICY_UNVERIFIED")):
+            repo = PinnedTransferRepository()
+            original = repo.fence_raw
+            overrides = {}
+            if kind in ("transfer", "publish"):
+                repo.policy["binding"][kind] = []
+            elif kind == "missing":
+                overrides["policy_path"] = "missing.json"
+            elif kind == "stale":
+                overrides["expected_head"] = "9"*40
+            else:
+                repo.policy["fence_path"] = "policy.json"
+            result, args = self.invoke(repo, **overrides)
+            self.assertEqual(result, (expected, None))
+            args["execute"].assert_not_called()
+            self.assertEqual(repo.fence_raw, original)
+            self.assertEqual(repo.raw, b"old")
+
+
 if __name__ == "__main__":
     unittest.main()
