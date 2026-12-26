@@ -767,5 +767,35 @@ class BootstrapSelectionTests(unittest.TestCase):
             self.resolve(self.selection)
 
 
+class HistoricalInventoryTests(unittest.TestCase):
+    def test_pinned_tree_and_negative_identity(self):
+        from unittest.mock import patch
+        head, root, subtree, blob = ("a"*40, "b"*40, "c"*40, "d"*40)
+        repo = guard.REPOS[0]
+        responses = {
+            "/git/commits/" + head: {"sha": head, "tree": {"sha": root}},
+            "/git/trees/" + root: {"sha": root, "truncated": False,
+                "tree": [{"path": "tools", "type": "tree", "sha": subtree}]},
+            "/git/trees/" + subtree: {"sha": subtree, "truncated": False,
+                "tree": [{"path": "shared.py", "type": "blob", "sha": blob}]}}
+        def read(node, suffix, token):
+            self.assertEqual(node, repo)
+            return responses[suffix]
+        with patch.object(guard, "api", side_effect=read):
+            self.assertEqual(guard.inventory_at_head(repo, head, "token"),
+                             (head, {"tools/shared.py": blob}))
+            responses["/git/commits/" + head]["sha"] = blob
+            with self.assertRaisesRegex(ValueError, "ALIGNMENT_INVALID_SNAPSHOT"):
+                guard.inventory_at_head(repo, head, "token")
+            responses["/git/commits/" + head]["sha"] = head
+            responses["/git/trees/" + subtree]["sha"] = blob
+            with self.assertRaisesRegex(ValueError, "ALIGNMENT_INCOMPLETE_TREE"):
+                guard.inventory_at_head(repo, head, "token")
+            responses["/git/trees/" + subtree]["sha"] = subtree
+            responses["/git/trees/" + subtree]["truncated"] = True
+            with self.assertRaisesRegex(ValueError, "ALIGNMENT_INCOMPLETE_TREE"):
+                guard.inventory_at_head(repo, head, "token")
+
+
 if __name__ == "__main__":
     unittest.main()
