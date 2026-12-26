@@ -416,6 +416,34 @@ def verify_scheduled_checkout(environ, git_read):
     return repository, head
 
 
+def verify_manifest_generation(authority, expected_head, previous, trusted_floor,
+                               read, read_blob, *, authority_verified=False):
+    """Resolve a pinned manifest version; reject rollback and equivocation.
+
+    The authority and durable floor must be supplied by trusted policy.
+    No approval is inferred from replica agreement or a mutable HEAD.
+    """
+    from fc_generation_record import read_pinned_generation
+    from fc_sync_event import classify_synchronization
+    from fc_federated_identity import HUB
+    if authority_verified is not True or authority != HUB:
+        raise ValueError("ALIGNMENT_AUTHORITY_REQUIRED")
+    path = "config/alignment_approvals.json"
+    result = read_pinned_generation(expected_head,
+        "config/alignment_approvals_generation.json", path,
+        "alignment-approvals", read, read_blob)
+    if result is None:
+        raise ValueError("ALIGNMENT_GENERATION_UNVERIFIED")
+    record, record_blob = result
+    incoming = (record["generation"], record["blob"])
+    status, identity = classify_synchronization(authority, path, previous,
+                                                incoming, trusted_floor)
+    if status in ("ROLLBACK", "CONFLICT"):
+        raise ValueError("ALIGNMENT_" + status)
+    return {"generation": incoming[0], "blob": incoming[1],
+            "record_blob": record_blob, "identity": identity, "status": status}
+
+
 def run_local_alignment(checkout_repository, policy, expected_blob, token, *,
                         checkout_verified=False, authority_verified=False):
     """Bounded operational entry point; no dispatch or cross-node writes.
