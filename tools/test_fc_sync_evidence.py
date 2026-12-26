@@ -56,5 +56,66 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(self.decide("EXCLUSIVE", new=b"abc"), "HOLD")
 
 
+class StreamTests(unittest.TestCase):
+    def compare(self, old, new, strategy="APPEND_ONLY", fragment=65536,
+                sizes=None, blobs=None, streams=None):
+        import io
+        from fc_sync_evidence import decide_verified_stream
+        class Bounded(io.BytesIO):
+            def read(self, n=-1):
+                if not 0 <= n <= 65536:
+                    raise AssertionError("unbounded read")
+                return super().read(min(n, fragment))
+        policy = dict(schema_version=1, object_id="test.object",
+                      strategy=strategy, authority="test.authority",
+                      visibility="PRIVATE", freshness_seconds=60)
+        a, b = streams if streams is not None else (Bounded(old), Bounded(new))
+        sizes = sizes if sizes is not None else (len(old), len(new))
+        blobs = blobs if blobs is not None else (git_blob_sha(old), git_blob_sha(new))
+        return decide_verified_stream(policy, 1, 2, a, b, *sizes, *blobs,
+                                      authority_verified=True, freshness_verified=True)
+
+    def test_equivalence(self):
+        for n in (0, 1, 65535, 65536, 65537, 131073):
+            old = b"a"*n
+            for new in (old, old+b"x", old[:-1], b"x"+old):
+                for strategy in ("AUTHORITATIVE", "MERGEABLE", "APPEND_ONLY", "EXCLUSIVE"):
+                    with self.subTest(n=n, size=len(new), strategy=strategy):
+                        self.assertEqual(self.compare(old, new, strategy),
+                                         EvidenceTests().decide(strategy, old=old, new=new))
+
+    def test_fragmented_reads(self):
+        old = b"a"*65537
+        for fragment in (1, 7, 4093, 65535):
+            self.assertEqual(self.compare(old, old+b"x", fragment=fragment), "ADVANCE")
+            self.assertEqual(self.compare(old, old[:-1]+b"x", fragment=fragment), "CONFLICT")
+
+    def test_lengths(self):
+        for sizes in ((2, 4), (4, 4), (3, 3), (3, 5), (-1, 4), (True, 4), (3, None)):
+            self.assertEqual(self.compare(b"abc", b"abcd", sizes=sizes), "HOLD")
+
+    def test_blob_mismatch(self):
+        for blobs in ((None, git_blob_sha(b"abcd")),
+                      (git_blob_sha(b"abc"), "0"*40)):
+            self.assertEqual(self.compare(b"abc", b"abcd", blobs=blobs), "HOLD")
+
+    def test_invalid_streams(self):
+        import io
+        class Broken:
+            def read(self, n):
+                raise OSError("read failure")
+        class Invalid:
+            def read(self, n):
+                return "x"
+        class Oversized:
+            def read(self, n):
+                return b"x"*(n+1)
+        for bad in (Broken(), Invalid(), Oversized(), None):
+            self.assertEqual(self.compare(b"abc", b"abcd", streams=(bad, io.BytesIO(b"abcd"))), "HOLD")
+            self.assertEqual(self.compare(b"abc", b"abcd", streams=(io.BytesIO(b"abc"), bad)), "HOLD")
+        shared = io.BytesIO(b"abc")
+        self.assertEqual(self.compare(b"abc", b"abc", streams=(shared, shared)), "HOLD")
+
+
 if __name__ == "__main__":
     unittest.main()
