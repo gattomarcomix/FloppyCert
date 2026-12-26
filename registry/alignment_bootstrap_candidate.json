@@ -1,0 +1,257 @@
+{
+  "schema_version": 1,
+  "approval_verified": false,
+  "heads": {
+    "FloppyCert": "542eb4e437b8fc5408edebbfd76cdaeef55043f8",
+    "FloppyCert-A": "2708715936aba7fe1b445f75134221fb7112270a",
+    "FloppyCert-B": "1829bfb87a48dd0a0f0f56c704ff77148be9e6e2",
+    "FloppyCert-C": "22ac4f1b1315b49f252e386b0c7478de94583dc4"
+  },
+  "policy_blob": "e1934e76def1bab2afa72680b74906fea84a571a",
+  "candidates": {
+    "config/fc005_node_profiles.json": "f091c40b129f7a49853a0882622e0676e35728ff",
+    "config/fc009_gate_policy.json": "13c83ac49b4aae5fda0d64f617143b71ca2ee562",
+    "config/fc009_node_profiles.json": "36d409ce6341aa32edca4177bdc271d8236b1fb7",
+    "docs/FC011_PUBLIC_REMOTE_EXECUTION.md": "95372ed0d685a4b5fb715f606ac13dcfa48433e3",
+    "docs/FC013_COVERAGE_ACCELERATION.md": "910f52ebc95b68d65023ae32e4191d1402a458d0",
+    "docs/FC014_STATUS.md": "ec8742c1f487f22224ecec856a86e4ca068f188b",
+    "docs/FEDERATED_CERTIFICATION_PROTOCOL.md": "2375b9743592e6ed6a1750c896d14241c1856c87",
+    "tools/fc002_registry.py": "f273283c6e85b5efe89f7edf11fb7044d20171ce",
+    "tools/fc003_artifact_inspector.py": "3541225a9c934b61975ab1fa67610a97cf8b2ff4",
+    "tools/fc003_log_triage.py": "bb2ecf86d86a0c33ed3488ea105ee05348040287",
+    "tools/fc003_triage.py": "29d8d07e20e29756da1a11ec618c54e8a2a74062",
+    "tools/fc005_workflow_policy.py": "7ad30a45bc4a2de8c25861373caa360697cdd848",
+    "tools/fc009_hierarchical.py": "8e52e0be759101d7d2b8f2346b284cf9fabd4c7a",
+    "tools/fc009_snapshot.py": "9249eeb2df238a455f840eabe603d9d4607324da",
+    "tools/fc010_failure_reporting.py": "8683be159ecb3eee7979582d02274e2f8935d0c5",
+    "tools/fc011_historical_perf.py": "2da47b776010d274022886988871d5326b46b9c0",
+    "tools/fc011_remote_exec.py": "e24e79749dadb5851e91e74a01d3288cdea34e5f",
+    "tools/fc013_coverage_validator.py": "d57901f4ee1d18196b74a07d593196c7911ae086",
+    "tools/fc014_aggregate.py": "9f1a3a254f7e0b1d25c3d93c453d54006b02c2fc",
+    "tools/fc014_cell_evidence.py": "b1deef62ea927ee71643b516078f7b10d91807cd",
+    "tools/fc014_receipt.py": "408e62b7c7c18a6c271c67cd660dfd26126b7432",
+    "tools/fc014_run_suite_adapter.py": "1f76a8cb73d3c3649c81af2ca7151f595d9ef81e",
+    "tools/fc_applicability.py": "f9df32388663f0f79a20314ee5bbe0836c5d9133",
+    "tools/fc_atomic_persistence.py": "ad2aae96ec2df831d3cfffbfebdf20c1e063551f",
+    "tools/fc_blob_acquisition.py": "011a2bc7c9ee9845fd537cae6a7aa5b705a985fb",
+    "tools/fc_blob_identity.py": "aa7676049c25bd77b3953cb9407e406e8b644b5d",
+    "tools/fc_blocks.py": "b523dd04a41010c9fbd23a7bff8908188507cd69",
+    "tools/fc_branch_guard.py": "98790b8719f33443f6b823d5e4f146b78427b338",
+    "tools/fc_cert_admission.py": "e2c9f4b0528225c051632d2bbea6c984d29a8916",
+    "tools/fc_comment_queue.py": "02da9595bd8eb0eed97dc1c698d2cd57f33f6dd5",
+    "tools/fc_federated_authority.py": "187562f539b43a1717dde48efdf08616c4754053",
+    "tools/fc_federated_identity.py": "4d30a257d0599242d6048ade1901c0ae540b5b0d",
+    "tools/fc_federated_policy.py": "a46267a95baa84cdcaf4848b78a14f17f62748cd",
+    "tools/fc_federated_publication.py": "1272fa03cde047a129872b47e544a773e735dce0",
+    "tools/fc_fenced_publication.py": "3c1ee1a8aef00b8b67d0a9188bf02f275a3c5339",
+    "tools/fc_generation.py": "dc9387d801f9e31f6ee7bebb8a411d92a17b8925",
+    "tools/fc_generation_record.py": "79504a24295c8ef41e11e2bab23a20065d966dbe",
+    "tools/fc_ihr.py": "10ecf235af94465165c6a02f9a65e4ae0aa1985d",
+    "tools/fc_ihr_fanout.py": "66d14f06c3280a2ca8cf041e25e07d770f9d4830",
+    "tools/fc_object_contract.py": "3edd0021a91acdfe420c1403a00e5926bbfe50b1",
+    "tools/fc_registry.py": "acaf7a1504e6cb74cdd9b46bcf250883b2cd31b3",
+    "tools/fc_remote_cas.py": "fd7e7b66ea9ac99cdd1b1c3c5f1fe832d3091e06",
+    "tools/fc_retention.py": "32e0a5f2c1dd211f7d535e213e17320877101ebe",
+    "tools/fc_sync_decision.py": "6b3d3d29ff1fedf42714a56855c796478fa7904f",
+    "tools/fc_sync_event.py": "bad09c0724688f8353200c9b83758aa656fc06f7",
+    "tools/fc_sync_evidence.py": "fb82016d91ea84efa0a86f6bc199c18d6d871217",
+    "tools/fc_writer_fence.py": "3a240a36564d44d975b36a9478eedf6f46bd6607",
+    "tools/federated_poller.py": "4289394508971665b52ffeefe3a17b66bd8a2c21",
+    "tools/floppycert_admission.py": "133e01be4509f6ebc68b14b462ba74003b8ca2a1",
+    "tools/floppycert_evidence.py": "19f24f987f0476a1e1f5444be6560da3afbf364b",
+    "tools/floppycert_github_verify.py": "f94574b7b50551cb9a807b9306dc4040f033ad91",
+    "tools/floppycert_package.py": "c99d93354e248278411de955d47a4fb48d9b7ad7",
+    "tools/floppycert_package_v2.py": "37afe32582cb538c12150243a6dd48cb6f915128",
+    "tools/test_fc002_registry.py": "724251db189595ff12e5eff23c19ba42a70724e5",
+    "tools/test_fc003_artifact_inspector.py": "d39cddaa384433ca3b073d240f2c63f1b9e39aca",
+    "tools/test_fc003_log_triage.py": "749fa2f85eec6b0c56744cb66ffb561b1ab9080e",
+    "tools/test_fc003_triage.py": "70f09f20f65e22ceef891d814a74bedf9efb15e8",
+    "tools/test_fc005_workflow_policy.py": "550f6cb231000cbe0c7eda26bdaff91e529e50f5",
+    "tools/test_fc009_gate_policy.py": "9f390b56a590568af2bdc8b9af3c0ba602c8fe63",
+    "tools/test_fc009_registry.py": "5b959a4a0b6fb975e6811e1db9b078f62eab497c",
+    "tools/test_fc009_snapshot.py": "6ffbbd81fca04767556d8ac6637c56fce84867c4",
+    "tools/test_fc011_admission.py": "76ee8e47dd70652c72de4899ebf81ff7d2e988c1",
+    "tools/test_fc011_historical_perf.py": "599dd0377f672c358fe56e8fbb52d3c2738fcfcd",
+    "tools/test_fc011_remote_exec.py": "e3a9f42a102362d25d19547142aa7303ab504af1",
+    "tools/test_fc011_selector_catalog.py": "33ac943d236e3140b8c33f62eb58e3db87e4cd3c",
+    "tools/test_fc013_coverage_validator.py": "35e03b30c186c63cd4506225585eb86c3715e759",
+    "tools/test_fc014_aggregate.py": "5de6ff82cc9e302c807a5633944fffb395a9dab6",
+    "tools/test_fc014_cell_evidence.py": "6c1fe4f6064a76e74e8c27e4f6cbd9d844b67538",
+    "tools/test_fc014_workflow_contract.py": "c3b9548445f03a9d24ec14b504396762f1dbfddc",
+    "tools/test_fc_applicability.py": "3d5769ca2bb7105430499136013fdbe18878d114",
+    "tools/test_fc_atomic_persistence.py": "a64757461f2e9c987c228a8e76bfebb0363ff4fc",
+    "tools/test_fc_blob_acquisition.py": "0da859beacb5a097aebee6394f4c4a91191f1557",
+    "tools/test_fc_blob_identity.py": "4ff3af179c3383a278b23a10760576fb385577ca",
+    "tools/test_fc_federated_authority.py": "9a50e28e557f2b0bcd4a1e20654721ad8b6f38e2",
+    "tools/test_fc_federated_identity.py": "69951669eb547a4cd8a418df091da8e492a20328",
+    "tools/test_fc_federated_policy.py": "a0809466cef56f1eb34863e84eb18573cf5c0af6",
+    "tools/test_fc_federated_publication.py": "5a59988a9bc2e7374c32809ee0086749525f7f04",
+    "tools/test_fc_fenced_publication.py": "fa0a52d72c748efae9ed43ffff5c7397f6ab3b11",
+    "tools/test_fc_generation.py": "b2f6bf794218c4fa0e7ecd03bcc5a3285456eabc",
+    "tools/test_fc_generation_record.py": "77ffba79677a738edd369909b7e23269b4387ca0",
+    "tools/test_fc_object_contract.py": "4a37dcbd1222e26040209a4c197e70f5ac4bac0e",
+    "tools/test_fc_remote_cas.py": "5d721c9f7bc6b29a22102b9b3ff1244a7fef94af",
+    "tools/test_fc_sync_decision.py": "495664e5990dd5d08ae8240c3c4c812912c46503",
+    "tools/test_fc_sync_event.py": "83796f077d24374ec675c04295f1f5898dac29f3",
+    "tools/test_fc_sync_evidence.py": "292942d520c761de520cc5c555b6fb57df7bc1ad",
+    "tools/test_fc_writer_fence.py": "0b0ae36bb65ddbc09538319aa6414b08d4208261",
+    "tools/test_federated_poller.py": "dec6efe0ac7eb6b52614cf30fab9d9c2219ce7b3",
+    "tools/test_ihr_purge_recovery.py": "e65143a261d4ad2542b73ab3b27a8650ba27392e"
+  },
+  "review": {
+    "config/alignment_guard.json": {
+      "FloppyCert": "e1934e76def1bab2afa72680b74906fea84a571a",
+      "FloppyCert-A": "1745d8f1ebb363ffc3b2ff8a6efee9e500fe08b8",
+      "FloppyCert-B": "1745d8f1ebb363ffc3b2ff8a6efee9e500fe08b8",
+      "FloppyCert-C": "1745d8f1ebb363ffc3b2ff8a6efee9e500fe08b8"
+    },
+    "tools/fc_alignment_guard.py": {
+      "FloppyCert": "d725b7fb285511fa06106d9874e44c1ee2b234af",
+      "FloppyCert-A": "79e1e2269026451092970f727d82957368df937c",
+      "FloppyCert-B": "79e1e2269026451092970f727d82957368df937c",
+      "FloppyCert-C": "79e1e2269026451092970f727d82957368df937c"
+    },
+    "tools/fc_dispatch_archive_reader.py": {
+      "FloppyCert": "d5e2ba9ade5d674fa748822a031fa3e806aa32d2",
+      "FloppyCert-A": null,
+      "FloppyCert-B": null,
+      "FloppyCert-C": null
+    },
+    "tools/fc_dispatch_attestation.py": {
+      "FloppyCert": "799fe281c27af7b51d0f9fc6ea8dc33bb7c6585c",
+      "FloppyCert-A": null,
+      "FloppyCert-B": null,
+      "FloppyCert-C": null
+    },
+    "tools/fc_dispatch_evidence.py": {
+      "FloppyCert": "b97fc2aeca23eca58ec08b98bb3d42ef759a437f",
+      "FloppyCert-A": "b97fc2aeca23eca58ec08b98bb3d42ef759a437f",
+      "FloppyCert-B": null,
+      "FloppyCert-C": null
+    },
+    "tools/fc_dispatch_git_reader.py": {
+      "FloppyCert": "008357e83bed6661d7ad94894d0c694aa1c0a73a",
+      "FloppyCert-A": null,
+      "FloppyCert-B": null,
+      "FloppyCert-C": null
+    },
+    "tools/fc_dispatch_identity.py": {
+      "FloppyCert": "5d77a5ec9e5f8f8f55601e75f26bac7f398c0ce1",
+      "FloppyCert-A": null,
+      "FloppyCert-B": null,
+      "FloppyCert-C": null
+    },
+    "tools/fc_dispatch_job_evidence.py": {
+      "FloppyCert": "f99e5421b79c81a0c86e7b83a6a96d3074362391",
+      "FloppyCert-A": null,
+      "FloppyCert-B": null,
+      "FloppyCert-C": null
+    },
+    "tools/fc_dispatch_job_reader.py": {
+      "FloppyCert": "a53dec72eb216dff23511e0073e0d60c051907e8",
+      "FloppyCert-A": null,
+      "FloppyCert-B": null,
+      "FloppyCert-C": null
+    },
+    "tools/fc_dispatch_log_evidence.py": {
+      "FloppyCert": "c1dfd29b56bb20661c6645a54310cbc33a3dcd92",
+      "FloppyCert-A": null,
+      "FloppyCert-B": null,
+      "FloppyCert-C": null
+    },
+    "tools/fc_dispatch_log_reader.py": {
+      "FloppyCert": "76e41567e09b3d8f634a489df7750f6d7fa3d364",
+      "FloppyCert-A": null,
+      "FloppyCert-B": null,
+      "FloppyCert-C": null
+    },
+    "tools/fc_dispatch_policy.py": {
+      "FloppyCert": "1fd5c6bfed8a7525a6132c7691b30f1df56c89dd",
+      "FloppyCert-A": null,
+      "FloppyCert-B": null,
+      "FloppyCert-C": null
+    },
+    "tools/fc_dispatch_preflight.py": {
+      "FloppyCert": "45f3be8c2ed273b194141a880719bd753ffad24f",
+      "FloppyCert-A": null,
+      "FloppyCert-B": null,
+      "FloppyCert-C": null
+    },
+    "tools/fc_dispatch_step_log.py": {
+      "FloppyCert": "a77b4073a49d2b08ac2daa954ea9c16161b75d37",
+      "FloppyCert-A": null,
+      "FloppyCert-B": null,
+      "FloppyCert-C": null
+    },
+    "tools/fc_dispatch_transport.py": {
+      "FloppyCert": "19da3756822519b11a22309606a88912dfbf600a",
+      "FloppyCert-A": null,
+      "FloppyCert-B": null,
+      "FloppyCert-C": null
+    },
+    "tools/fc_effective_config.py": {
+      "FloppyCert": "c709ea6025054257cb7f67c2977701ab4911366a",
+      "FloppyCert-A": "c709ea6025054257cb7f67c2977701ab4911366a",
+      "FloppyCert-B": null,
+      "FloppyCert-C": null
+    },
+    "tools/fc_federated_load.py": {
+      "FloppyCert": "55680f9ac6443dd48284506f246637887d6fb738",
+      "FloppyCert-A": null,
+      "FloppyCert-B": null,
+      "FloppyCert-C": null
+    },
+    "tools/fc_federated_poller.py": {
+      "FloppyCert": "12202b12d0e2f4b1feba59d5a8f9ad58b5c981ec",
+      "FloppyCert-A": null,
+      "FloppyCert-B": null,
+      "FloppyCert-C": null
+    },
+    "tools/fc_shadow_access.py": {
+      "FloppyCert": "44e0d73f8596dc118debfc61369cef8139b2c17e",
+      "FloppyCert-A": null,
+      "FloppyCert-B": null,
+      "FloppyCert-C": null
+    },
+    "tools/fc_shadow_authority.py": {
+      "FloppyCert": "328818b3eeeec227eea9976d3dca6a9f2885d030",
+      "FloppyCert-A": null,
+      "FloppyCert-B": null,
+      "FloppyCert-C": null
+    },
+    "tools/fc_work_lease.py": {
+      "FloppyCert": "02b817cacfea012f510a8beb03022cedbf563446",
+      "FloppyCert-A": "02b817cacfea012f510a8beb03022cedbf563446",
+      "FloppyCert-B": null,
+      "FloppyCert-C": null
+    },
+    "tools/test_fc_alignment_guard.py": {
+      "FloppyCert": "31ed29a2678714e9b76988255e19a08d7cce9a63",
+      "FloppyCert-A": "90f02e81a6dcac9738ffb06df63a0a756ed34e8a",
+      "FloppyCert-B": "90f02e81a6dcac9738ffb06df63a0a756ed34e8a",
+      "FloppyCert-C": "90f02e81a6dcac9738ffb06df63a0a756ed34e8a"
+    },
+    "tools/test_fc_work_lease.py": {
+      "FloppyCert": "eadc4530feb2f85b248e1c2913ce72fc7e588873",
+      "FloppyCert-A": null,
+      "FloppyCert-B": null,
+      "FloppyCert-C": null
+    }
+  },
+  "excluded": [
+    ".github/workflows/encrypted-multifile-prototype.yml",
+    ".github/workflows/encrypted-package-prototype.yml",
+    ".github/workflows/fc004-targeted-triage.yml",
+    ".github/workflows/fc013-coverage-validator.yml",
+    ".github/workflows/fc014-full-regression.yml",
+    ".github/workflows/floppyc-perf-gate-experimental.yml",
+    ".github/workflows/floppyc-scale-synthetic.yml",
+    ".github/workflows/github-evidence-verifier.yml",
+    ".github/workflows/package-library-test.yml",
+    ".github/workflows/package-v2-test.yml",
+    ".github/workflows/public-admission-test.yml",
+    ".github/workflows/public-c-smoke.yml",
+    ".github/workflows/public-evidence-test.yml",
+    ".github/workflows/runner-diagnostic.yml"
+  ]
+}
