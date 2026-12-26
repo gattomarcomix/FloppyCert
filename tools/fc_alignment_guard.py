@@ -422,6 +422,33 @@ def verify_scheduled_checkout(environ, git_read):
     return repository, head
 
 
+def bootstrap_inventory_candidates(policy, inventories):
+    """Report initial candidates, never grant approval from replica agreement."""
+    if type(inventories) is not dict or set(inventories) != set(REPOS):
+        raise ValueError("ALIGNMENT_INVALID_INVENTORY")
+    import re
+    common = set(policy["common"]) | {"config/alignment_guard.json",
+                                      "tools/fc_alignment_guard.py"}
+    candidates, review, excluded = {}, {}, []
+    for path in sorted(common):
+        if (path in ALIGNMENT_RESERVED_PATHS or path in policy["observed_variants"]
+                or not path.startswith(("tools/", "config/", "docs/"))):
+            excluded.append(path)
+            continue
+        observed = {repo: inventories[repo].get(path) for repo in REPOS}
+        for oid in observed.values():
+            if oid is not None and (type(oid) is not str
+                    or not re.fullmatch(r"[0-9a-f]{40}", oid) or oid == "0"*40):
+                raise ValueError("ALIGNMENT_INVALID_INVENTORY")
+        values = set(observed.values())
+        if len(values) == 1 and None not in values:
+            candidates[path] = next(iter(values))
+        else:
+            review[path] = observed
+    return {"candidates": candidates, "review": review, "excluded": excluded,
+            "approval_verified": False}
+
+
 def bootstrap_manifest_generation(authority, expected_head, policy, approved,
                                   read, execute, *, authority_verified=False):
     """Explicit initial publication; both paths must be absent at pinned HEAD."""
