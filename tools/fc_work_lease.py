@@ -131,3 +131,49 @@ def acquire_initial_lease(work, *, worker, now, ttl, expected_head,
         return ("ACQUIRED", oid)
     except (ValueError, TypeError, KeyError, OSError, RuntimeError):
         return ("HOLD_ACQUISITION_UNVERIFIED", None)
+
+
+def persist_lease_transition(work, lease, *, worker, epoch, attempt, now,
+                             target, expected_head, read, read_blob, execute,
+                             run_id=None, evidence_verified=False,
+                             authority_verified=False):
+    """Persist one transition against the exact authenticated preimage.
+
+    Only TRANSITIONED authorizes the caller to consider this write confirmed.
+    No retry or dispatch is performed here.
+    """
+    from fc_federated_identity import HUB
+    from fc_remote_cas import remote_file_transaction, observe_remote_file
+    from fc_blob_identity import git_blob_sha
+    if authority_verified is not True:
+        return ("HOLD_AUTHORITY", None)
+    try:
+        current = validate_lease(lease, work)
+        candidate = transition_lease(
+            current, work, worker=worker, epoch=epoch, attempt=attempt,
+            now=now, target=target, run_id=run_id,
+            evidence_verified=evidence_verified)
+        path = "registry/work_leases/" + current["work_id"] + ".json"
+        head, blob = observe_remote_file(HUB, "main", path, read)
+        if head != expected_head or blob is None:
+            return ("HOLD_LEASE_PRECONDITION", None)
+        raw = read_blob(HUB, blob)
+        canonical = lambda value: (json.dumps(value, sort_keys=True,
+                                    separators=(",", ":")) + "\n").encode("ascii")
+        if type(raw) is not bytes or git_blob_sha(raw) != blob or raw != canonical(current):
+            return ("HOLD_LEASE_PREIMAGE", None)
+        desired = canonical(candidate)
+        status, oid = remote_file_transaction(
+            HUB, "main", path, expected_head, blob, desired,
+            "Transition work lease " + current["work_id"] + " to " + target,
+            read, execute)
+        if status != "COMMITTED":
+            return (status, None)
+        if type(oid) is not str or not SHA.fullmatch(oid) or oid == expected_head:
+            return ("HOLD_COMMIT_IDENTITY", None)
+        head, blob = observe_remote_file(HUB, "main", path, read)
+        if head != oid or blob != git_blob_sha(desired):
+            return ("HOLD_TRANSITION_POSTFLIGHT", None)
+        return ("TRANSITIONED", oid)
+    except (ValueError, TypeError, KeyError, OSError, RuntimeError):
+        return ("HOLD_TRANSITION_UNVERIFIED", None)
