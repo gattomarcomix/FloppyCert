@@ -1,4 +1,11 @@
 {
-  "quarantined": [],
+  "quarantined": [
+    {
+      "path": "outbox/LINE-4/IHR-PLAN-001-A-20261223113501-ACK.json",
+      "repo": "gattomarcomix/FloppyCert",
+      "quarantined_at": "2026-12-26T13:33:50.276101+00:00",
+      "id": "IHR-PLAN-001-A-20261223113501"
+    }
+  ],
   "purged": []
 }
