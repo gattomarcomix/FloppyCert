@@ -528,5 +528,40 @@ class ManifestFloorTests(unittest.TestCase):
             self.assertEqual(args[2], guard.git_blob_sha(args[4]))
 
 
+class FloorAcquisitionTests(unittest.TestCase):
+    def test_verified_read_and_bootstrap(self):
+        import json
+        from unittest.mock import Mock, patch
+        repo = guard.REPOS[1]
+        record = {"schema_version": 1, "object_id": "alignment-approvals",
+                  "generation": 4, "blob": "a"*40}
+        raw = (json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n").encode()
+        oid = guard.git_blob_sha(raw)
+        reader = Mock(return_value=("b"*40, oid))
+        blob_reader = Mock(return_value=raw)
+        self.assertEqual(guard.read_manifest_floor(repo, reader, blob_reader),
+                         ("b"*40, record, oid))
+        blob_reader.return_value = b"corrupt"
+        with self.assertRaisesRegex(ValueError, "FLOOR_UNVERIFIED"):
+            guard.read_manifest_floor(repo, reader, blob_reader)
+        reader.return_value = ("b"*40, None)
+        blob_reader.reset_mock()
+        self.assertEqual(guard.read_manifest_floor(repo, reader, blob_reader),
+                         ("b"*40, None, None))
+        blob_reader.assert_not_called()
+        writer = Mock()
+        with patch.object(guard, "apply_verified_blob", return_value="ALIGNED") as apply:
+            with self.assertRaises(ValueError):
+                guard.bootstrap_manifest_floor(repo, record, 4, reader, writer)
+            with self.assertRaisesRegex(ValueError, "ROLLBACK"):
+                guard.bootstrap_manifest_floor(repo, record, 5, reader, writer,
+                                               authority_verified=True)
+            apply.assert_not_called()
+            self.assertEqual(guard.bootstrap_manifest_floor(repo, record, 4,
+                reader, writer, authority_verified=True), "ALIGNED")
+            apply.assert_called_once_with(repo, "config/alignment_local_floor.json",
+                                          oid, None, raw, reader, writer)
+
+
 if __name__ == "__main__":
     unittest.main()
