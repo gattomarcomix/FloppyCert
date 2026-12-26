@@ -632,5 +632,91 @@ class DispatchAdapterTests(unittest.TestCase):
                       lease=dict(self.lease, state="RUN_BOUND", run_id=43))
 
 
+
+class DispatchTransportTests(unittest.TestCase):
+    def reader(self, replies):
+        import io
+        import json
+        from email.message import Message
+        from unittest.mock import patch
+        from fc_dispatch_transport import workflow_page_reader
+        requests = []
+        class Response(io.BytesIO):
+            status = 200
+            def geturl(self):
+                return self.url
+        class Opener:
+            def open(self, request, timeout):
+                requests.append(request)
+                if timeout != 30:
+                    raise AssertionError(timeout)
+                reply = replies.pop(0)
+                if isinstance(reply, Exception):
+                    raise reply
+                body, link, redirect = reply
+                response = Response(json.dumps(body).encode("utf-8"))
+                response.url = redirect or request.full_url
+                response.headers = Message()
+                if link:
+                    response.headers["Link"] = link
+                return response
+        with patch("urllib.request.build_opener", return_value=Opener()) as factory:
+            read = workflow_page_reader("test-token")
+            handler = factory.call_args.args[0]
+            self.assertIsNone(handler.redirect_request(None, None, 302, "", {}, "https://example.org"))
+        return read, requests
+
+    def test_pagination_and_authentication(self):
+        rows = [{} for _ in range(100)]
+        read, requests = self.reader([
+            (dict(total_count=101, workflow_runs=rows), '<https://example.org/>; rel="next"', None),
+            (dict(total_count=101, workflow_runs=[{}]), None, None)])
+        workflow = "floppyc-private-pilot.yml"
+        self.assertEqual(read(FLEET[0], workflow, None), (rows, "2"))
+        self.assertEqual(read(FLEET[0], workflow, "2"), ([{}], None))
+        for page, request in enumerate(requests, 1):
+            self.assertEqual(request.full_url, "https://api.github.com/repos/"+FLEET[0]+
+                             "/actions/workflows/"+workflow+"/runs?per_page=100&page="+str(page))
+            self.assertEqual(request.get_header("Authorization"), "Bearer test-token")
+            self.assertEqual(request.get_method(), "GET")
+
+    def test_incomplete_or_invalid_pages(self):
+        for body, link in ((dict(total_count=1, workflow_runs=[]), None),
+                           (dict(total_count=True, workflow_runs=[]), None),
+                           (dict(total_count=0, workflow_runs=[]), '<x>; rel="next"'),
+                           (dict(total_count=101, workflow_runs=[{}]*100), None),
+                           ([], None)):
+            read, _ = self.reader([(body, link, None)])
+            with self.subTest(body=body), self.assertRaises(ValueError):
+                read(FLEET[0], "floppyc-private-pilot.yml", None)
+
+    def test_drift(self):
+        read, _ = self.reader([
+            (dict(total_count=101, workflow_runs=[{}]*100), '<x>; rel="next"', None),
+            (dict(total_count=102, workflow_runs=[{}, {}]), None, None)])
+        read(FLEET[0], "floppyc-private-pilot.yml", None)
+        with self.assertRaises(ValueError):
+            read(FLEET[0], "floppyc-private-pilot.yml", "2")
+
+    def test_transport_failure_and_target(self):
+        from urllib.error import HTTPError
+        from fc_dispatch_transport import workflow_page_reader
+        for reply in (TimeoutError(), HTTPError("https://api.github.com", 403, "", {}, None),
+                      (dict(total_count=0, workflow_runs=[]), None, "https://example.org")):
+            read, _ = self.reader([reply])
+            with self.assertRaises(RuntimeError):
+                read(FLEET[0], "floppyc-private-pilot.yml", None)
+        read, requests = self.reader([])
+        for worker, workflow, cursor in (("other/repo", "floppyc-private-pilot.yml", None),
+                                         (FLEET[0], "other.yml", None),
+                                         (FLEET[0], "floppyc-private-pilot.yml", "02")):
+            with self.assertRaises(ValueError):
+                read(worker, workflow, cursor)
+        self.assertEqual(requests, [])
+        for token in ("", None, "a b", "a\n"):
+            with self.assertRaises(ValueError):
+                workflow_page_reader(token)
+
+
 if __name__ == "__main__":
     unittest.main()
