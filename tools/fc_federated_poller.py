@@ -82,3 +82,26 @@ def observe_shadow_plan(work, *, lease, eligible_workers, read_page, clock,
     return shadow_plan_from_snapshot(work, lease=lease, snapshot=snapshot,
         eligible_workers=eligible_workers, clock=clock,
         authority_verified=authority_verified)
+
+
+def shadow_dispatch_comparison(work, *, static_worker, lease, snapshot,
+                               eligible_workers, clock, enabled=False,
+                               authority_verified=False):
+    """Diagnostic hook for existing dispatch sites; never changes routing.
+
+    Disabled by default. No network, writes, or dispatch calls here.
+    The caller must not consume proposed_worker as a routing decision.
+    """
+    if enabled is not True:
+        return None
+    if type(static_worker) is not str or static_worker not in FLEET:
+        return dict(mode="SHADOW", status="HOLD_STATIC_WORKER",
+                    proposed_worker=None, dispatch_authorized=False)
+    plan = shadow_plan_from_snapshot(work, lease=lease, snapshot=snapshot,
+        eligible_workers=eligible_workers, clock=clock,
+        authority_verified=authority_verified)
+    proposed = plan["worker"]
+    return dict(mode="SHADOW", status=plan["status"],
+                static_worker=static_worker, proposed_worker=proposed,
+                differs=None if proposed is None else proposed != static_worker,
+                dispatch_authorized=False)
