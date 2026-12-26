@@ -153,5 +153,61 @@ class TransitionTests(unittest.TestCase):
             self.propose(bound, "TERMINAL", run_id=43, evidence_verified=True)
 
 
+
+class AcquisitionTests(unittest.TestCase):
+    setUp = WorkLeaseTests.setUp
+
+    def test_initial(self):
+        from fc_work_lease import initial_lease
+        self.assertEqual(initial_lease(self.work, FLEET[0], now=90, ttl=10), self.lease)
+        for now, ttl in ((0, 10), (True, 10), (90, 0), (90, -1), (90, True), (90, 1.0)):
+            with self.subTest(now=now, ttl=ttl), self.assertRaises(ValueError):
+                initial_lease(self.work, FLEET[0], now=now, ttl=ttl)
+
+    def test_acquisition_outcomes(self):
+        from unittest.mock import patch, Mock
+        from fc_work_lease import acquire_initial_lease
+        from fc_blob_identity import git_blob_sha
+        import json
+        old, new, other = "a"*40, "b"*40, "c"*40
+        raw = (json.dumps(self.lease, sort_keys=True, separators=(",", ":"))+"\n").encode("ascii")
+        blob = git_blob_sha(raw)
+        cases = [
+            (("COMMITTED", new), (new, blob), "ACQUIRED"),
+            (("COMMITTED", new), (other, blob), "HOLD_ACQUISITION_POSTFLIGHT"),
+            (("COMMITTED", new), (new, other), "HOLD_ACQUISITION_POSTFLIGHT"),
+            (("COMMITTED", old), None, "HOLD_COMMIT_IDENTITY"),
+            (("COMMITTED", None), None, "HOLD_COMMIT_IDENTITY"),
+            (("CONTENT_CONVERGED", None), None, "CONTENT_CONVERGED"),
+            (("CONFLICT", None), None, "CONFLICT"),
+            (("HOLD_PRECONDITION", None), None, "HOLD_PRECONDITION"),
+            (("HOLD_POSTFLIGHT_UNVERIFIED", new), None, "HOLD_POSTFLIGHT_UNVERIFIED"),
+        ]
+        for outcome, observation, expected in cases:
+            with self.subTest(expected=expected), patch("fc_remote_cas.remote_file_transaction", return_value=outcome) as cas, patch("fc_remote_cas.observe_remote_file", return_value=observation) as observe:
+                read, execute = Mock(), Mock()
+                result = acquire_initial_lease(self.work, worker=FLEET[0], now=90, ttl=10,
+                                               expected_head=old, read=read, execute=execute,
+                                               authority_verified=True)
+                self.assertEqual(result, (expected, new if expected=="ACQUIRED" else None))
+                cas.assert_called_once_with(FLEET[0], "main", "registry/work_leases/"+work_id(self.work)+".json",
+                                            old, None, raw, "Acquire work lease "+work_id(self.work), read, execute)
+                self.assertEqual(observe.call_count, int(observation is not None))
+
+    def test_authority_and_transport(self):
+        from unittest.mock import patch, Mock
+        from fc_work_lease import acquire_initial_lease
+        args = dict(worker=FLEET[0], now=90, ttl=10, expected_head="a"*40,
+                    read=Mock(), execute=Mock())
+        with patch("fc_remote_cas.remote_file_transaction") as cas:
+            for authority in (False, None, 1, "true"):
+                self.assertEqual(acquire_initial_lease(self.work, **args, authority_verified=authority),
+                                 ("HOLD_AUTHORITY", None))
+            cas.assert_not_called()
+        with patch("fc_remote_cas.remote_file_transaction", side_effect=OSError):
+            self.assertEqual(acquire_initial_lease(self.work, **args, authority_verified=True),
+                             ("HOLD_ACQUISITION_UNVERIFIED", None))
+
+
 if __name__ == "__main__":
     unittest.main()
