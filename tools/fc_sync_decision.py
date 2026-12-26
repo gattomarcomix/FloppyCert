@@ -43,3 +43,25 @@ def decide_mergeable(contract, previous, candidate, same_content, *,
     if decision == "ADVANCE" and not same_content:
         return "MERGE_REQUIRED"
     return decision
+
+
+def decide_append_only(contract, previous, candidate, same_content, *,
+                       authority_verified=False, identity_verified=False,
+                       freshness_verified=False, prefix_preserved=None):
+    """Classify append-only updates using caller-verified prefix evidence."""
+    policy = validate_object_contract(contract)
+    if policy["strategy"] != "APPEND_ONLY":
+        return "HOLD"
+    if not all(flag is True for flag in (
+            authority_verified, identity_verified, freshness_verified)):
+        return "HOLD"
+    if previous is None or candidate is None or same_content is None:
+        return "HOLD"
+    decision = compare_generation(previous, candidate, same_content)
+    if decision != "ADVANCE" or same_content:
+        return decision
+    if prefix_preserved is True:
+        return "ADVANCE"
+    if prefix_preserved is False:
+        return "CONFLICT"
+    return "HOLD"
