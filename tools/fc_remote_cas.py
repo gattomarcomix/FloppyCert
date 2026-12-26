@@ -235,3 +235,60 @@ def commit_files_cas(repository, branch, head, additions, message, execute):
             for path in sorted(paths)]}
     }}
     return classify_commit_response(execute(query, variables))
+
+
+def remote_files_transaction(repository, branch, expected_head, previous,
+                             additions, message, read, execute):
+    """Single-attempt multifile CAS with coherent pre/postflight observations."""
+    from fc_blob_identity import git_blob_sha
+    if type(previous) is not dict or type(additions) is not dict or set(previous) != set(additions):
+        raise ValueError("REMOTE_CAS_INVALID_PREIMAGES")
+    previous, additions = dict(previous), dict(additions)
+    # Validate the entire request without invoking remote transport.
+    commit_files_cas(repository, branch, expected_head, additions, message,
+                     lambda query, variables: {})
+    for oid in previous.values():
+        if oid is not None and (type(oid) is not str or not SHA.fullmatch(oid)):
+            raise ValueError("REMOTE_CAS_INVALID_PREIMAGES")
+    desired = {path: git_blob_sha(raw) for path, raw in additions.items()}
+
+    def observe_all():
+        heads, blobs = set(), {}
+        for path in sorted(additions):
+            head, blob = observe_remote_file(repository, branch, path, read)
+            heads.add(head)
+            blobs[path] = blob
+        if len(heads) != 1:
+            raise ValueError("REMOTE_CAS_INCOHERENT_HEAD")
+        return heads.pop(), blobs
+
+    try:
+        head, blobs = observe_all()
+    except (ValueError, TypeError, KeyError, OSError, RuntimeError):
+        return ("HOLD_PREFLIGHT_UNVERIFIED", None)
+    if head != expected_head or blobs != previous:
+        return ("HOLD_PRECONDITION", None)
+    if blobs == desired:
+        return ("ALREADY_ALIGNED", None)
+    try:
+        outcome = commit_files_cas(repository, branch, expected_head,
+                                   additions, message, execute)
+    except (OSError, RuntimeError):
+        outcome = ("UNKNOWN", None)
+    if outcome[0] == "CONFLICT":
+        return outcome
+    try:
+        head, blobs = observe_all()
+    except (ValueError, TypeError, KeyError, OSError, RuntimeError):
+        return ("HOLD_POSTFLIGHT_UNVERIFIED", outcome[1])
+    if head == expected_head and blobs != previous:
+        return ("HOLD_INCONSISTENT_OBSERVATION", outcome[1])
+    if outcome[0] == "COMMITTED":
+        if head == expected_head or blobs != desired:
+            return ("HOLD_POSTFLIGHT_DRIFT", outcome[1])
+        return outcome
+    if blobs == desired:
+        return ("CONTENT_CONVERGED", None)
+    if head == expected_head:
+        return ("HOLD_UNCHANGED_HEAD", None)
+    return ("HOLD_HEAD_ADVANCED", None)
