@@ -956,11 +956,15 @@ def scheduled_cli(environ, git_read):
 
 
 def main():
-    if sys.argv[1:] == ["--scheduled"]:
+    if sys.argv[1:] in (["--scheduled"], ["--bootstrap-dry-run"]):
         import subprocess
         def git_read(*args):
             return subprocess.check_output(["git", *args], text=True,
                 cwd=POLICY.parent.parent, timeout=30).strip()
+        if sys.argv[1:] == ["--bootstrap-dry-run"]:
+            result = scheduled_bootstrap_dry_run(os.environ, git_read)
+            print(json.dumps(result, sort_keys=True))
+            return 0 if result["status"] in ("VALIDATED_NO_WRITE", "HOLD_DISABLED") else 1
         result = scheduled_cli(os.environ, git_read)
         print(json.dumps(result, sort_keys=True))
         return 0 if result["status"] in ("OBSERVED", "HOLD_DISABLED") and not any(
