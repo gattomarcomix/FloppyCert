@@ -58,3 +58,35 @@ def validate_lease(lease, work):
     elif run is not None:
         raise ValueError("INVALID_LEASE_RUN")
     return dict(lease)
+
+
+def transition_lease(lease, work, *, worker, epoch, attempt, now,
+                     target, run_id=None, evidence_verified=False):
+    """Pure transition proposal; caller must authenticate and persist by CAS.
+
+    Persist DISPATCH_UNKNOWN before dispatch. Never redispatch on expiry.
+    Evidence must be independently bound to work, worker and attempt.
+    """
+    current = validate_lease(lease, work)
+    if (type(worker) is not str or worker != current["worker"]
+            or type(epoch) is not int or epoch != current["epoch"]
+            or type(attempt) is not int or attempt != current["attempt"]):
+        raise ValueError("STALE_LEASE_OWNER")
+    if type(now) is not int or now < 1:
+        raise ValueError("INVALID_LEASE_TIME")
+    if type(target) is not str:
+        raise ValueError("INVALID_LEASE_TRANSITION")
+    state = current["state"]
+    if state == "CLAIMED" and target == "DISPATCH_UNKNOWN":
+        if now >= current["expires_at"] or run_id is not None:
+            raise ValueError("LEASE_DISPATCH_BLOCKED")
+    elif state == "DISPATCH_UNKNOWN" and target == "RUN_BOUND":
+        if evidence_verified is not True:
+            raise ValueError("LEASE_EVIDENCE_REQUIRED")
+    elif state == "RUN_BOUND" and target == "TERMINAL":
+        if (evidence_verified is not True or type(run_id) is not int
+                or run_id != current["run_id"]):
+            raise ValueError("LEASE_TERMINAL_EVIDENCE_REQUIRED")
+    else:
+        raise ValueError("INVALID_LEASE_TRANSITION")
+    return validate_lease(dict(current, state=target, run_id=run_id), work)
