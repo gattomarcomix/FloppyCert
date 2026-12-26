@@ -184,5 +184,67 @@ class TransferTests(unittest.TestCase):
             self.assertEqual(repo.calls, 0)
 
 
+class ReconcileTests(unittest.TestCase):
+    def reconcile(self, repo, **overrides):
+        from fc_fenced_publication import reconcile_exclusive
+        args = dict(contract=dict(schema_version=1, object_id="test.object",
+                    strategy="EXCLUSIVE", authority="node-A",
+                    visibility="PRIVATE", freshness_seconds=60),
+                    previous=41, candidate=42, previous_raw=b"old",
+                    candidate_raw=b"new", previous_blob=git_blob_sha(b"old"),
+                    candidate_blob=git_blob_sha(b"new"), repository="owner/repo",
+                    branch="main", fence_path="fence.json", object_path="object.bin",
+                    authenticated_writer="node-A", presented=repo.fence,
+                    expected_head="1"*40, message="reconcile", read=repo.read,
+                    read_blob=repo.read_blob, execute=repo.execute,
+                    authority_verified=True, freshness_verified=True)
+        args.update(overrides)
+        return reconcile_exclusive(**args)
+
+    def test_advance(self):
+        repo = FakeRepository()
+        self.assertEqual(self.reconcile(repo), ("COMMITTED", "4"*40))
+        self.assertEqual(repo.raw, b"new")
+        self.assertEqual(repo.calls, 1)
+
+    def test_nonadvance(self):
+        for overrides, expected in (
+                (dict(candidate=40), "ROLLBACK"),
+                (dict(candidate=41), "CONFLICT"),
+                (dict(candidate=41, candidate_raw=b"old", candidate_blob=git_blob_sha(b"old")), "UNCHANGED"),
+                (dict(authority_verified=False), "HOLD"),
+                (dict(freshness_verified=1), "HOLD"),
+                (dict(candidate_raw=b"tampered"), "HOLD"),
+                (dict(previous_raw=b"tampered"), "HOLD")):
+            repo = FakeRepository()
+            self.assertEqual(self.reconcile(repo, **overrides), (expected, None))
+            self.assertEqual(repo.calls, 0)
+            self.assertEqual(repo.raw, b"old")
+
+    def test_other_strategies(self):
+        for strategy in ("AUTHORITATIVE", "MERGEABLE", "APPEND_ONLY"):
+            repo = FakeRepository()
+            contract = dict(schema_version=1, object_id="test.object",
+                            strategy=strategy, authority="node-A",
+                            visibility="PRIVATE", freshness_seconds=60)
+            self.assertEqual(self.reconcile(repo, contract=contract), ("HOLD", None))
+            self.assertEqual(repo.calls, 0)
+
+    def test_stale_writer(self):
+        repo = FakeRepository()
+        self.assertEqual(self.reconcile(repo, authenticated_writer="node-B"),
+                         ("HOLD_STALE_FENCE", None))
+        self.assertEqual(repo.calls, 0)
+
+    def test_concurrent_transfer(self):
+        for race, expected, calls in (("after_fence", "HOLD_PRECONDITION", 0),
+                                      ("at_commit", "CONFLICT", 1)):
+            repo = FakeRepository()
+            repo.race = race
+            self.assertEqual(self.reconcile(repo), (expected, None))
+            self.assertEqual(repo.calls, calls)
+            self.assertEqual(repo.raw, b"old")
+
+
 if __name__ == "__main__":
     unittest.main()
