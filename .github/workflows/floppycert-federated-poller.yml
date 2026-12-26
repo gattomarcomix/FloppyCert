@@ -28,6 +28,13 @@ jobs:
           FC_ALIGNMENT_ENABLED: "false"
           PYTHONDONTWRITEBYTECODE: "1"
         run: python3 tools/fc_alignment_guard.py --scheduled
+      - name: Validate alignment bootstrap without writes
+        if: github.event_name == 'schedule' && github.ref == 'refs/heads/main'
+        env:
+          FC_ALIGNMENT_BOOTSTRAP_VALIDATE: "false"
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python3 tools/fc_alignment_guard.py --bootstrap-dry-run
+
       - name: Validate FC011 request worker contract
         run: python3 -m unittest discover -s tools -p 'test_fc011_*.py' -v
       - name: FC011 process pending remote execution requests
