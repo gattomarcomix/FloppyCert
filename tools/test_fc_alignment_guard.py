@@ -351,5 +351,31 @@ class LocalRemoteAdapterTests(unittest.TestCase):
             self.assertEqual(transact.call_count, 6)
 
 
+class OperationalAlignmentTests(AlignmentTests):
+    def test_attestation_before_transport(self):
+        from unittest.mock import patch, Mock
+        from fc_federated_identity import FLEET
+        with patch.object(guard, "inventory") as inventory, patch.object(
+                guard, "local_remote_adapters") as adapters, patch.object(
+                guard, "reconcile_local_manifest") as reconcile:
+            for checkout, authority in ((False, True), (True, False)):
+                with self.assertRaisesRegex(ValueError, "ATTESTATION_REQUIRED"):
+                    guard.run_local_alignment(FLEET[1], self.policy, "a"*40,
+                        "token", checkout_verified=checkout, authority_verified=authority)
+            inventory.assert_not_called()
+            adapters.assert_not_called()
+            reconcile.assert_not_called()
+            reader, writer = Mock(), Mock()
+            adapters.return_value = (reader, writer)
+            inventory.side_effect = lambda repo, token: ("b"*40, self.files[repo])
+            reconcile.return_value = []
+            self.assertEqual(guard.run_local_alignment(FLEET[1], self.policy,
+                "a"*40, "token", checkout_verified=True, authority_verified=True), [])
+            adapters.assert_called_once_with(guard.REPOS[1], "token", checkout_verified=True)
+            self.assertEqual(inventory.call_count, 4)
+            reconcile.assert_called_once_with(guard.REPOS[1], self.policy,
+                self.files, "a"*40, "token", reader, writer, authority_verified=True)
+
+
 if __name__ == "__main__":
     unittest.main()
