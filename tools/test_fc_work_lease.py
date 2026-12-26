@@ -449,5 +449,68 @@ class RenewalTests(unittest.TestCase):
                 self.reclaim(self.lease, worker=worker)
 
 
+
+class LifecyclePersistenceTests(unittest.TestCase):
+    setUp = WorkLeaseTests.setUp
+    prepare = PersistenceTests.prepare
+    persist = PersistenceTests.persist
+
+    def lifecycle(self, repo, operation, **overrides):
+        from fc_work_lease import persist_claim_lifecycle
+        from fc_blob_identity import git_blob_sha
+        def read_blob(repository, oid):
+            for item in repo.snapshots.values():
+                if item is not None and git_blob_sha(item[1]) == oid:
+                    return item[1]
+            raise ValueError("missing blob")
+        args = dict(operation=operation, worker=FLEET[0] if operation=="RENEW" else FLEET[1],
+                    now=99 if operation=="RENEW" else 100, ttl=20,
+                    expected_head=repo.head, read=repo.read, read_blob=read_blob,
+                    execute=repo.execute, authority_verified=True)
+        if operation == "RENEW":
+            args.update(epoch=1, attempt=1)
+        args.update(overrides)
+        return persist_claim_lifecycle(self.work, self.lease, **args)
+
+    def test_interleaved_lifecycle(self):
+        import json
+        for first, second in (("RENEW","RENEW"), ("RECLAIM","RECLAIM"),
+                              ("RENEW","RECLAIM"), ("RECLAIM","RENEW")):
+            with self.subTest(first=first, second=second):
+                repo = self.prepare()
+                winner = []
+                repo.before_commit = lambda: winner.append(self.lifecycle(repo, second))
+                self.assertEqual(self.lifecycle(repo, first), ("CONFLICT", None))
+                expected = "RENEWED" if second=="RENEW" else "RECLAIMED"
+                self.assertEqual(winner, [(expected, repo.head)])
+                lease = json.loads(repo.snapshots[repo.head][1])
+                self.assertEqual(lease, dict(self.lease, epoch=1 if second=="RENEW" else 2,
+                    worker=FLEET[0] if second=="RENEW" else FLEET[1],
+                    expires_at=119 if second=="RENEW" else 120))
+                self.assertEqual((repo.calls, repo.writes), (3, 2))
+
+    def test_reclaim_vs_dispatch(self):
+        for dispatch_wins in (True, False):
+            with self.subTest(dispatch_wins=dispatch_wins):
+                repo = self.prepare()
+                winner = []
+                dispatch = lambda: self.persist(repo, self.lease, "DISPATCH_UNKNOWN")
+                reclaim = lambda: self.lifecycle(repo, "RECLAIM")
+                first, second = (reclaim, dispatch) if dispatch_wins else (dispatch, reclaim)
+                repo.before_commit = lambda: winner.append(second())
+                self.assertEqual(first(), ("CONFLICT", None))
+                self.assertEqual(winner, [("TRANSITIONED" if dispatch_wins else "RECLAIMED", repo.head)])
+                self.assertEqual((repo.calls, repo.writes), (3, 2))
+
+    def test_lost_lifecycle_response(self):
+        for operation in ("RENEW", "RECLAIM"):
+            with self.subTest(operation=operation):
+                repo = self.prepare()
+                repo.lose_response = True
+                self.assertEqual(self.lifecycle(repo, operation), ("CONTENT_CONVERGED", None))
+                self.assertEqual(self.lifecycle(repo, operation), ("HOLD_LEASE_PREIMAGE", None))
+                self.assertEqual((repo.calls, repo.writes), (2, 2))
+
+
 if __name__ == "__main__":
     unittest.main()
