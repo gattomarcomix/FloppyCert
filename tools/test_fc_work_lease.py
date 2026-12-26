@@ -1067,5 +1067,69 @@ class DispatchGitReaderTests(unittest.TestCase):
         self.assertEqual(requests, [])
 
 
+
+class DispatchPreflightTests(unittest.TestCase):
+    def environment(self):
+        return dict(FCE_CORRELATION="FCE1:"+"a"*64+":1:1",
+                    GITHUB_EVENT_NAME="workflow_dispatch",
+                    GITHUB_REF="refs/heads/main", GITHUB_RUN_ATTEMPT="1",
+                    GITHUB_REPOSITORY=FLEET[1], FCE_HUB_READ_TOKEN="test-token",
+                    FCE_SOURCE_SHA="a"*40, FCE_CONFIG_DIGEST="b"*64)
+
+    def test_legacy_and_invalid_context(self):
+        from unittest.mock import patch
+        from fc_dispatch_preflight import preflight
+        with patch("fc_dispatch_preflight.dispatch_git_readers") as transport:
+            self.assertEqual(preflight("R3", {}), "LEGACY")
+            for delta in (dict(GITHUB_EVENT_NAME="push"),
+                          dict(GITHUB_REF="refs/heads/other"),
+                          dict(GITHUB_RUN_ATTEMPT="2"),
+                          dict(GITHUB_RUN_ATTEMPT=None)):
+                with self.subTest(delta=delta), self.assertRaises(ValueError):
+                    preflight("R3", dict(self.environment(), **delta))
+            transport.assert_not_called()
+
+    def test_forward_actual_inputs(self):
+        from unittest.mock import patch, Mock
+        from fc_dispatch_preflight import preflight
+        env = self.environment()
+        read = Mock(return_value=dict(ref="refs/heads/main",
+                    object=dict(type="commit", sha="1"*40)))
+        blob = Mock()
+        with patch("fc_dispatch_preflight.dispatch_git_readers", return_value=(read, blob)) as transport, patch("fc_dispatch_preflight.read_dispatch_identity") as identity:
+            for gate in ("R3", "SAN", "PERF"):
+                self.assertEqual(preflight(gate, env), "IDENTITY_VERIFIED")
+                transport.assert_called_with("test-token")
+                read.assert_called_with(FLEET[0], "/git/ref/heads/main")
+                identity.assert_called_with(expected_head="1"*40,
+                    source_sha=env["FCE_SOURCE_SHA"], gate=gate,
+                    config_digest=env["FCE_CONFIG_DIGEST"], worker=FLEET[1],
+                    correlation=env["FCE_CORRELATION"], read=read, read_blob=blob)
+
+    def test_cli_failure_is_sanitized(self):
+        import io
+        from contextlib import redirect_stdout, redirect_stderr
+        from unittest.mock import patch
+        from fc_dispatch_preflight import main
+        for error in (ValueError("secret-token"), OSError("secret-token"),
+                      KeyError("secret-token"), RuntimeError("secret-token")):
+            out, err = io.StringIO(), io.StringIO()
+            with patch("sys.argv", ["preflight", "--gate", "R3"]), patch("fc_dispatch_preflight.preflight", side_effect=error), redirect_stdout(out), redirect_stderr(err):
+                self.assertEqual(main(), 1)
+            self.assertEqual(out.getvalue(), "")
+            self.assertEqual(err.getvalue(), "BLOCKED_FCE_DISPATCH_PREFLIGHT\n")
+
+    def test_cli_success(self):
+        import io
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+        from fc_dispatch_preflight import main
+        for result in ("LEGACY", "IDENTITY_VERIFIED"):
+            out = io.StringIO()
+            with patch("sys.argv", ["preflight", "--gate", "SAN"]), patch("fc_dispatch_preflight.preflight", return_value=result), redirect_stdout(out):
+                self.assertEqual(main(), 0)
+            self.assertEqual(out.getvalue(), "FCE_PREFLIGHT_"+result+"\n")
+
+
 if __name__ == "__main__":
     unittest.main()
