@@ -470,6 +470,48 @@ def resolve_bootstrap_candidates(policy, inventories, selections, *,
     return approved
 
 
+def validate_bootstrap_candidate(raw, expected_blob, policy_raw, heads, inventories,
+                                 *, authority_verified=False):
+    """Validate a pinned proposal against independently acquired snapshots."""
+    import re
+    if authority_verified is not True:
+        raise ValueError("ALIGNMENT_AUTHORITY_REQUIRED")
+    if type(raw) is not bytes or git_blob_sha(raw) != expected_blob:
+        raise ValueError("ALIGNMENT_CANDIDATE_IDENTITY")
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("ALIGNMENT_DUPLICATE_KEY")
+            result[key] = value
+        return result
+    candidate = json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
+    if (type(candidate) is not dict or set(candidate) != {
+            "schema_version", "approval_verified", "heads", "policy_blob",
+            "candidates", "review", "excluded", "proposed_selections"}
+            or type(candidate["schema_version"]) is not int
+            or candidate["schema_version"] != 1
+            or candidate["approval_verified"] is not False):
+        raise ValueError("ALIGNMENT_INVALID_CANDIDATE")
+    if (type(heads) is not dict or set(heads) != set(REPOS)
+            or any(type(h) is not str or not re.fullmatch(r"[0-9a-f]{40}", h)
+                   or h == "0"*40 for h in heads.values())
+            or candidate["heads"] != heads):
+        raise ValueError("ALIGNMENT_SNAPSHOT_MISMATCH")
+    if (type(policy_raw) is not bytes
+            or git_blob_sha(policy_raw) != candidate["policy_blob"]
+            or inventories.get(REPOS[0], {}).get("config/alignment_guard.json")
+                != candidate["policy_blob"]):
+        raise ValueError("ALIGNMENT_POLICY_MISMATCH")
+    policy = json.loads(policy_raw.decode("utf-8"), object_pairs_hook=unique)
+    report = bootstrap_inventory_candidates(policy, inventories)
+    for field in ("candidates", "review", "excluded"):
+        if candidate[field] != report[field]:
+            raise ValueError("ALIGNMENT_INVENTORY_MISMATCH")
+    return resolve_bootstrap_candidates(policy, inventories,
+        candidate["proposed_selections"], authority_verified=True)
+
+
 def bootstrap_manifest_generation(authority, expected_head, policy, approved,
                                   read, execute, *, authority_verified=False):
     """Explicit initial publication; both paths must be absent at pinned HEAD."""
