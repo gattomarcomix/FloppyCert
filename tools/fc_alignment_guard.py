@@ -268,6 +268,34 @@ def reconcile_audited(policy, inventories, approved_blobs, token,
                                         read_current, writer, fetch)
 
 
+def build_approved_manifest(policy, previous, changes, *, authority_verified=False):
+    """Build deterministic manifest bytes from independently approved changes.
+
+    No repository consensus, implicit approval, publication or deletion.
+    """
+    import re
+    if authority_verified is not True:
+        raise ValueError("ALIGNMENT_APPROVAL_REQUIRED")
+    if type(previous) is not dict or type(changes) is not dict:
+        raise ValueError("ALIGNMENT_INVALID_APPROVAL")
+    common = set(policy["common"]) | {"config/alignment_guard.json",
+                                      "tools/fc_alignment_guard.py"}
+    merged = dict(previous)
+    merged.update(changes)
+    for path, blob in merged.items():
+        if (type(path) is not str or path not in common
+                or path in policy["observed_variants"]
+                or path == "config/alignment_approvals.json"
+                or not path.startswith(("tools/", "config/", "docs/"))
+                or any(p in ("", ".", "..") for p in path.split("/"))
+                or any(ord(ch) < 32 or ord(ch) == 127 or ch == chr(92) for ch in path)
+                or type(blob) is not str or not re.fullmatch(r"[0-9a-f]{40}", blob)
+                or blob == "0"*40):
+            raise ValueError("ALIGNMENT_INVALID_APPROVAL")
+    return (json.dumps({"schema_version": 1, "blobs": merged},
+                       sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
+
+
 def reconcile_local_manifest(repo, policy, inventories, expected_blob, token,
                              read_current, writer, fetch=None, *,
                              authority_verified=False):
