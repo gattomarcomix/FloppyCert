@@ -466,5 +466,35 @@ class AtomicManifestGenerationTests(AlignmentTests):
             self.assertEqual(record["generation"], 4)
 
 
+class ManifestBootstrapTests(AlignmentTests):
+    def test_explicit_bootstrap_requires_two_absent_preimages(self):
+        import json
+        from unittest.mock import Mock, patch
+        from fc_federated_identity import HUB
+        read, execute = Mock(), Mock()
+        approved = {"tools/shared.py": "a"*40}
+        with patch("fc_remote_cas.remote_files_transaction",
+                   return_value=("HOLD_PRECONDITION", None)) as transaction:
+            for authority, entries, verified in ((HUB, approved, False),
+                    (HUB + "-A", approved, True), (HUB, {}, True)):
+                with self.assertRaises(ValueError):
+                    guard.bootstrap_manifest_generation(authority, "b"*40,
+                        self.policy, entries, read, execute,
+                        authority_verified=verified)
+            transaction.assert_not_called()
+            self.assertEqual(guard.bootstrap_manifest_generation(HUB, "b"*40,
+                self.policy, approved, read, execute, authority_verified=True),
+                ("HOLD_PRECONDITION", None))
+            transaction.assert_called_once()
+            args = transaction.call_args.args
+            p = "config/alignment_approvals.json"
+            g = "config/alignment_approvals_generation.json"
+            self.assertEqual(args[3], {p: None, g: None})
+            self.assertEqual(json.loads(args[4][g]), {
+                "schema_version": 1, "object_id": "alignment-approvals",
+                "generation": 0, "blob": guard.git_blob_sha(args[4][p])})
+            self.assertEqual(json.loads(args[4][p])["blobs"], approved)
+
+
 if __name__ == "__main__":
     unittest.main()
