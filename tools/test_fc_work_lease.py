@@ -1810,5 +1810,51 @@ class ShadowObservationTests(unittest.TestCase):
                     self.assertEqual(reader.call_count, 24)
 
 
+
+class ShadowComparisonTests(unittest.TestCase):
+    setUp = WorkLeaseTests.setUp
+
+    def test_disabled_has_no_effects(self):
+        from unittest.mock import Mock, patch
+        from fc_federated_poller import shadow_dispatch_comparison
+        clock = Mock(side_effect=AssertionError("clock accessed"))
+        with patch("fc_federated_poller.shadow_plan_from_snapshot") as plan:
+            for enabled in (False, None, 1, "true"):
+                self.assertIsNone(shadow_dispatch_comparison(None,
+                    static_worker=None, lease=None, snapshot=None,
+                    eligible_workers=None, clock=clock, enabled=enabled,
+                    authority_verified=True))
+            plan.assert_not_called()
+        clock.assert_not_called()
+
+    def test_comparison(self):
+        from unittest.mock import Mock
+        from fc_federated_poller import shadow_dispatch_comparison
+        snapshot = dict(observed_from=100, observed_until=110,
+                        loads=dict(zip(FLEET, (4, 3, 2, 1))))
+        for mode in ("different", "same", "existing", "stale", "authority", "foreign"):
+            with self.subTest(mode=mode):
+                clock = Mock(return_value=221 if mode == "stale" else 120)
+                static = "foreign" if mode == "foreign" else FLEET[3 if mode == "same" else 0]
+                result = shadow_dispatch_comparison(self.work, static_worker=static,
+                    lease=self.lease if mode == "existing" else None,
+                    snapshot=snapshot, eligible_workers=list(FLEET), clock=clock,
+                    enabled=True, authority_verified=mode!="authority")
+                self.assertEqual(result["mode"], "SHADOW")
+                self.assertIs(result["dispatch_authorized"], False)
+                expected = {"different":("PROPOSE_CLAIM", FLEET[3], True),
+                            "same":("PROPOSE_CLAIM", FLEET[3], False),
+                            "existing":("EXISTING_CLAIMED", FLEET[0], False),
+                            "stale":("HOLD_LOAD_UNVERIFIED", None, None),
+                            "authority":("HOLD_AUTHORITY", None, None),
+                            "foreign":("HOLD_STATIC_WORKER", None, None)}[mode]
+                self.assertEqual((result["status"], result["proposed_worker"],
+                                  result.get("differs")), expected)
+                if mode != "foreign":
+                    self.assertEqual(result["static_worker"], static)
+                if mode in ("existing", "authority", "foreign"):
+                    clock.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
