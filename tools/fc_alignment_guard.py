@@ -296,6 +296,32 @@ def build_approved_manifest(policy, previous, changes, *, authority_verified=Fal
                        sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
 
 
+def publish_approved_manifest(repo, policy, previous, changes, previous_blob,
+                              read_current, writer, *, authority_verified=False):
+    """Publish a locally authorized manifest with exact preimage and CAS.
+
+    Authority authentication and binding of previous to previous_blob are
+    required; no unconditional retry or cross-node publication.
+    """
+    if repo not in REPOS:
+        raise ValueError("ALIGNMENT_INVALID_TARGET")
+    raw = build_approved_manifest(policy, previous, changes,
+                                  authority_verified=authority_verified)
+    if previous_blob is None:
+        if previous:
+            raise ValueError("ALIGNMENT_INVALID_BOOTSTRAP")
+    else:
+        old = build_approved_manifest(policy, previous, {},
+                                      authority_verified=authority_verified)
+        if git_blob_sha(old) != previous_blob:
+            raise ValueError("ALIGNMENT_MANIFEST_PREIMAGE")
+    path = "config/alignment_approvals.json"
+    expected = git_blob_sha(raw)
+    status = apply_verified_blob(repo, path, expected, previous_blob, raw,
+                                 read_current, writer)
+    return {"repo": repo, "blob": expected, "status": status}
+
+
 def reconcile_local_manifest(repo, policy, inventories, expected_blob, token,
                              read_current, writer, fetch=None, *,
                              authority_verified=False):
