@@ -209,5 +209,97 @@ class AcquisitionTests(unittest.TestCase):
                              ("HOLD_ACQUISITION_UNVERIFIED", None))
 
 
+
+class LeaseRepository:
+    """Pinned immutable snapshots; only the transport is simulated."""
+    def __init__(self):
+        self.head = "1"*40
+        self.snapshots = {self.head: None}
+        self.calls = 0
+        self.writes = 0
+        self.before_commit = None
+        self.lose_response = False
+
+    def read(self, repo, suffix):
+        from fc_blob_identity import git_blob_sha
+        if repo != FLEET[0]:
+            raise AssertionError(repo)
+        if suffix == "/git/ref/heads/main":
+            return dict(ref="refs/heads/main", object=dict(type="commit", sha=self.head))
+        if suffix.startswith("/git/commits/"):
+            head = suffix.rsplit("/", 1)[1]
+            if head not in self.snapshots:
+                raise AssertionError(head)
+            return dict(sha=head, tree=dict(sha=head))
+        if suffix.startswith("/git/trees/"):
+            oid = suffix.rsplit("/", 1)[1]
+            entries = []
+            for head, item in self.snapshots.items():
+                if oid == head:
+                    if item is not None:
+                        entries = [dict(path="registry", type="tree", mode="040000", sha="a"+head[1:])]
+                    break
+                if item is not None and oid == "a"+head[1:]:
+                    entries = [dict(path="work_leases", type="tree", mode="040000", sha="b"+head[1:])]
+                    break
+                if item is not None and oid == "b"+head[1:]:
+                    entries = [dict(path=item[0].rsplit("/",1)[1], type="blob",
+                                    mode="100644", sha=git_blob_sha(item[1]))]
+                    break
+            else:
+                raise AssertionError(oid)
+            return dict(sha=oid, truncated=False, tree=entries)
+        raise AssertionError(suffix)
+
+    def execute(self, query, variables):
+        import base64
+        self.calls += 1
+        hook, self.before_commit = self.before_commit, None
+        if hook is not None:
+            hook()
+        request = variables["input"]
+        if request["expectedHeadOid"] != self.head:
+            return dict(errors=[dict(type="STALE_DATA", path=["createCommitOnBranch"])])
+        if request["branch"] != dict(repositoryNameWithOwner=FLEET[0], branchName="main"):
+            raise AssertionError(request["branch"])
+        entry, = request["fileChanges"]["additions"]
+        self.writes += 1
+        self.head = format(self.writes+1, "040x")
+        self.snapshots[self.head] = (entry["path"], base64.b64decode(entry["contents"]))
+        if self.lose_response:
+            raise OSError("lost response")
+        return dict(data=dict(createCommitOnBranch=dict(commit=dict(oid=self.head))))
+
+
+class AcquisitionIntegrationTests(unittest.TestCase):
+    setUp = WorkLeaseTests.setUp
+
+    def acquire(self, repo, worker, head="1"*40):
+        from fc_work_lease import acquire_initial_lease
+        return acquire_initial_lease(self.work, worker=worker, now=90, ttl=10,
+                                     expected_head=head, read=repo.read, execute=repo.execute,
+                                     authority_verified=True)
+
+    def test_interleaved_contenders(self):
+        import json
+        for first, second in ((FLEET[1], FLEET[2]), (FLEET[2], FLEET[1])):
+            repo = LeaseRepository()
+            winner = []
+            repo.before_commit = lambda: winner.append(self.acquire(repo, second))
+            self.assertEqual(self.acquire(repo, first), ("CONFLICT", None))
+            self.assertEqual(winner, [("ACQUIRED", repo.head)])
+            self.assertEqual((repo.calls, repo.writes), (2, 1))
+            self.assertEqual(json.loads(repo.snapshots[repo.head][1])["worker"], second)
+            self.assertEqual(self.acquire(repo, first, repo.head), ("HOLD_PRECONDITION", None))
+            self.assertEqual((repo.calls, repo.writes), (2, 1))
+
+    def test_lost_response(self):
+        repo = LeaseRepository()
+        repo.lose_response = True
+        self.assertEqual(self.acquire(repo, FLEET[1]), ("CONTENT_CONVERGED", None))
+        self.assertEqual(self.acquire(repo, FLEET[2], repo.head), ("HOLD_PRECONDITION", None))
+        self.assertEqual((repo.calls, repo.writes), (1, 1))
+
+
 if __name__ == "__main__":
     unittest.main()
