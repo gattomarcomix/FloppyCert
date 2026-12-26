@@ -902,5 +902,86 @@ class DispatchIdentityTests(unittest.TestCase):
                     correlation=correlation_title(self.work, lease)))
 
 
+
+class DispatchPolicyTests(unittest.TestCase):
+    setUp = WorkLeaseTests.setUp
+    arguments = DispatchIdentityTests.arguments
+
+    def observe(self, *, policy=None, lease=None, missing=False,
+                corrupt=False, drift_at=None, **overrides):
+        import json
+        from fc_blob_identity import git_blob_sha
+        from fc_dispatch_policy import read_dispatch_identity
+        args = self.arguments()
+        head, root, registry, leases = (c*40 for c in "1234")
+        if policy is None:
+            policy = dict(schema_version=1, gates={
+                gate: dict(config_digest="b"*64, workers=list(FLEET))
+                for gate in ("R3", "SAN", "PERF")})
+        if lease is None:
+            lease = args["lease"]
+        def encode(value):
+            return value if type(value) is bytes else json.dumps(value).encode("ascii")
+        policy_raw, lease_raw = encode(policy), encode(lease)
+        blobs = {git_blob_sha(policy_raw): policy_raw, git_blob_sha(lease_raw): lease_raw}
+        def entry(path, oid, tree=False):
+            return dict(path=path, sha=oid, type="tree" if tree else "blob",
+                        mode="040000" if tree else "100644")
+        trees = {root: [entry("registry", registry, True)],
+                 registry: [entry("work_leases", leases, True)],
+                 leases: [entry(work_id(self.work)+".json", git_blob_sha(lease_raw))]}
+        if not missing:
+            trees[registry].append(entry("fce_dispatch_policy.json", git_blob_sha(policy_raw)))
+        refs = 0
+        def read(repository, suffix):
+            nonlocal refs
+            self.assertEqual(repository, FLEET[0])
+            if suffix == "/git/ref/heads/main":
+                refs += 1
+                return dict(ref="refs/heads/main", object=dict(type="commit",
+                    sha="9"*40 if drift_at is not None and refs >= drift_at else head))
+            if suffix == "/git/commits/"+head:
+                return dict(sha=head, tree=dict(sha=root))
+            oid = suffix.rsplit("/", 1)[1]
+            return dict(sha=oid, truncated=False, tree=trees[oid])
+        def read_blob(repository, oid):
+            self.assertEqual(repository, FLEET[0])
+            return b"corrupt" if corrupt else blobs[oid]
+        del args["lease"], args["authority_verified"], args["authorized_config_digest"]
+        args.update(expected_head=head, read=read, read_blob=read_blob)
+        args.update(overrides)
+        return read_dispatch_identity(**args)
+
+    def test_coherent_policy(self):
+        self.assertEqual(self.observe(), (self.work, self.arguments()["lease"]))
+
+    def test_missing_corrupt_and_drift(self):
+        for delta in (dict(missing=True), dict(corrupt=True),
+                      dict(drift_at=2), dict(drift_at=3),
+                      dict(expected_head="8"*40)):
+            with self.subTest(delta=delta), self.assertRaises(ValueError):
+                self.observe(**delta)
+
+    def test_policy_schema_and_grants(self):
+        for policy in ({}, dict(schema_version=True, gates={}),
+                       b'{"schema_version":1,"schema_version":1,"gates":{}}',
+                       dict(schema_version=1, gates={"R3": {}})):
+            with self.subTest(policy=policy), self.assertRaises(ValueError):
+                self.observe(policy=policy)
+        for digest, workers in (("c"*64, list(FLEET)), ("b"*64, [FLEET[1]]),
+                                ("b"*64, [FLEET[0]]*2), ("b"*64, ["other/repo"])):
+            policy = dict(schema_version=1, gates={
+                gate: dict(config_digest=digest, workers=workers)
+                for gate in ("R3", "SAN", "PERF")})
+            with self.subTest(digest=digest, workers=workers), self.assertRaises(ValueError):
+                self.observe(policy=policy)
+
+    def test_lease_and_input_mismatch(self):
+        for delta in (dict(epoch=2), dict(attempt=2), dict(worker=FLEET[1]),
+                      dict(state="CLAIMED"), dict(work_id="0"*64)):
+            with self.subTest(delta=delta), self.assertRaises(ValueError):
+                self.observe(lease=dict(self.arguments()["lease"], **delta))
+
+
 if __name__ == "__main__":
     unittest.main()
