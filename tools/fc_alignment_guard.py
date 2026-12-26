@@ -800,19 +800,13 @@ def run_generation_alignment(checkout_repository, policy, authority, expected_he
     return {"status": "OBSERVED", "generation": verified["generation"], "repairs": repairs}
 
 
-def acquire_alignment_authority(repo, authority_head, registry_blob, trusted_floor,
-                                read, read_blob):
-    """Acquire an explicitly pinned registry and generation; never elect HEAD.
-
-    Pins and minimum generation must originate in trusted deployment policy.
-    """
+def acquire_alignment_registry(repo, authority_head, registry_blob, read, read_blob):
+    """Verify pinned registry grants independently of generation existence."""
     import re
     from fc_federated_identity import HUB, resolve_worker
     from fc_remote_cas import observe_remote_file
-    from fc_generation_record import read_pinned_generation
     if (resolve_worker(repo) != repo or repo not in
             {"gattomarcomix/" + node for node in REPOS}
-            or type(trusted_floor) is not int or trusted_floor < 0
             or any(type(oid) is not str or not re.fullmatch(r"[0-9a-f]{40}", oid)
                    or oid == "0"*40 for oid in (authority_head, registry_blob))):
         raise ValueError("ALIGNMENT_INVALID_ATTESTATION")
@@ -842,6 +836,19 @@ def acquire_alignment_authority(repo, authority_head, registry_blob, trusted_flo
         if (len(matches) != 1 or matches[0].get("authorized_branches") != ["main"]
                 or matches[0].get("scope") != "FloppyCert alignment code, tests and verified propagation only; no public certification dispatch"):
             return None
+    return {"authority": HUB, "head": authority_head}
+
+
+def acquire_alignment_authority(repo, authority_head, registry_blob, trusted_floor,
+                                read, read_blob):
+    """Verify registry grants and the existing generation against trusted pins."""
+    from fc_federated_identity import HUB
+    from fc_generation_record import read_pinned_generation
+    if type(trusted_floor) is not int or trusted_floor < 0:
+        raise ValueError("ALIGNMENT_INVALID_ATTESTATION")
+    if acquire_alignment_registry(repo, authority_head, registry_blob,
+                                  read, read_blob) is None:
+        return None
     result = read_pinned_generation(authority_head,
         "config/alignment_approvals_generation.json",
         "config/alignment_approvals.json", "alignment-approvals", read, read_blob)
