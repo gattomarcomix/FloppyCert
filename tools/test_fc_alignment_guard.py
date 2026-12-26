@@ -246,5 +246,29 @@ class ApprovedManifestTests(unittest.TestCase):
                                                  authority_verified=True)
 
 
+class LocalManifestTests(AlignmentTests):
+    def test_only_local_replica_written(self):
+        import base64
+        import json
+        from unittest.mock import Mock
+        raw = b"approved"
+        oid = guard.git_blob_sha(raw)
+        path = "tools/shared.py"
+        self.files[guard.REPOS[2]][path] = oid
+        manifest = json.dumps({"schema_version": 1, "blobs": {path: oid}}).encode()
+        mid = guard.git_blob_sha(manifest)
+        def fetch(repo, suffix, token):
+            data = manifest if suffix.endswith(mid) else raw
+            return dict(sha=guard.git_blob_sha(data), encoding="base64",
+                        size=len(data), content=base64.b64encode(data).decode())
+        local = guard.REPOS[1]
+        reader = Mock(side_effect=[("a"*40, "same"), ("b"*40, oid)])
+        writer = Mock(return_value=True)
+        self.assertEqual(guard.reconcile_local_manifest(local, self.policy,
+            self.files, mid, "", reader, writer, fetch, authority_verified=True),
+            [{"path": path, "repo": local, "status": "ALIGNED"}])
+        writer.assert_called_once_with(local, path, "a"*40, "same", raw)
+
+
 if __name__ == "__main__":
     unittest.main()
