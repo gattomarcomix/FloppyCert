@@ -259,8 +259,9 @@ def reconcile_audited(policy, inventories, approved_blobs, token,
                                       "tools/fc_alignment_guard.py"}
     if not set(approved_blobs) <= common:
         raise ValueError("ALIGNMENT_UNCLASSIFIED_APPROVAL")
-    selected = {path: blob for path, blob in approved_blobs.items()
-                if path in common_drift}
+    # Unanimous replicas can still be stale relative to approved authority.
+    # Validate every approved identity, including already aligned paths.
+    selected = dict(approved_blobs)
     results = [{"path": path, "status": "HOLD_NO_APPROVAL"}
                for path in sorted(common_drift - set(selected))]
     return results + reconcile_approved(inventories, selected, token,
