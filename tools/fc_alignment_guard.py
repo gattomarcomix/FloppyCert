@@ -757,7 +757,33 @@ def scheduled_alignment(environ, git_read, authorize, token):
         authority_verified=True)
 
 
+def scheduled_cli(environ, git_read):
+    """Explicit opt-in from trusted workflow configuration; default HOLD."""
+    if environ.get("FC_ALIGNMENT_ENABLED") != "true":
+        return {"status": "HOLD_DISABLED", "repairs": []}
+    import re
+    floor = environ.get("FC_ALIGNMENT_TRUSTED_FLOOR", "")
+    if not re.fullmatch(r"[0-9]{1,18}", floor):
+        raise ValueError("ALIGNMENT_INVALID_ATTESTATION")
+    token = environ.get("GITHUB_TOKEN", "")
+    authorize = scheduled_authority_adapter(
+        environ.get("FC_ALIGNMENT_REGISTRY_BLOB", ""), int(floor), token)
+    return scheduled_alignment(environ, git_read, authorize, token)
+
+
 def main():
+    if sys.argv[1:] == ["--scheduled"]:
+        import subprocess
+        def git_read(*args):
+            return subprocess.check_output(["git", *args], text=True,
+                cwd=POLICY.parent.parent, timeout=30).strip()
+        result = scheduled_cli(os.environ, git_read)
+        print(json.dumps(result, sort_keys=True))
+        return 0 if result["status"] in ("OBSERVED", "HOLD_DISABLED") and not any(
+            str(repair.get("status", "")).startswith("HOLD")
+            for repair in result.get("repairs", [])) else 1
+    if sys.argv[1:]:
+        raise ValueError("ALIGNMENT_INVALID_ARGUMENTS")
     policy = json.loads(POLICY.read_text(encoding="utf-8"))
     token = os.environ.get("GITHUB_TOKEN", "")
     snapshots = {repo: inventory(repo, token) for repo in REPOS}
