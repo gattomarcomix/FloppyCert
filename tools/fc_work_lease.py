@@ -281,3 +281,31 @@ def reconcile_dispatch_evidence(work, lease, evidence, *, now,
                             epoch=current["epoch"], attempt=current["attempt"],
                             now=now, target=target, run_id=run,
                             evidence_verified=True)
+
+
+def persist_dispatch_reconciliation(work, lease, *, now, expected_head,
+                                    read, read_blob, execute, read_page,
+                                    authority_verified=False):
+    """Scan twice and persist only the exact validated lease transition.
+
+    Caller must authenticate transport, clock, configuration and authority.
+    No evidence, ambiguous writes or stale preimages never grant dispatch.
+    """
+    from fc_dispatch_evidence import correlate_stable_runs
+    if authority_verified is not True:
+        return ("HOLD_AUTHORITY", None)
+    try:
+        current = validate_lease(lease, work)
+        evidence = correlate_stable_runs(work, current, read_page=read_page,
+                                         authority_verified=True)
+        if evidence is None:
+            return ("HOLD_DISPATCH_EVIDENCE_ABSENT", None)
+        if current["state"] == "RUN_BOUND" and evidence["status"] != "completed":
+            return ("HOLD_RUN_PENDING", None)
+        candidate = reconcile_dispatch_evidence(
+            work, current, evidence, now=now, evidence_authenticated=True)
+        return _persist_claim_update(current, candidate, expected_head, read,
+                                     read_blob, execute, "Reconcile",
+                                     candidate["state"], "RECONCILED")
+    except (ValueError, TypeError, KeyError, OSError, RuntimeError):
+        return ("HOLD_RECONCILIATION_UNVERIFIED", None)
