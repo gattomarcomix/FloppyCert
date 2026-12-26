@@ -290,5 +290,36 @@ class ManifestConstructionTests(AlignmentTests):
                                                authority_verified=True)
 
 
+class ManifestPublicationTests(AlignmentTests):
+    def test_publication_cas_and_preimage(self):
+        from unittest.mock import Mock
+        repo, path = guard.REPOS[1], "config/alignment_approvals.json"
+        previous, changes = {"tools/shared.py": "a"*40}, {"tools/shared.py": "b"*40}
+        old = guard.git_blob_sha(guard.build_approved_manifest(
+            self.policy, previous, {}, authority_verified=True))
+        raw = guard.build_approved_manifest(self.policy, previous, changes,
+                                            authority_verified=True)
+        expected = guard.git_blob_sha(raw)
+        reader = Mock(side_effect=[("c"*40, old), ("d"*40, expected)])
+        writer = Mock(return_value=True)
+        self.assertEqual(guard.publish_approved_manifest(repo, self.policy,
+            previous, changes, old, reader, writer, authority_verified=True),
+            {"repo": repo, "blob": expected, "status": "ALIGNED"})
+        writer.assert_called_once_with(repo, path, "c"*40, old, raw)
+        reader.reset_mock()
+        writer.reset_mock()
+        for bad in (None, "e"*40):
+            with self.assertRaises(ValueError):
+                guard.publish_approved_manifest(repo, self.policy, previous,
+                    changes, bad, reader, writer, authority_verified=True)
+        reader.assert_not_called()
+        writer.assert_not_called()
+        reader = Mock(return_value=("c"*40, "e"*40))
+        self.assertEqual(guard.publish_approved_manifest(repo, self.policy,
+            previous, changes, old, reader, writer, authority_verified=True)["status"],
+            "HOLD_CONCURRENT_CHANGE")
+        writer.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
