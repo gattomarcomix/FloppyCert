@@ -431,5 +431,40 @@ class ManifestGenerationTests(unittest.TestCase):
                         verify(previous, floor)
 
 
+class AtomicManifestGenerationTests(AlignmentTests):
+    def test_atomic_advance_and_noop(self):
+        import json
+        from unittest.mock import Mock, patch
+        from fc_federated_identity import HUB
+        previous = {"tools/shared.py": "a"*40}
+        old = guard.git_blob_sha(guard.build_approved_manifest(
+            self.policy, previous, {}, authority_verified=True))
+        record = {"schema_version": 1, "object_id": "alignment-approvals",
+                  "generation": 4, "blob": old}
+        read, read_blob, execute = Mock(), Mock(), Mock()
+        with patch("fc_generation_record.read_pinned_generation",
+                   return_value=(record, "c"*40)), patch(
+                   "fc_remote_cas.remote_files_transaction",
+                   return_value=("COMMITTED", "d"*40)) as transaction:
+            def publish(changes, authorized=True):
+                return guard.publish_manifest_generation(HUB, "e"*40,
+                    self.policy, previous, changes, read, read_blob, execute,
+                    authority_verified=authorized)
+            with self.assertRaises(ValueError):
+                publish({}, False)
+            self.assertEqual(publish({}), ("ALREADY_ALIGNED", None))
+            transaction.assert_not_called()
+            self.assertEqual(publish({"tools/shared.py": "b"*40}),
+                             ("COMMITTED", "d"*40))
+            transaction.assert_called_once()
+            args = transaction.call_args.args
+            p, g = "config/alignment_approvals.json", "config/alignment_approvals_generation.json"
+            self.assertEqual(args[3], {p: old, g: "c"*40})
+            self.assertEqual(set(args[4]), {p, g})
+            self.assertEqual(json.loads(args[4][g]), dict(record,
+                generation=5, blob=guard.git_blob_sha(args[4][p])))
+            self.assertEqual(record["generation"], 4)
+
+
 if __name__ == "__main__":
     unittest.main()
