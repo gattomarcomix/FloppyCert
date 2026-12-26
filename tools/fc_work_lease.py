@@ -177,3 +177,33 @@ def persist_lease_transition(work, lease, *, worker, epoch, attempt, now,
         return ("TRANSITIONED", oid)
     except (ValueError, TypeError, KeyError, OSError, RuntimeError):
         return ("HOLD_TRANSITION_UNVERIFIED", None)
+
+
+def renew_claim(lease, work, *, worker, epoch, attempt, now, ttl):
+    """Propose renewal of a live, undispatched claim; requires external CAS."""
+    current = validate_lease(lease, work)
+    if (type(now) is not int or now < 1 or type(ttl) is not int or ttl < 1):
+        raise ValueError("INVALID_LEASE_TIME")
+    if (type(worker) is not str or worker != current["worker"]
+            or type(epoch) is not int or epoch != current["epoch"]
+            or type(attempt) is not int or attempt != current["attempt"]):
+        raise ValueError("STALE_LEASE_OWNER")
+    if (current["state"] != "CLAIMED" or now >= current["expires_at"]
+            or now + ttl <= current["expires_at"]):
+        raise ValueError("LEASE_RENEWAL_BLOCKED")
+    return validate_lease(dict(current, expires_at=now+ttl), work)
+
+
+def reclaim_expired_claim(lease, work, *, worker, now, ttl):
+    """Propose takeover of an expired undispatched claim; requires external CAS.
+
+    Epoch changes even when the same worker reclaims. Attempt stays unchanged
+    because no dispatch was authorized. Never reclaim an uncertain dispatch.
+    """
+    current = validate_lease(lease, work)
+    if type(now) is not int or now < 1 or type(ttl) is not int or ttl < 1:
+        raise ValueError("INVALID_LEASE_TIME")
+    if current["state"] != "CLAIMED" or now < current["expires_at"]:
+        raise ValueError("LEASE_RECLAIM_BLOCKED")
+    return validate_lease(dict(current, worker=worker, epoch=current["epoch"]+1,
+                               expires_at=now+ttl), work)
