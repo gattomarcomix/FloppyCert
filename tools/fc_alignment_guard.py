@@ -592,6 +592,60 @@ def run_local_alignment(checkout_repository, policy, expected_blob, token, *,
         token, reader, writer, authority_verified=True)
 
 
+def run_generation_alignment(checkout_repository, policy, authority, expected_head,
+                             trusted_floor, token, *, checkout_verified=False,
+                             authority_verified=False):
+    """Ordinary generation-aware cycle; missing floor is HOLD, never bootstrap."""
+    from fc_federated_identity import resolve_worker, HUB
+    if checkout_verified is not True or authority_verified is not True or authority != HUB:
+        raise ValueError("ALIGNMENT_ATTESTATION_REQUIRED")
+    worker = resolve_worker(checkout_repository)
+    if worker is None:
+        raise ValueError("ALIGNMENT_INVALID_CHECKOUT")
+    repo = worker.split("/", 1)[-1]
+    reader, writer = local_remote_adapters(repo, token, checkout_verified=True)
+    def read_blob(node, oid):
+        return decode_verified_blob(api(node, "/git/blobs/" + oid, token), oid)
+    def authority_read(repository, suffix):
+        if repository != HUB:
+            raise ValueError("ALIGNMENT_AUTHORITY_REQUIRED")
+        return api(repository.split("/", 1)[-1], suffix, token)
+    _, previous, previous_blob = read_manifest_floor(repo, reader, read_blob)
+    if previous is None:
+        return {"status": "HOLD_FLOOR_MISSING", "repairs": []}
+    verified = verify_manifest_generation(authority, expected_head,
+        (previous["generation"], previous["blob"]), trusted_floor,
+        authority_read, lambda repository, oid: read_blob(repository.split("/", 1)[-1], oid),
+        authority_verified=True)
+    # Validate the approved manifest before advancing durable state.
+    approved = read_approved_manifest(verified["blob"], REPOS, token,
+                                      authority_verified=True)
+    common = set(policy["common"]) | {"config/alignment_guard.json",
+                                      "tools/fc_alignment_guard.py"}
+    if not set(approved) <= common or set(approved) & {
+            "config/alignment_local_floor.json", "config/alignment_approvals_generation.json",
+            "config/alignment_approvals.json"}:
+        raise ValueError("ALIGNMENT_UNCLASSIFIED_APPROVAL")
+    status = persist_manifest_floor(repo, verified, previous, previous_blob,
+                                    reader, writer, authority_verified=True)
+    if status not in ("ALIGNED", "ALREADY_ALIGNED"):
+        return {"status": status, "repairs": []}
+    # A later concurrent generation must not be overwritten by this cycle.
+    def fenced_writer(target, path, head, old, raw):
+        floor_head, floor = reader(repo, "config/alignment_local_floor.json")
+        record = {"schema_version": 1, "object_id": "alignment-approvals",
+                  "generation": verified["generation"], "blob": verified["blob"]}
+        expected = git_blob_sha((json.dumps(record, sort_keys=True,
+                    separators=(",", ":")) + "\n").encode("utf-8"))
+        if floor_head != head or floor != expected:
+            return False
+        return writer(target, path, head, old, raw)
+    inventories = {node: inventory(node, token)[1] for node in REPOS}
+    repairs = reconcile_local_manifest(repo, policy, inventories, verified["blob"],
+        token, reader, fenced_writer, authority_verified=True)
+    return {"status": "OBSERVED", "generation": verified["generation"], "repairs": repairs}
+
+
 def main():
     policy = json.loads(POLICY.read_text(encoding="utf-8"))
     token = os.environ.get("GITHUB_TOKEN", "")
