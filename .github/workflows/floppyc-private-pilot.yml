@@ -1,11 +1,15 @@
 name: FloppyC real-source pilot (SHA-pinned)
-run-name: 'R3 SHA ${{ github.event.client_payload.source_sha || inputs.source_sha }}'
+run-name: '${{ inputs.fce_correlation || format(''R3 SHA {0}'', github.event.client_payload.source_sha || inputs.source_sha) }}'
 on:
   workflow_dispatch:
     inputs:
       source_sha:
         description: 'Full 40-character FloppyC commit SHA (required)'
         required: true
+        type: string
+      fce_correlation:
+        description: 'Optional FCE lease correlation (reserved for federated dispatch)'
+        required: false
         type: string
   repository_dispatch:
     types: [floppyc_candidate_ready]
@@ -23,6 +27,15 @@ jobs:
         uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - name: Validate optional FCE correlation
+        env:
+          FCE_CORRELATION: ${{ inputs.fce_correlation }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "$FCE_CORRELATION" ]]; then
+            [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF" == "refs/heads/main" && "$FCE_CORRELATION" =~ ^FCE1:[0-9a-f]{64}:[1-9][0-9]*:[1-9][0-9]*$ ]] || { echo BLOCKED_INVALID_FCE_CORRELATION; exit 1; }
+          fi
       - name: Validate pilot configuration
         env:
           FLOPPYC_AUTH: ${{ secrets.FLOPPYC }}
