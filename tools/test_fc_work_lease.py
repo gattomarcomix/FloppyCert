@@ -81,5 +81,77 @@ class WorkLeaseTests(unittest.TestCase):
             validate_lease(self.lease, dict(self.work, gate="SAN"))
 
 
+
+class TransitionTests(unittest.TestCase):
+    setUp = WorkLeaseTests.setUp
+    def propose(self, lease, target, **overrides):
+        from fc_work_lease import transition_lease
+        args = dict(worker=lease["worker"], epoch=lease["epoch"],
+                    attempt=lease["attempt"], now=99, target=target,
+                    run_id=None, evidence_verified=False)
+        args.update(overrides)
+        return transition_lease(lease, self.work, **args)
+
+    def test_transition_matrix(self):
+        from fc_work_lease import STATES
+        allowed = {("CLAIMED", "DISPATCH_UNKNOWN"),
+                   ("DISPATCH_UNKNOWN", "RUN_BOUND"),
+                   ("RUN_BOUND", "TERMINAL")}
+        for state in STATES:
+            for target in STATES:
+                lease = dict(self.lease, state=state,
+                             run_id=42 if state in ("RUN_BOUND", "TERMINAL") else None)
+                before = dict(lease)
+                args = dict(run_id=42 if target in ("RUN_BOUND", "TERMINAL") else None,
+                            evidence_verified=True)
+                with self.subTest(state=state, target=target):
+                    if (state, target) in allowed:
+                        result = self.propose(lease, target, **args)
+                        self.assertEqual(result, dict(before, state=target, run_id=args["run_id"]))
+                        self.assertIsNot(result, lease)
+                    else:
+                        with self.assertRaises(ValueError):
+                            self.propose(lease, target, **args)
+                    self.assertEqual(lease, before)
+
+    def test_expiry(self):
+        for now in (100, 101):
+            with self.subTest(now=now), self.assertRaises(ValueError):
+                self.propose(self.lease, "DISPATCH_UNKNOWN", now=now)
+        unknown = self.propose(self.lease, "DISPATCH_UNKNOWN")
+        bound = self.propose(unknown, "RUN_BOUND", now=101, run_id=42,
+                             evidence_verified=True)
+        self.assertEqual(self.propose(bound, "TERMINAL", now=102, run_id=42,
+                                     evidence_verified=True)["state"], "TERMINAL")
+
+    def test_stale_and_invalid_inputs(self):
+        for key, values in {
+            "worker": [FLEET[1], None],
+            "epoch": [0, 2, True, 1.0],
+            "attempt": [0, 2, True, 1.0],
+            "now": [0, -1, True, 99.0, None],
+            "target": [None, [], "OTHER"],
+            "run_id": [42, True],
+        }.items():
+            for value in values:
+                args = dict(target="DISPATCH_UNKNOWN")
+                args[key] = value
+                with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                    self.propose(self.lease, **args)
+
+    def test_evidence(self):
+        unknown = self.propose(self.lease, "DISPATCH_UNKNOWN")
+        bound = self.propose(unknown, "RUN_BOUND", run_id=42, evidence_verified=True)
+        for lease, target in ((unknown, "RUN_BOUND"), (bound, "TERMINAL")):
+            for evidence in (False, None, 1, "true"):
+                with self.subTest(target=target, evidence=evidence), self.assertRaises(ValueError):
+                    self.propose(lease, target, run_id=42, evidence_verified=evidence)
+            for run in (None, True, 0, -1, 42.0, "42"):
+                with self.subTest(target=target, run=run), self.assertRaises(ValueError):
+                    self.propose(lease, target, run_id=run, evidence_verified=True)
+        with self.assertRaises(ValueError):
+            self.propose(bound, "TERMINAL", run_id=43, evidence_verified=True)
+
+
 if __name__ == "__main__":
     unittest.main()
