@@ -1514,5 +1514,60 @@ class DispatchStepLogTests(unittest.TestCase):
                              gate="R3", job=job, archive_authenticated=True)
 
 
+
+class DispatchArchiveReaderTests(DispatchStepLogTests):
+    def test_archive_transport(self):
+        import io
+        import urllib.error
+        from unittest.mock import Mock, patch
+        from fc_dispatch_archive_reader import dispatch_archive_reader
+        from fc_federated_identity import HUB
+        from fc_dispatch_evidence import WORKFLOWS
+        for gate in ("R3", "SAN", "PERF"):
+            job, target, other = self.fixture(gate)
+            job.update(id=7, run_id=42, run_attempt=1, status="completed")
+            raw = self.archive([(other, b"forged"), (target, b"real")])
+            location = "https://logs.blob.core.windows.net/a?sig=x"
+            class Response(io.BytesIO):
+                status = 200
+                def geturl(self):
+                    return location
+                def read(self, size=-1):
+                    if size != 65536:
+                        raise AssertionError("unbounded read")
+                    return super().read(size)
+            for mode in ("ok", "drift", "duplicate", "unsafe", "wrong_attempt"):
+                with self.subTest(gate=gate, mode=mode):
+                    rows = [job, dict(job, id=8)] if mode == "duplicate" else [job]
+                    jobs = Mock(side_effect=[rows, [dict(job, status="queued")]
+                                             if mode == "drift" else rows])
+                    requests = []
+                    def open_request(request, timeout):
+                        requests.append(request)
+                        self.assertEqual(timeout, 30)
+                        if len(requests) == 1:
+                            self.assertEqual(request.full_url, "https://api.github.com/repos/"
+                                +HUB+"/actions/runs/42/attempts/1/logs")
+                            self.assertEqual(request.get_header("Authorization"), "Bearer secret")
+                            raise urllib.error.HTTPError(request.full_url, 302, "redirect",
+                                {"Location": "https://evil.example/a" if mode == "unsafe" else location},
+                                io.BytesIO())
+                        self.assertIsNone(request.get_header("Authorization"))
+                        self.assertEqual(request.full_url, location)
+                        return Response(raw)
+                    with patch("fc_dispatch_archive_reader.urllib.request.build_opener") as build:
+                        build.return_value.open.side_effect = open_request
+                        reader = dispatch_archive_reader("secret", read_jobs=jobs, gate=gate)
+                        if mode == "ok":
+                            self.assertEqual(reader(HUB, 42, 7, 1), b"real")
+                            self.assertEqual(jobs.call_count, 2)
+                            jobs.assert_called_with(HUB, WORKFLOWS[gate], 42, 1)
+                        else:
+                            with self.assertRaises(ValueError):
+                                reader(HUB, 42, 7, 2 if mode == "wrong_attempt" else 1)
+                        self.assertEqual(len(requests), {"ok":2,"drift":2,"duplicate":0,
+                                                        "unsafe":1,"wrong_attempt":0}[mode])
+
+
 if __name__ == "__main__":
     unittest.main()
