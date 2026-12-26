@@ -40,7 +40,8 @@ class AlignmentTests(unittest.TestCase):
                 for r in guard.REPOS[:count]:
                     files[r][path] = "new"
                 self.assertEqual(guard.audit(self.policy, files), [
-                    {"path": path, "kind": "UNCLASSIFIED_SHARED"}])
+                    {"path": path, "kind": "UNCLASSIFIED_SHARED",
+                     "actual": {r: files[r].get(path) for r in guard.REPOS}}])
 
 
 class ReconciliationTests(unittest.TestCase):
