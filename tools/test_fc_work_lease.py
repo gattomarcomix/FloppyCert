@@ -849,5 +849,58 @@ class ReconciliationPersistenceTests(unittest.TestCase):
         self.assertEqual((repo.calls, repo.writes), (2, 2))
 
 
+
+class DispatchIdentityTests(unittest.TestCase):
+    setUp = WorkLeaseTests.setUp
+
+    def arguments(self, gate="R3"):
+        from fc_work_lease import work_id
+        from fc_dispatch_evidence import correlation_title
+        work = dict(self.work, gate=gate)
+        lease = dict(self.lease, work_id=work_id(work), state="DISPATCH_UNKNOWN")
+        return dict(source_sha=work["source_sha"], gate=gate,
+                    config_digest=work["config_digest"],
+                    authorized_config_digest=work["config_digest"],
+                    worker=lease["worker"], lease=lease,
+                    correlation=correlation_title(work, lease),
+                    authority_verified=True)
+
+    def test_all_gates(self):
+        from fc_dispatch_identity import validate_dispatch_identity
+        for gate in ("R3", "SAN", "PERF"):
+            with self.subTest(gate=gate):
+                args = self.arguments(gate)
+                work, lease = validate_dispatch_identity(**args)
+                self.assertEqual(work, dict(self.work, gate=gate))
+                self.assertEqual(lease, args["lease"])
+
+    def test_input_substitution(self):
+        from fc_dispatch_identity import validate_dispatch_identity
+        args = self.arguments()
+        for delta in (dict(source_sha="c"*40), dict(gate="SAN"),
+                      dict(config_digest="c"*64),
+                      dict(authorized_config_digest="c"*64),
+                      dict(config_digest="c"*64, authorized_config_digest="c"*64),
+                      dict(worker=FLEET[1]), dict(authority_verified=False),
+                      dict(authority_verified=1), dict(correlation=None),
+                      dict(correlation=args["correlation"]+":extra")):
+            with self.subTest(delta=delta), self.assertRaises(ValueError):
+                validate_dispatch_identity(**dict(args, **delta))
+
+    def test_lease_substitution(self):
+        from fc_dispatch_identity import validate_dispatch_identity
+        from fc_dispatch_evidence import correlation_title
+        args = self.arguments()
+        for delta in (dict(epoch=2), dict(attempt=2), dict(worker=FLEET[1]),
+                      dict(work_id="0"*64), dict(epoch=True), dict(attempt=0)):
+            with self.subTest(delta=delta), self.assertRaises(ValueError):
+                validate_dispatch_identity(**dict(args, lease=dict(args["lease"], **delta)))
+        for state, run in (("CLAIMED", None), ("RUN_BOUND", 42), ("TERMINAL", 42)):
+            lease = dict(args["lease"], state=state, run_id=run)
+            with self.subTest(state=state), self.assertRaisesRegex(ValueError, "DISPATCH_IDENTITY_STATE"):
+                validate_dispatch_identity(**dict(args, lease=lease,
+                    correlation=correlation_title(self.work, lease)))
+
+
 if __name__ == "__main__":
     unittest.main()
