@@ -797,5 +797,53 @@ class HistoricalInventoryTests(unittest.TestCase):
                 guard.inventory_at_head(repo, head, "token")
 
 
+class BootstrapConcurrencyTests(unittest.TestCase):
+    def test_drift_prevents_publication(self):
+        import json
+        from unittest.mock import patch, Mock
+        from fc_federated_identity import HUB
+        from fc_blob_identity import git_blob_sha
+        primary = guard.REPOS[0]
+        heads = {r: format(i+1, "040x") for i, r in enumerate(guard.REPOS)}
+        current_head = "f"*40
+        policy = {"common": ["tools/shared.py"], "observed_variants": {}}
+        policy_raw = json.dumps(policy).encode()
+        policy_blob = git_blob_sha(policy_raw)
+        inventories = {r: {"tools/shared.py": "a"*40,
+            "config/alignment_guard.json": policy_blob,
+            "tools/fc_alignment_guard.py": "b"*40} for r in guard.REPOS}
+        report = guard.bootstrap_inventory_candidates(policy, inventories)
+        proposal = dict(report, schema_version=1, heads=heads,
+                        policy_blob=policy_blob, proposed_selections={})
+        raw = json.dumps(proposal).encode()
+        oid = git_blob_sha(raw)
+        for scenario in ("primary_drift", "secondary_head", "primary_head"):
+            with self.subTest(scenario=scenario):
+                live = {r: dict(v) for r, v in inventories.items()}
+                live_heads = dict(heads, **{primary: current_head})
+                if scenario == "primary_drift":
+                    live[primary]["tools/shared.py"] = "c"*40
+                elif scenario == "secondary_head":
+                    live_heads[guard.REPOS[1]] = "e"*40
+                else:
+                    live_heads[primary] = "e"*40
+                execute = Mock()
+                with patch("fc_remote_cas.observe_remote_file",
+                           return_value=(current_head, oid)), \
+                     patch.object(guard, "api", return_value={}), \
+                     patch.object(guard, "decode_verified_blob",
+                                  side_effect=[raw, policy_raw]), \
+                     patch.object(guard, "inventory",
+                                  side_effect=lambda r,t: (live_heads[r], live[r])), \
+                     patch.object(guard, "inventory_at_head",
+                                  return_value=(heads[primary], inventories[primary])), \
+                     patch.object(guard, "bootstrap_manifest_generation") as publish:
+                    with self.assertRaisesRegex(ValueError, "ALIGNMENT_SNAPSHOT_MISMATCH"):
+                        guard.publish_bootstrap_candidate(HUB, current_head, oid,
+                            "token", Mock(), execute, authority_verified=True)
+                    publish.assert_not_called()
+                    execute.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
