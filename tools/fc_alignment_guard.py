@@ -503,6 +503,32 @@ def verify_manifest_generation(authority, expected_head, previous, trusted_floor
             "record_blob": record_blob, "identity": identity, "status": status}
 
 
+def persist_manifest_floor(repo, verified, previous, previous_blob,
+                           read_current, writer, *, authority_verified=False):
+    """Persist the accepted version before repair; never lower a durable floor.
+
+    Caller must authenticate the version and read previous at a pinned head.
+    Missing state requires separately authorized bootstrap.
+    """
+    from fc_generation_record import validate_generation_record, compare_generation_records
+    if authority_verified is not True or repo not in REPOS:
+        raise ValueError("ALIGNMENT_AUTHORITY_REQUIRED")
+    object_id = "alignment-approvals"
+    old = validate_generation_record(previous, object_id)
+    new = validate_generation_record({"schema_version": 1, "object_id": object_id,
+        "generation": verified["generation"], "blob": verified["blob"]}, object_id)
+    def encode(record):
+        return (json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
+    if git_blob_sha(encode(old)) != previous_blob:
+        raise ValueError("ALIGNMENT_FLOOR_PREIMAGE")
+    status = compare_generation_records(old, new, object_id)
+    if status in ("ROLLBACK", "CONFLICT"):
+        raise ValueError("ALIGNMENT_" + status)
+    raw = encode(new)
+    return apply_verified_blob(repo, "config/alignment_local_floor.json",
+        git_blob_sha(raw), previous_blob, raw, read_current, writer)
+
+
 def run_local_alignment(checkout_repository, policy, expected_blob, token, *,
                         checkout_verified=False, authority_verified=False):
     """Bounded operational entry point; no dispatch or cross-node writes.
