@@ -129,5 +129,71 @@ class PolicySchemaTests(unittest.TestCase):
         self.assertEqual(result["object_path"], "state/fence.json.backup")
 
 
+class GenerationPolicyTests(unittest.TestCase):
+    def setUp(self):
+        fixture = PolicySchemaTests()
+        fixture.setUp()
+        self.legacy = fixture.policy
+        self.path = fixture.path
+        self.policy = dict(self.legacy, schema_version=2,
+                           generation_path="state/generation.json")
+
+    def validate(self, policy):
+        from fc_federated_policy import validate_generation_policy
+        return validate_generation_policy(policy, self.path)
+
+    def test_snapshot_and_legacy_boundary(self):
+        from fc_federated_policy import validate_pinned_policy
+        result = self.validate(self.policy)
+        self.assertEqual(result, self.policy)
+        result["binding"]["publish"].clear()
+        result["contract"]["object_id"] = "changed"
+        result["generation_path"] = "changed"
+        self.assertEqual(len(self.policy["binding"]["publish"]), 1)
+        self.assertEqual(self.policy["contract"]["object_id"], "test.object")
+        self.assertEqual(self.policy["generation_path"], "state/generation.json")
+        self.assertEqual(validate_pinned_policy(self.legacy, self.path), self.legacy)
+        with self.assertRaises(ValueError):
+            self.validate(self.legacy)
+        with self.assertRaises(ValueError):
+            validate_pinned_policy(self.policy, self.path)
+
+    def test_schema_and_version(self):
+        for key in self.policy:
+            candidate = dict(self.policy)
+            del candidate[key]
+            with self.assertRaises(ValueError):
+                self.validate(candidate)
+        for candidate in (None, [], dict(self.policy, extra=True)):
+            with self.assertRaises(ValueError):
+                self.validate(candidate)
+        for version in (True, False, 0, 1, 3, 2.0, "2", None):
+            with self.assertRaises(ValueError):
+                self.validate(dict(self.policy, schema_version=version))
+
+    def test_paths(self):
+        for path in ("", "/absolute", "a//b", "a/../b", "a/./b", "a/",
+                     "a\\b", "a\x00b", "a\x7fb", 1, [], None):
+            with self.assertRaises(ValueError):
+                self.validate(dict(self.policy, generation_path=path))
+        for other in (self.path, self.policy["fence_path"], self.policy["object_path"]):
+            for path in (other, other+"/child", other.split("/")[0]):
+                with self.assertRaises(ValueError):
+                    self.validate(dict(self.policy, generation_path=path))
+        candidate = dict(self.policy, generation_path="state/fence.json.backup")
+        self.assertEqual(self.validate(candidate), candidate)
+
+    def test_inherited_authority_checks(self):
+        for strategy in ("AUTHORITATIVE", "MERGEABLE", "APPEND_ONLY"):
+            with self.assertRaises(ValueError):
+                self.validate(dict(self.policy, contract=dict(self.policy["contract"], strategy=strategy)))
+        for binding in (dict(self.policy["binding"], object_id="other"),
+                        dict(self.policy["binding"], authority="other"),
+                        dict(self.policy["binding"], publish=[HUB, HUB]),
+                        dict(self.policy["binding"], transfer=[HUB+"-D"])):
+            with self.assertRaises(ValueError):
+                self.validate(dict(self.policy, binding=binding))
+
+
 if __name__ == "__main__":
     unittest.main()
