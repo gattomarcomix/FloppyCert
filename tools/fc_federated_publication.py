@@ -55,3 +55,31 @@ def transfer_federated(contract, binding, *, repository, branch, fence_path,
         repository, branch, fence_path, contract["object_id"], expected_head,
         expected_fence, new_writer, message, read, read_blob, execute,
         transfer_authorized=True)
+
+
+def reconcile_pinned(previous, candidate, previous_raw, candidate_raw,
+                     previous_blob, candidate_blob, *, policy_path,
+                     authenticated_writer, presented, expected_head,
+                     message, read, read_blob, execute,
+                     freshness_verified=False):
+    """Acquire grants and protected paths at the same head used by CAS.
+
+    Trusted configuration selects policy_path; trusted transport and worker
+    authentication remain required. Generations are not yet persisted here.
+    """
+    from fc_federated_policy import read_pinned_policy, validate_pinned_policy
+    try:
+        policy = validate_pinned_policy(
+            read_pinned_policy(expected_head, policy_path, read, read_blob),
+            policy_path)
+    except (ValueError, TypeError, KeyError):
+        return ("HOLD_POLICY_UNVERIFIED", None)
+    return reconcile_federated(
+        policy["contract"], policy["binding"], previous, candidate,
+        previous_raw, candidate_raw, previous_blob, candidate_blob,
+        repository=HUB, branch="main", fence_path=policy["fence_path"],
+        object_path=policy["object_path"],
+        authenticated_writer=authenticated_writer, presented=presented,
+        expected_head=expected_head, message=message, read=read,
+        read_blob=read_blob, execute=execute, policy_verified=True,
+        freshness_verified=freshness_verified)
