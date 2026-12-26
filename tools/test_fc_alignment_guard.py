@@ -817,7 +817,7 @@ class BootstrapConcurrencyTests(unittest.TestCase):
                         policy_blob=policy_blob, proposed_selections={})
         raw = json.dumps(proposal).encode()
         oid = git_blob_sha(raw)
-        for scenario in ("primary_drift", "secondary_head", "primary_head"):
+        for scenario in ("primary_drift", "secondary_head", "primary_head", "coherent"):
             with self.subTest(scenario=scenario):
                 live = {r: dict(v) for r, v in inventories.items()}
                 live_heads = dict(heads, **{primary: current_head})
@@ -825,7 +825,7 @@ class BootstrapConcurrencyTests(unittest.TestCase):
                     live[primary]["tools/shared.py"] = "c"*40
                 elif scenario == "secondary_head":
                     live_heads[guard.REPOS[1]] = "e"*40
-                else:
+                elif scenario == "primary_head":
                     live_heads[primary] = "e"*40
                 execute = Mock()
                 with patch("fc_remote_cas.observe_remote_file",
@@ -838,10 +838,19 @@ class BootstrapConcurrencyTests(unittest.TestCase):
                      patch.object(guard, "inventory_at_head",
                                   return_value=(heads[primary], inventories[primary])), \
                      patch.object(guard, "bootstrap_manifest_generation") as publish:
-                    with self.assertRaisesRegex(ValueError, "ALIGNMENT_SNAPSHOT_MISMATCH"):
-                        guard.publish_bootstrap_candidate(HUB, current_head, oid,
-                            "token", Mock(), execute, authority_verified=True)
-                    publish.assert_not_called()
+                    read = Mock()
+                    if scenario == "coherent":
+                        publish.return_value = {"status": "COMMITTED"}
+                        result = guard.publish_bootstrap_candidate(HUB, current_head,
+                            oid, "token", read, execute, authority_verified=True)
+                        self.assertEqual(result, {"status": "COMMITTED"})
+                        publish.assert_called_once_with(HUB, current_head, policy,
+                            report["candidates"], read, execute, authority_verified=True)
+                    else:
+                        with self.assertRaisesRegex(ValueError, "ALIGNMENT_SNAPSHOT_MISMATCH"):
+                            guard.publish_bootstrap_candidate(HUB, current_head, oid,
+                                "token", read, execute, authority_verified=True)
+                        publish.assert_not_called()
                     execute.assert_not_called()
 
 
