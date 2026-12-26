@@ -117,5 +117,49 @@ class StreamTests(unittest.TestCase):
         self.assertEqual(self.compare(b"abc", b"abc", streams=(shared, shared)), "HOLD")
 
 
+    def test_bounded_memory(self):
+        import hashlib
+        import tracemalloc
+        from fc_sync_evidence import decide_verified_stream
+
+        class Generated:
+            def __init__(self, size):
+                self.left = size
+
+            def read(self, n):
+                if not 0 <= n <= 65536:
+                    raise AssertionError("unbounded read")
+                n = min(n, self.left)
+                self.left -= n
+                return b"a"*n
+
+        def blob(size):
+            h = hashlib.sha1(b"blob " + str(size).encode("ascii") + b"\0")
+            for offset in range(0, size, 65536):
+                h.update(b"a"*min(65536, size-offset))
+            return h.hexdigest()
+
+        policy = dict(schema_version=1, object_id="test.object",
+                      strategy="APPEND_ONLY", authority="test.authority",
+                      visibility="PRIVATE", freshness_seconds=60)
+        peaks = []
+        for size in (262144, 16777216):
+            old_blob, new_blob = blob(size), blob(size+1)
+            tracemalloc.start()
+            try:
+                result = decide_verified_stream(
+                    policy, 1, 2, Generated(size), Generated(size+1),
+                    size, size+1, old_blob, new_blob,
+                    authority_verified=True, freshness_verified=True)
+                _, peak = tracemalloc.get_traced_memory()
+            finally:
+                tracemalloc.stop()
+            self.assertEqual(result, "ADVANCE")
+            self.assertLess(peak, 1048576)
+            peaks.append(peak)
+        self.assertLessEqual(peaks[1], peaks[0]+262144)
+        print("FCE_STREAM_PEAK_BYTES small=%d large=%d" % tuple(peaks))
+
+
 if __name__ == "__main__":
     unittest.main()
