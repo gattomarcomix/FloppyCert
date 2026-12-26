@@ -496,5 +496,37 @@ class ManifestBootstrapTests(AlignmentTests):
             self.assertEqual(json.loads(args[4][p])["blobs"], approved)
 
 
+class ManifestFloorTests(unittest.TestCase):
+    def test_floor_advance_and_rejection(self):
+        import json
+        from unittest.mock import Mock, patch
+        old = {"schema_version": 1, "object_id": "alignment-approvals",
+               "generation": 4, "blob": "a"*40}
+        oid = guard.git_blob_sha((json.dumps(old, sort_keys=True,
+            separators=(",", ":")) + "\n").encode())
+        reader, writer = Mock(), Mock()
+        repo = guard.REPOS[1]
+        with patch.object(guard, "apply_verified_blob",
+                          return_value="ALIGNED") as apply:
+            for candidate in ({"generation": 3, "blob": "a"*40},
+                              {"generation": 4, "blob": "b"*40}):
+                with self.assertRaises(ValueError):
+                    guard.persist_manifest_floor(repo, candidate, old, oid,
+                        reader, writer, authority_verified=True)
+            candidate = {"generation": 5, "blob": "b"*40}
+            with self.assertRaises(ValueError):
+                guard.persist_manifest_floor(repo, candidate, old, "c"*40,
+                    reader, writer, authority_verified=True)
+            apply.assert_not_called()
+            self.assertEqual(guard.persist_manifest_floor(repo, candidate,
+                old, oid, reader, writer, authority_verified=True), "ALIGNED")
+            apply.assert_called_once()
+            args = apply.call_args.args
+            self.assertEqual(args[:2], (repo, "config/alignment_local_floor.json"))
+            self.assertEqual(args[3], oid)
+            self.assertEqual(json.loads(args[4]), dict(old, **candidate))
+            self.assertEqual(args[2], guard.git_blob_sha(args[4]))
+
+
 if __name__ == "__main__":
     unittest.main()
