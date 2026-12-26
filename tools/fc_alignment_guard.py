@@ -8,6 +8,12 @@ from pathlib import Path
 from fc_blob_identity import git_blob_sha
 from fc_blob_acquisition import decode_verified_blob
 
+ALIGNMENT_RESERVED_PATHS = frozenset({
+    "config/alignment_local_floor.json",
+    "config/alignment_approvals_generation.json",
+    "config/alignment_approvals.json",
+})
+
 REPOS = ("FloppyCert", "FloppyCert-A", "FloppyCert-B", "FloppyCert-C")
 POLICY = Path(__file__).resolve().parents[1] / "config/alignment_guard.json"
 
@@ -285,7 +291,7 @@ def build_approved_manifest(policy, previous, changes, *, authority_verified=Fal
     for path, blob in merged.items():
         if (type(path) is not str or path not in common
                 or path in policy["observed_variants"]
-                or path == "config/alignment_approvals.json"
+                or path in ALIGNMENT_RESERVED_PATHS
                 or not path.startswith(("tools/", "config/", "docs/"))
                 or any(p in ("", ".", "..") for p in path.split("/"))
                 or any(ord(ch) < 32 or ord(ch) == 127 or ch == chr(92) for ch in path)
@@ -622,9 +628,7 @@ def run_generation_alignment(checkout_repository, policy, authority, expected_he
                                       authority_verified=True)
     common = set(policy["common"]) | {"config/alignment_guard.json",
                                       "tools/fc_alignment_guard.py"}
-    if not set(approved) <= common or set(approved) & {
-            "config/alignment_local_floor.json", "config/alignment_approvals_generation.json",
-            "config/alignment_approvals.json"}:
+    if not set(approved) <= common or set(approved) & ALIGNMENT_RESERVED_PATHS:
         raise ValueError("ALIGNMENT_UNCLASSIFIED_APPROVAL")
     status = persist_manifest_floor(repo, verified, previous, previous_blob,
                                     reader, writer, authority_verified=True)
