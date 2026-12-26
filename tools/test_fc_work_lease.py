@@ -375,5 +375,79 @@ class PersistenceTests(unittest.TestCase):
         self.assertEqual((repo.calls, repo.writes), (1, 1))
 
 
+
+class RenewalTests(unittest.TestCase):
+    setUp = WorkLeaseTests.setUp
+
+    def renew(self, lease, **overrides):
+        from fc_work_lease import renew_claim
+        args = dict(worker=lease["worker"], epoch=lease["epoch"],
+                    attempt=lease["attempt"], now=99, ttl=20)
+        args.update(overrides)
+        return renew_claim(lease, self.work, **args)
+
+    def reclaim(self, lease, **overrides):
+        from fc_work_lease import reclaim_expired_claim
+        args = dict(worker=FLEET[1], now=100, ttl=20)
+        args.update(overrides)
+        return reclaim_expired_claim(lease, self.work, **args)
+
+    def test_renewal(self):
+        before = dict(self.lease)
+        renewed = self.renew(self.lease)
+        self.assertEqual(renewed, dict(before, expires_at=119))
+        self.assertEqual(self.lease, before)
+        for args in (dict(now=100), dict(now=101), dict(ttl=1),
+                     dict(epoch=2), dict(epoch=True), dict(attempt=2),
+                     dict(attempt=True), dict(worker=FLEET[1])):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                self.renew(self.lease, **args)
+
+    def test_reclaim_and_fence(self):
+        from fc_work_lease import transition_lease
+        before = dict(self.lease)
+        for worker in FLEET:
+            with self.subTest(worker=worker):
+                reclaimed = self.reclaim(self.lease, worker=worker)
+                self.assertEqual(reclaimed, dict(before, worker=worker,
+                                                 epoch=2, expires_at=120))
+                self.assertEqual(self.lease, before)
+                with self.assertRaises(ValueError):
+                    transition_lease(reclaimed, self.work, worker=before["worker"],
+                                     epoch=1, attempt=1, now=101,
+                                     target="DISPATCH_UNKNOWN")
+                self.assertEqual(transition_lease(reclaimed, self.work, worker=worker,
+                                 epoch=2, attempt=1, now=101,
+                                 target="DISPATCH_UNKNOWN")["state"], "DISPATCH_UNKNOWN")
+                again = self.reclaim(reclaimed, worker=worker, now=120)
+                self.assertEqual(again["epoch"], 3)
+                self.assertEqual(again["attempt"], 1)
+        with self.assertRaises(ValueError):
+            self.reclaim(self.lease, now=99)
+
+    def test_no_recovery_after_dispatch(self):
+        for state, run in (("DISPATCH_UNKNOWN", None), ("RUN_BOUND", 42),
+                           ("TERMINAL", 42)):
+            lease = dict(self.lease, state=state, run_id=run)
+            for now in (99, 100, 101):
+                with self.subTest(state=state, now=now):
+                    with self.assertRaises(ValueError):
+                        self.renew(lease, now=now)
+                    with self.assertRaises(ValueError):
+                        self.reclaim(lease, now=now)
+
+    def test_invalid_time_and_worker(self):
+        for key in ("now", "ttl"):
+            for value in (0, -1, True, 1.0, "100", None):
+                with self.subTest(key=key, value=value):
+                    with self.assertRaises(ValueError):
+                        self.renew(self.lease, **{key:value})
+                    with self.assertRaises(ValueError):
+                        self.reclaim(self.lease, **{key:value})
+        for worker in (None, "FloppyCert", FLEET[0].lower()):
+            with self.subTest(worker=worker), self.assertRaises(ValueError):
+                self.reclaim(self.lease, worker=worker)
+
+
 if __name__ == "__main__":
     unittest.main()
