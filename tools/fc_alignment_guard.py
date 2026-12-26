@@ -702,6 +702,38 @@ def acquire_alignment_authority(repo, authority_head, registry_blob, trusted_flo
     return {"authority": HUB, "head": authority_head, "trusted_floor": trusted_floor}
 
 
+def scheduled_authority_adapter(registry_blob, trusted_floor, token):
+    """Bind deployment trust pins to authenticated, revision-pinned acquisition.
+
+    A changing hub head does not require changing the registry trust pin.
+    The ordinary cycle additionally enforces its durable local floor.
+    """
+    from fc_federated_identity import HUB
+    from fc_remote_cas import observe_remote_file
+    import re
+    if (not token or type(registry_blob) is not str
+            or not re.fullmatch(r"[0-9a-f]{40}", registry_blob)
+            or registry_blob == "0"*40 or type(trusted_floor) is not int
+            or trusted_floor < 0):
+        raise ValueError("ALIGNMENT_INVALID_ATTESTATION")
+    def read(repository, suffix):
+        if repository != HUB:
+            raise ValueError("ALIGNMENT_AUTHORITY_REQUIRED")
+        return api(repository.split("/", 1)[-1], suffix, token)
+    def read_blob(repository, oid):
+        return decode_verified_blob(read(repository, "/git/blobs/" + oid), oid)
+    def authorize(repo, checkout_head):
+        head, observed_registry = observe_remote_file(HUB, "main",
+            "registry/authorized_branches.json", read)
+        if observed_registry != registry_blob:
+            return None
+        if repo == HUB and checkout_head != head:
+            return None
+        return acquire_alignment_authority(repo, head, registry_blob,
+                                          trusted_floor, read, read_blob)
+    return authorize
+
+
 def scheduled_alignment(environ, git_read, authorize, token):
     """Scheduled entry seam. No write without independently verified authority."""
     from fc_federated_identity import HUB
