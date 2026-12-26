@@ -32,3 +32,48 @@ def compare_generation_records(previous, candidate, object_id):
     new = validate_generation_record(candidate, object_id)
     return compare_generation(old["generation"], new["generation"],
                               old["blob"] == new["blob"])
+
+
+def read_pinned_generation(expected_head, generation_path, object_path,
+                           object_id, read, read_blob):
+    """Acquire a generation record and verify its content reference at one head.
+
+    Paths must originate from trusted configuration. No write or grant occurs.
+    Return (record, record_blob) or None; missing records are not bootstrap.
+    """
+    import json
+    from fc_federated_identity import HUB
+    from fc_remote_cas import observe_remote_file
+    from fc_blob_identity import git_blob_sha
+
+    def unique_pairs(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("FCE_DUPLICATE_GENERATION_FIELD")
+            result[key] = value
+        return result
+
+    try:
+        if type(expected_head) is not str or not SHA.fullmatch(expected_head):
+            return None
+        if type(generation_path) is not str or type(object_path) is not str:
+            return None
+        if (generation_path == object_path
+                or generation_path.startswith(object_path + "/")
+                or object_path.startswith(generation_path + "/")):
+            return None
+        head, record_blob = observe_remote_file(HUB, "main", generation_path, read)
+        if head != expected_head or record_blob is None:
+            return None
+        raw = read_blob(HUB, record_blob)
+        if type(raw) is not bytes or git_blob_sha(raw) != record_blob:
+            return None
+        record = validate_generation_record(
+            json.loads(raw, object_pairs_hook=unique_pairs), object_id)
+        head, blob = observe_remote_file(HUB, "main", object_path, read)
+        if head != expected_head or blob != record["blob"]:
+            return None
+        return record, record_blob
+    except (ValueError, TypeError, KeyError, OSError, RuntimeError):
+        return None
