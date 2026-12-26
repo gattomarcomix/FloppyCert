@@ -693,5 +693,36 @@ class AlignmentAuthorityAcquisitionTests(unittest.TestCase):
             generation.assert_not_called()
 
 
+class ScheduledCLITests(unittest.TestCase):
+    def test_disabled_never_acquires_authority(self):
+        from unittest.mock import Mock, patch
+        git = Mock()
+        with patch.object(guard, "scheduled_authority_adapter") as adapter:
+            for env in ({}, {"FC_ALIGNMENT_ENABLED": "false"}):
+                self.assertEqual(guard.scheduled_cli(env, git),
+                    {"status": "HOLD_DISABLED", "repairs": []})
+            adapter.assert_not_called()
+            git.assert_not_called()
+
+    def test_enabled_requires_floor_and_passes_explicit_pins(self):
+        from unittest.mock import Mock, patch
+        git = Mock()
+        env = {"FC_ALIGNMENT_ENABLED": "true", "GITHUB_TOKEN": "token",
+               "FC_ALIGNMENT_REGISTRY_BLOB": "a"*40}
+        with patch.object(guard, "scheduled_authority_adapter") as adapter, \
+             patch.object(guard, "scheduled_alignment") as cycle:
+            for floor in ("", "-1", "1.5"):
+                env["FC_ALIGNMENT_TRUSTED_FLOOR"] = floor
+                with self.assertRaisesRegex(ValueError, "ALIGNMENT_INVALID_ATTESTATION"):
+                    guard.scheduled_cli(env, git)
+            adapter.assert_not_called()
+            cycle.assert_not_called()
+            env["FC_ALIGNMENT_TRUSTED_FLOOR"] = "4"
+            cycle.return_value = {"status": "HOLD_AUTHORITY_UNVERIFIED", "repairs": []}
+            self.assertEqual(guard.scheduled_cli(env, git), cycle.return_value)
+            adapter.assert_called_once_with("a"*40, 4, "token")
+            cycle.assert_called_once_with(env, git, adapter.return_value, "token")
+
+
 if __name__ == "__main__":
     unittest.main()
