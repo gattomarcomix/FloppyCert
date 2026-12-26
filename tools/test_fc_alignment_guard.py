@@ -563,5 +563,55 @@ class FloorAcquisitionTests(unittest.TestCase):
                                           oid, None, raw, reader, writer)
 
 
+class GenerationCycleTests(AlignmentTests):
+    def test_floor_hold_prevents_repairs_and_fence_blocks_stale_writer(self):
+        import json
+        from unittest.mock import Mock, patch
+        from contextlib import ExitStack
+        from fc_federated_identity import HUB, FLEET
+        repo = guard.REPOS[1]
+        previous = {"generation": 3, "blob": "a"*40}
+        verified = {"generation": 4, "blob": "b"*40}
+        reader, writer = Mock(), Mock(return_value=True)
+        with ExitStack() as stack:
+            mocks = {name: stack.enter_context(patch.object(guard, name))
+                     for name in ("local_remote_adapters", "read_manifest_floor",
+                         "verify_manifest_generation", "read_approved_manifest",
+                         "persist_manifest_floor", "inventory", "reconcile_local_manifest")}
+            mocks["local_remote_adapters"].return_value = (reader, writer)
+            mocks["read_manifest_floor"].return_value = ("c"*40, None, None)
+            def run():
+                return guard.run_generation_alignment(FLEET[1], self.policy,
+                    HUB, "c"*40, 0, "token", checkout_verified=True,
+                    authority_verified=True)
+            self.assertEqual(run()["status"], "HOLD_FLOOR_MISSING")
+            mocks["verify_manifest_generation"].assert_not_called()
+            mocks["read_manifest_floor"].return_value = ("c"*40, previous, "d"*40)
+            mocks["verify_manifest_generation"].return_value = verified
+            mocks["read_approved_manifest"].return_value = {"tools/shared.py": "e"*40}
+            mocks["persist_manifest_floor"].return_value = "HOLD_CONCURRENT_CHANGE"
+            self.assertEqual(run()["status"], "HOLD_CONCURRENT_CHANGE")
+            mocks["inventory"].assert_not_called()
+            mocks["reconcile_local_manifest"].assert_not_called()
+            mocks["persist_manifest_floor"].return_value = "ALIGNED"
+            mocks["inventory"].side_effect = lambda node, token: ("c"*40, self.files[node])
+            record = dict(verified, schema_version=1, object_id="alignment-approvals")
+            floor = guard.git_blob_sha((json.dumps(record, sort_keys=True,
+                separators=(",", ":")) + "\n").encode())
+            def reconcile(node, policy, inventories, blob, token, read, write, **kwargs):
+                args = (node, "tools/shared.py", "c"*40, "a"*40, b"new")
+                reader.return_value = ("f"*40, floor)
+                self.assertFalse(write(*args))
+                reader.return_value = ("c"*40, "f"*40)
+                self.assertFalse(write(*args))
+                writer.assert_not_called()
+                reader.return_value = ("c"*40, floor)
+                self.assertTrue(write(*args))
+                writer.assert_called_once_with(*args)
+                return []
+            mocks["reconcile_local_manifest"].side_effect = reconcile
+            self.assertEqual(run()["generation"], 4)
+
+
 if __name__ == "__main__":
     unittest.main()
