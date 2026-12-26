@@ -301,5 +301,79 @@ class AcquisitionIntegrationTests(unittest.TestCase):
         self.assertEqual((repo.calls, repo.writes), (1, 1))
 
 
+
+class PersistenceTests(unittest.TestCase):
+    setUp = WorkLeaseTests.setUp
+
+    def prepare(self):
+        from fc_work_lease import acquire_initial_lease
+        repo = LeaseRepository()
+        result = acquire_initial_lease(self.work, worker=FLEET[0], now=90, ttl=10,
+                                       expected_head=repo.head, read=repo.read,
+                                       execute=repo.execute, authority_verified=True)
+        self.assertEqual(result, ("ACQUIRED", repo.head))
+        return repo
+
+    def persist(self, repo, lease, target, **overrides):
+        from fc_work_lease import persist_lease_transition
+        from fc_blob_identity import git_blob_sha
+        def read_blob(repository, oid):
+            for item in repo.snapshots.values():
+                if item is not None and git_blob_sha(item[1]) == oid:
+                    return item[1]
+            raise ValueError("missing blob")
+        args = dict(worker=lease["worker"], epoch=lease["epoch"],
+                    attempt=lease["attempt"], now=99, target=target,
+                    expected_head=repo.head, read=repo.read, read_blob=read_blob,
+                    execute=repo.execute, authority_verified=True)
+        args.update(overrides)
+        return persist_lease_transition(self.work, lease, **args)
+
+    def test_full_lifecycle(self):
+        import json
+        repo = self.prepare()
+        lease = self.lease
+        for target, run in (("DISPATCH_UNKNOWN", None), ("RUN_BOUND", 42),
+                            ("TERMINAL", 42)):
+            self.assertEqual(self.persist(repo, lease, target, run_id=run,
+                                          evidence_verified=True), ("TRANSITIONED", repo.head))
+            lease = dict(lease, state=target, run_id=run)
+            self.assertEqual(json.loads(repo.snapshots[repo.head][1]), lease)
+        self.assertEqual((repo.calls, repo.writes), (4, 4))
+
+    def test_lost_dispatch_transition_response(self):
+        import json
+        repo = self.prepare()
+        repo.lose_response = True
+        self.assertEqual(self.persist(repo, self.lease, "DISPATCH_UNKNOWN"),
+                         ("CONTENT_CONVERGED", None))
+        self.assertEqual(json.loads(repo.snapshots[repo.head][1])["state"], "DISPATCH_UNKNOWN")
+        self.assertEqual(self.persist(repo, self.lease, "DISPATCH_UNKNOWN"),
+                         ("HOLD_LEASE_PREIMAGE", None))
+        self.assertEqual((repo.calls, repo.writes), (2, 2))
+
+    def test_interleaved_transition(self):
+        repo = self.prepare()
+        winner = []
+        repo.before_commit = lambda: winner.append(self.persist(repo, self.lease, "DISPATCH_UNKNOWN"))
+        self.assertEqual(self.persist(repo, self.lease, "DISPATCH_UNKNOWN"), ("CONFLICT", None))
+        self.assertEqual(winner, [("TRANSITIONED", repo.head)])
+        self.assertEqual((repo.calls, repo.writes), (3, 2))
+
+    def test_rejected_preimages(self):
+        repo = self.prepare()
+        for overrides, expected in (
+            (dict(authority_verified=False), "HOLD_AUTHORITY"),
+            (dict(epoch=2), "HOLD_TRANSITION_UNVERIFIED"),
+            (dict(worker=FLEET[1]), "HOLD_TRANSITION_UNVERIFIED"),
+            (dict(expected_head="1"*40), "HOLD_LEASE_PRECONDITION"),
+            (dict(read_blob=lambda *args: b"tampered"), "HOLD_LEASE_PREIMAGE"),
+        ):
+            with self.subTest(expected=expected):
+                self.assertEqual(self.persist(repo, self.lease, "DISPATCH_UNKNOWN", **overrides),
+                                 (expected, None))
+        self.assertEqual((repo.calls, repo.writes), (1, 1))
+
+
 if __name__ == "__main__":
     unittest.main()
