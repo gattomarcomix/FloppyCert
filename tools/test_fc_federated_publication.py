@@ -427,5 +427,98 @@ class GenerationPublicationTests(unittest.TestCase):
             self.assertEqual(repo.generation_raw,original)
 
 
+class GenerationTransferRepository(GenerationRepository):
+    def __init__(self):
+        super().__init__()
+        self.policy["binding"]["publish"].append(FLEET[2])
+
+    def execute(self, query, variables):
+        from test_fc_fenced_publication import TransferRepository
+        if self.policy_race == "at_commit":
+            self.revoke()
+        return TransferRepository.execute(self, query, variables)
+
+
+class GenerationTransferTests(unittest.TestCase):
+    def invoke(self, repo, **overrides):
+        from fc_federated_publication import transfer_generation_pinned
+        args = dict(policy_path="policy.json", authenticated_worker=HUB,
+                    expected_head="1"*40, expected_fence=repo.fence,
+                    new_writer=FLEET[2], message="V2 transfer",
+                    read=Mock(wraps=repo.read), read_blob=Mock(wraps=repo.read_blob),
+                    execute=Mock(wraps=repo.execute))
+        args.update(overrides)
+        return transfer_generation_pinned(**args), args
+
+    def test_transfer_and_old_writer_denial(self):
+        import json
+        from fc_writer_fence import fence_matches
+        for race in (None, "lost_response"):
+            repo = GenerationTransferRepository()
+            original = repo.generation_raw
+            old = dict(repo.fence)
+            repo.race = race
+            result, args = self.invoke(repo)
+            self.assertEqual(result, ("CONTENT_CONVERGED",None) if race else ("COMMITTED","4"*40))
+            current = json.loads(repo.fence_raw)
+            self.assertEqual(current, dict(old,epoch=42,writer=FLEET[2]))
+            self.assertFalse(fence_matches(current,old,"test.object",FLEET[1]))
+            self.assertTrue(fence_matches(current,current,"test.object",FLEET[2]))
+            self.assertEqual(repo.generation_raw,original)
+            self.assertEqual(repo.raw,b"old")
+            args["execute"].assert_called_once()
+            repo.race = None
+            result, publish = GenerationPublicationTests().invoke(
+                repo, expected_head=repo.head, presented=old)
+            self.assertEqual(result,("HOLD_STALE_FENCE",None))
+            publish["execute"].assert_not_called()
+
+    def test_denials(self):
+        for kind, expected in (
+                ("transfer","HOLD_TRANSFER_AUTHORITY"),
+                ("recipient","HOLD_RECIPIENT_AUTHORITY"),
+                ("generation","HOLD_GENERATION_UNVERIFIED"),
+                ("legacy","HOLD"),
+                ("stale","HOLD"),
+                ("fence","HOLD_STALE_FENCE")):
+            repo = GenerationTransferRepository()
+            overrides = {}
+            if kind == "transfer":
+                overrides["authenticated_worker"] = FLEET[1]
+            elif kind == "recipient":
+                overrides["new_writer"] = FLEET[3]
+            elif kind == "generation":
+                repo.generation_raw = b"{}"
+            elif kind == "legacy":
+                del repo.policy["schema_version"]
+                del repo.policy["generation_path"]
+            elif kind == "stale":
+                overrides["expected_head"] = "9"*40
+            else:
+                overrides["expected_fence"] = dict(repo.fence,epoch=40)
+            original = repo.generation_raw
+            fence = repo.fence_raw
+            result,args = self.invoke(repo,**overrides)
+            self.assertEqual(result,(expected,None))
+            args["execute"].assert_not_called()
+            self.assertEqual(repo.generation_raw,original)
+            self.assertEqual(repo.fence_raw,fence)
+            self.assertEqual(repo.raw,b"old")
+
+    def test_races(self):
+        for field,race,expected,calls in (
+                ("policy_race","after_policy","HOLD_GENERATION_UNVERIFIED",0),
+                ("policy_race","at_commit","CONFLICT",1),
+                ("race","at_commit","CONFLICT",1)):
+            repo = GenerationTransferRepository()
+            original = repo.generation_raw
+            setattr(repo,field,race)
+            result,args = self.invoke(repo)
+            self.assertEqual(result,(expected,None))
+            self.assertEqual(args["execute"].call_count,calls)
+            self.assertEqual(repo.generation_raw,original)
+            self.assertEqual(repo.raw,b"old")
+
+
 if __name__ == "__main__":
     unittest.main()
