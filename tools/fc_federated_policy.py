@@ -78,3 +78,28 @@ def validate_pinned_policy(policy, policy_path):
         object_id=binding["object_id"], authority=binding["authority"],
         publish=list(binding["publish"]), transfer=list(binding["transfer"])),
         fence_path=paths[1], object_path=paths[2])
+
+
+def validate_generation_policy(policy, policy_path):
+    """Validate versioned policy with an authoritative generation path.
+
+    Legacy policies remain readable by validate_pinned_policy, but cannot
+    authorize the generation-aware publication path.
+    """
+    if type(policy) is not dict or set(policy) != {
+            "schema_version", "contract", "binding", "fence_path",
+            "object_path", "generation_path"}:
+        raise ValueError("FCE_INVALID_GENERATION_POLICY_SCHEMA")
+    if type(policy["schema_version"]) is not int or policy["schema_version"] != 2:
+        raise ValueError("FCE_INVALID_GENERATION_POLICY_VERSION")
+    base = validate_pinned_policy({key: policy[key] for key in
+        ("contract", "binding", "fence_path", "object_path")}, policy_path)
+    path = policy["generation_path"]
+    if (type(path) is not str
+            or any(p in ("", ".", "..") for p in path.split("/"))
+            or any(ord(c) < 32 or ord(c) == 127 or c == chr(92) for c in path)):
+        raise ValueError("FCE_INVALID_GENERATION_POLICY_PATH")
+    for other in (policy_path, base["fence_path"], base["object_path"]):
+        if path == other or path.startswith(other+"/") or other.startswith(path+"/"):
+            raise ValueError("FCE_OVERLAPPING_POLICY_PATH")
+    return dict(base, schema_version=2, generation_path=path)
