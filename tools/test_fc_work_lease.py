@@ -1670,5 +1670,48 @@ class AttestedPersistenceTests(unittest.TestCase):
                     self.assertEqual(repo.writes, writes+1)
 
 
+
+class FederatedPollerTests(unittest.TestCase):
+    setUp = WorkLeaseTests.setUp
+
+    def plan(self, **overrides):
+        from fc_federated_poller import federated_shadow_plan
+        args = dict(lease=None, loads=dict(zip(FLEET, (4, 2, 5, 1))),
+                    eligible_workers=list(FLEET), authority_verified=True)
+        args.update(overrides)
+        result = federated_shadow_plan(self.work, **args)
+        self.assertIs(result["dispatch_authorized"], False)
+        self.assertEqual(result["mode"], "SHADOW")
+        return result["status"], result["worker"]
+
+    def test_selection_and_tie(self):
+        self.assertEqual(self.plan(), ("PROPOSE_CLAIM", FLEET[3]))
+        self.assertEqual(self.plan(loads=dict.fromkeys(FLEET, 0),
+            eligible_workers=list(reversed(FLEET))), ("PROPOSE_CLAIM", FLEET[0]))
+        self.assertEqual(self.plan(loads={FLEET[1]: 9, FLEET[2]: 2},
+            eligible_workers=[FLEET[1], FLEET[2]]), ("PROPOSE_CLAIM", FLEET[2]))
+
+    def test_existing_lease_precedence(self):
+        for state in ("CLAIMED", "DISPATCH_UNKNOWN", "RUN_BOUND", "TERMINAL"):
+            lease = dict(self.lease, state=state,
+                         run_id=42 if state in ("RUN_BOUND", "TERMINAL") else None)
+            self.assertEqual(self.plan(lease=lease, loads={}, eligible_workers=[]),
+                             ("EXISTING_"+state, lease["worker"]))
+
+    def test_fail_closed(self):
+        self.assertEqual(self.plan(authority_verified=False), ("HOLD_AUTHORITY", None))
+        self.assertEqual(self.plan(authority_verified=1), ("HOLD_AUTHORITY", None))
+        for overrides in (dict(loads={}), dict(eligible_workers=[]),
+                          dict(eligible_workers=[FLEET[0], FLEET[0]]),
+                          dict(eligible_workers=["foreign"]),
+                          dict(loads=dict.fromkeys(FLEET, True)),
+                          dict(loads=dict.fromkeys(FLEET, -1)),
+                          dict(loads=dict.fromkeys(FLEET, 1.5)),
+                          dict(loads=dict(dict.fromkeys(FLEET, 0), foreign=0)),
+                          dict(lease=dict(self.lease, work_id="0"*64))):
+            with self.subTest(overrides=overrides):
+                self.assertEqual(self.plan(**overrides), ("HOLD_PLAN_UNVERIFIED", None))
+
+
 if __name__ == "__main__":
     unittest.main()
