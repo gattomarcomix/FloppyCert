@@ -775,5 +775,79 @@ class StableDispatchScanTests(unittest.TestCase):
             self.scan(first, first, authority=False)
 
 
+
+class ReconciliationPersistenceTests(unittest.TestCase):
+    setUp = WorkLeaseTests.setUp
+    prepare = PersistenceTests.prepare
+    persist = PersistenceTests.persist
+    row = DispatchAdapterTests.row
+
+    def unknown(self):
+        repo = self.prepare()
+        self.assertEqual(self.persist(repo, self.lease, "DISPATCH_UNKNOWN"),
+                         ("TRANSITIONED", repo.head))
+        return repo, dict(self.lease, state="DISPATCH_UNKNOWN")
+
+    def reconcile(self, repo, lease, rows, **overrides):
+        from fc_work_lease import persist_dispatch_reconciliation
+        from fc_blob_identity import git_blob_sha
+        def read_blob(repository, oid):
+            self.assertEqual(repository, FLEET[0])
+            for item in repo.snapshots.values():
+                if item is not None and git_blob_sha(item[1]) == oid:
+                    return item[1]
+            raise ValueError("missing blob")
+        def read_page(worker, workflow, cursor):
+            self.assertEqual(worker, FLEET[0])
+            self.assertEqual(workflow, "floppyc-private-pilot.yml")
+            self.assertIsNone(cursor)
+            return rows, None
+        args = dict(now=200, expected_head=repo.head, read=repo.read,
+                    read_blob=read_blob, execute=repo.execute, read_page=read_page,
+                    authority_verified=True)
+        args.update(overrides)
+        return persist_dispatch_reconciliation(self.work, lease, **args)
+
+    def test_bind_pending_complete(self):
+        import json
+        repo, lease = self.unknown()
+        self.assertEqual(self.reconcile(repo, lease, [self.row()]), ("RECONCILED", repo.head))
+        bound = dict(lease, state="RUN_BOUND", run_id=42)
+        self.assertEqual(json.loads(repo.snapshots[repo.head][1]), bound)
+        self.assertEqual(self.reconcile(repo, bound, [self.row()]), ("HOLD_RUN_PENDING", None))
+        self.assertEqual(self.reconcile(repo, bound, [self.row(status="completed")]),
+                         ("RECONCILED", repo.head))
+        self.assertEqual(json.loads(repo.snapshots[repo.head][1]), dict(bound, state="TERMINAL"))
+        self.assertEqual((repo.calls, repo.writes), (4, 4))
+
+    def test_concurrent_reconcilers(self):
+        repo, lease = self.unknown()
+        winner = []
+        repo.before_commit = lambda: winner.append(self.reconcile(repo, lease, [self.row()]))
+        self.assertEqual(self.reconcile(repo, lease, [self.row()]), ("CONFLICT", None))
+        self.assertEqual(winner, [("RECONCILED", repo.head)])
+        self.assertEqual((repo.calls, repo.writes), (4, 3))
+
+    def test_lost_response(self):
+        repo, lease = self.unknown()
+        repo.lose_response = True
+        self.assertEqual(self.reconcile(repo, lease, [self.row()]), ("CONTENT_CONVERGED", None))
+        self.assertEqual(self.reconcile(repo, lease, [self.row()]), ("HOLD_LEASE_PREIMAGE", None))
+        self.assertEqual((repo.calls, repo.writes), (3, 3))
+
+    def test_fail_closed(self):
+        repo, lease = self.unknown()
+        for rows, overrides, expected in (
+            ([], {}, "HOLD_DISPATCH_EVIDENCE_ABSENT"),
+            ([self.row(), self.row(id=43)], {}, "HOLD_RECONCILIATION_UNVERIFIED"),
+            ([self.row()], dict(authority_verified=False), "HOLD_AUTHORITY"),
+            ([self.row()], dict(expected_head="1"*40), "HOLD_LEASE_PRECONDITION"),
+            ([self.row()], dict(read_blob=lambda *args: b"bad"), "HOLD_LEASE_PREIMAGE"),
+        ):
+            with self.subTest(expected=expected):
+                self.assertEqual(self.reconcile(repo, lease, rows, **overrides), (expected, None))
+        self.assertEqual((repo.calls, repo.writes), (2, 2))
+
+
 if __name__ == "__main__":
     unittest.main()
