@@ -512,6 +512,40 @@ def validate_bootstrap_candidate(raw, expected_blob, policy_raw, heads, inventor
         candidate["proposed_selections"], authority_verified=True)
 
 
+def publish_bootstrap_candidate(authority, expected_head, candidate_blob, token,
+                                read, execute, *, authority_verified=False):
+    """Acquire immutable evidence and publish only a still-current proposal."""
+    from fc_federated_identity import HUB
+    from fc_remote_cas import observe_remote_file
+    if authority_verified is not True or authority != HUB:
+        raise ValueError("ALIGNMENT_AUTHORITY_REQUIRED")
+    candidate_path = "registry/alignment_bootstrap_candidate.json"
+    head, observed = observe_remote_file(authority, "main", candidate_path, read)
+    if head != expected_head or observed != candidate_blob:
+        raise ValueError("ALIGNMENT_CANDIDATE_IDENTITY")
+    raw = decode_verified_blob(api(REPOS[0], "/git/blobs/" + candidate_blob, token),
+                               candidate_blob)
+    proposal = json.loads(raw.decode("utf-8"))
+    heads, inventories = {}, {}
+    for repo in REPOS:
+        heads[repo], inventories[repo] = inventory(repo, token)
+    if heads[REPOS[0]] != expected_head:
+        raise ValueError("ALIGNMENT_SNAPSHOT_MISMATCH")
+    # Publishing the proposal itself advances HUB HEAD. Its pinned inventory
+    # must still match exactly; secondary snapshots must remain unchanged.
+    pinned = proposal["heads"]
+    if any(heads[r] != pinned[r] for r in REPOS[1:]):
+        raise ValueError("ALIGNMENT_SNAPSHOT_MISMATCH")
+    policy_blob = inventories[REPOS[0]]["config/alignment_guard.json"]
+    policy_raw = decode_verified_blob(api(REPOS[0], "/git/blobs/" + policy_blob, token),
+                                      policy_blob)
+    approved = validate_bootstrap_candidate(raw, candidate_blob, policy_raw,
+        {**heads, REPOS[0]: pinned[REPOS[0]]}, inventories, authority_verified=True)
+    return bootstrap_manifest_generation(authority, expected_head,
+        json.loads(policy_raw.decode("utf-8")), approved, read, execute,
+        authority_verified=True)
+
+
 def bootstrap_manifest_generation(authority, expected_head, policy, approved,
                                   read, execute, *, authority_verified=False):
     """Explicit initial publication; both paths must be absent at pinned HEAD."""
