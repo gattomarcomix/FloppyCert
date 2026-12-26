@@ -523,8 +523,8 @@ def validate_bootstrap_candidate(raw, expected_blob, policy_raw, heads, inventor
 
 
 def publish_bootstrap_candidate(authority, expected_head, candidate_blob, token,
-                                read, execute, *, authority_verified=False):
-    """Acquire immutable evidence and publish only a still-current proposal."""
+                                read, execute, *, authority_verified=False, dry_run=True):
+    """Acquire immutable evidence; publication requires explicit dry_run=False."""
     from fc_federated_identity import HUB
     from fc_remote_cas import observe_remote_file
     if authority_verified is not True or authority != HUB:
@@ -559,6 +559,12 @@ def publish_bootstrap_candidate(authority, expected_head, candidate_blob, token,
     if any(current_report[field] != proposal[field]
            for field in ("candidates", "review", "excluded")):
         raise ValueError("ALIGNMENT_SNAPSHOT_MISMATCH")
+    if dry_run is not False:
+        return {"status": "VALIDATED_NO_WRITE", "head": expected_head,
+                "candidate_blob": candidate_blob, "approved_count": len(approved),
+                "manifest_blob": git_blob_sha(build_approved_manifest(
+                    json.loads(policy_raw.decode("utf-8")), {}, approved,
+                    authority_verified=True))}
     return bootstrap_manifest_generation(authority, expected_head,
         json.loads(policy_raw.decode("utf-8")), approved, read, execute,
         authority_verified=True)
