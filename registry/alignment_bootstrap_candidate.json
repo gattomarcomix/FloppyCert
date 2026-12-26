@@ -2,8 +2,8 @@
   "schema_version": 1,
   "approval_verified": false,
   "heads": {
-    "FloppyCert": "9712ca3132a201621ad7aefa1cb6c1338f4db1ac",
-    "FloppyCert-A": "35fd1b9988662a6b0664efea0085f256dd3f2ebd",
+    "FloppyCert": "1891897659894a9f5e2fc44e7fd09ce8ef563e66",
+    "FloppyCert-A": "eca8d170498933f625d78ac544bcc6e9c729595b",
     "FloppyCert-B": "d60b505973cabf9e12151a24df14d893e908b73f",
     "FloppyCert-C": "22ac4f1b1315b49f252e386b0c7478de94583dc4"
   },
@@ -106,7 +106,7 @@
       "FloppyCert-C": "1745d8f1ebb363ffc3b2ff8a6efee9e500fe08b8"
     },
     "tools/fc_alignment_guard.py": {
-      "FloppyCert": "b1ab398caaef1815bdfbf6e463f61c102a74898d",
+      "FloppyCert": "873640a6bcbe373c50311df9b9bee5c4a94f184c",
       "FloppyCert-A": "79e1e2269026451092970f727d82957368df937c",
       "FloppyCert-B": "79e1e2269026451092970f727d82957368df937c",
       "FloppyCert-C": "79e1e2269026451092970f727d82957368df937c"
@@ -226,7 +226,7 @@
       "FloppyCert-C": null
     },
     "tools/test_fc_alignment_guard.py": {
-      "FloppyCert": "3684f98f6082ce4e023b0e1f382c9d5b49e3d8ae",
+      "FloppyCert": "dd888e411527aa259d26305d2c85447b081a7721",
       "FloppyCert-A": "90f02e81a6dcac9738ffb06df63a0a756ed34e8a",
       "FloppyCert-B": "90f02e81a6dcac9738ffb06df63a0a756ed34e8a",
       "FloppyCert-C": "90f02e81a6dcac9738ffb06df63a0a756ed34e8a"
@@ -261,7 +261,7 @@
     },
     "tools/fc_alignment_guard.py": {
       "source": "FloppyCert",
-      "blob": "b1ab398caaef1815bdfbf6e463f61c102a74898d"
+      "blob": "873640a6bcbe373c50311df9b9bee5c4a94f184c"
     },
     "tools/fc_dispatch_archive_reader.py": {
       "source": "FloppyCert",
@@ -341,7 +341,7 @@
     },
     "tools/test_fc_alignment_guard.py": {
       "source": "FloppyCert",
-      "blob": "3684f98f6082ce4e023b0e1f382c9d5b49e3d8ae"
+      "blob": "dd888e411527aa259d26305d2c85447b081a7721"
     },
     "tools/test_fc_work_lease.py": {
       "source": "FloppyCert",
