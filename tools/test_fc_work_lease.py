@@ -1771,5 +1771,44 @@ class FederatedLoadTests(unittest.TestCase):
                 fresh_loads(bad, now=120)
 
 
+
+class ShadowObservationTests(unittest.TestCase):
+    setUp = WorkLeaseTests.setUp
+
+    def test_integrated_observation(self):
+        from unittest.mock import Mock
+        from fc_federated_poller import observe_shadow_plan
+        from fc_dispatch_evidence import WORKFLOWS
+        for mode in ("ok", "stale", "existing", "authority", "transport", "subset"):
+            with self.subTest(mode=mode):
+                def page(worker, workflow, cursor):
+                    if mode == "transport":
+                        raise OSError("unavailable")
+                    n = 3-FLEET.index(worker)
+                    return [dict(id=100*list(WORKFLOWS.values()).index(workflow)+i+1,
+                                 repository=dict(full_name=worker), status="queued")
+                            for i in range(n)], None
+                reader = Mock(side_effect=page)
+                clock = Mock(side_effect=[100, 110, 221 if mode == "stale" else 120])
+                result = observe_shadow_plan(self.work,
+                    lease=self.lease if mode == "existing" else None,
+                    eligible_workers=list(FLEET[:2] if mode == "subset" else FLEET),
+                    read_page=reader, clock=clock, authority_verified=mode!="authority")
+                expected = {"ok":("PROPOSE_CLAIM", FLEET[3]),
+                            "subset":("PROPOSE_CLAIM", FLEET[1]),
+                            "stale":("HOLD_LOAD_UNVERIFIED", None),
+                            "transport":("HOLD_LOAD_UNVERIFIED", None),
+                            "existing":("EXISTING_CLAIMED", self.lease["worker"]),
+                            "authority":("HOLD_AUTHORITY", None)}[mode]
+                self.assertEqual((result["status"], result["worker"]), expected)
+                self.assertEqual(result["mode"], "SHADOW")
+                self.assertIs(result["dispatch_authorized"], False)
+                if mode in ("existing", "authority"):
+                    reader.assert_not_called()
+                    clock.assert_not_called()
+                elif mode != "transport":
+                    self.assertEqual(reader.call_count, 24)
+
+
 if __name__ == "__main__":
     unittest.main()
