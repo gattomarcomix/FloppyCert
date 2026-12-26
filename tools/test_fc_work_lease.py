@@ -1897,5 +1897,41 @@ class ShadowAccessTests(unittest.TestCase):
                     self.assertEqual(result, ("HOLD_FLEET_ACCESS_UNVERIFIED", None))
 
 
+
+class ShadowTurnTests(unittest.TestCase):
+    setUp = WorkLeaseTests.setUp
+
+    def test_turn_cache(self):
+        from unittest.mock import Mock, patch
+        from fc_shadow_access import shadow_turn
+        snapshot = dict(observed_from=100, observed_until=110,
+                        loads=dict(zip(FLEET, (4, 3, 2, 1))))
+        for mode in ("ok", "failure", "disabled", "authority", "lease"):
+            with self.subTest(mode=mode):
+                clock = Mock(return_value=120)
+                observation = ("HOLD_FLEET_ACCESS_UNVERIFIED", None) if mode == "failure" else ("OBSERVED", snapshot)
+                with patch("fc_shadow_access.observe_authenticated_loads", return_value=observation) as observe:
+                    compare = shadow_turn({}, clock=clock, enabled=mode!="disabled")
+                    def invoke():
+                        return compare(self.work, static_worker=FLEET[0],
+                            lease=self.lease if mode == "lease" else None,
+                            eligible_workers=list(FLEET), authority_verified=mode!="authority")
+                    for _ in range(50):
+                        result = invoke()
+                        if mode == "disabled":
+                            self.assertIsNone(result)
+                        else:
+                            self.assertIs(result["dispatch_authorized"], False)
+                            self.assertEqual(result["status"], {
+                                "ok":"PROPOSE_CLAIM", "failure":"HOLD_FLEET_ACCESS_UNVERIFIED",
+                                "authority":"HOLD_AUTHORITY", "lease":"EXISTING_CLAIMED"}[mode])
+                    if mode == "ok":
+                        clock.return_value = 221
+                        self.assertEqual(invoke()["status"], "HOLD_LOAD_UNVERIFIED")
+                    self.assertEqual(observe.call_count, int(mode in ("ok", "failure")))
+                    if mode != "ok":
+                        clock.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
