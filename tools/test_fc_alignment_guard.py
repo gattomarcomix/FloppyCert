@@ -658,5 +658,40 @@ class ReservedManifestPathsTests(AlignmentTests):
             {"tools/shared.py": "a"*40}, authority_verified=True))
 
 
+class AlignmentAuthorityAcquisitionTests(unittest.TestCase):
+    def test_pinned_registry_scope_and_generation(self):
+        import json
+        from unittest.mock import Mock, patch
+        from fc_federated_identity import HUB
+        repo = HUB + "-A"
+        scope = "FloppyCert alignment code, tests and verified propagation only; no public certification dispatch"
+        grants = [{"actor": "FLOPPYCERT-ALIGNMENT", "repository": target,
+                   "authorized_branches": ["main"], "scope": scope}
+                  for target in (HUB, repo)]
+        read, read_blob = Mock(), Mock()
+        head = "a"*40
+        with patch("fc_remote_cas.observe_remote_file") as observe, \
+             patch("fc_generation_record.read_pinned_generation") as generation:
+            def run():
+                raw = json.dumps({"schema_version": 1, "associations": grants}).encode()
+                oid = guard.git_blob_sha(raw)
+                observe.return_value = (head, oid)
+                read_blob.return_value = raw
+                return guard.acquire_alignment_authority(repo, head, oid, 4,
+                                                         read, read_blob)
+            generation.return_value = ({"generation": 4}, "b"*40)
+            self.assertEqual(run(), {"authority": HUB, "head": head, "trusted_floor": 4})
+            generation.return_value = ({"generation": 3}, "b"*40)
+            self.assertIsNone(run())
+            generation.reset_mock()
+            grants[1]["scope"] = "registry only"
+            self.assertIsNone(run())
+            generation.assert_not_called()
+            grants[1]["scope"] = scope
+            grants.append(dict(grants[1]))
+            self.assertIsNone(run())
+            generation.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
