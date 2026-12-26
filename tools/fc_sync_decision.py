@@ -87,3 +87,32 @@ def decide_exclusive(contract, previous, candidate, same_content, *,
     if decision == "ADVANCE" and exclusive_writer_verified is not True:
         return "HOLD"
     return decision
+
+
+def decide_sync(contract, previous, candidate, same_content, *,
+                authority_verified=False, identity_verified=False,
+                freshness_verified=False, prefix_preserved=None,
+                exclusive_writer_verified=False):
+    """Dispatch only according to the independently trusted object contract.
+
+    Strategy-specific evidence cannot substitute for common attestations.
+    This entry point performs no merge, locking, authorization or publication.
+    """
+    policy = validate_object_contract(contract)
+    common = dict(authority_verified=authority_verified,
+                  identity_verified=identity_verified,
+                  freshness_verified=freshness_verified)
+    strategy = policy["strategy"]
+    args = (policy, previous, candidate, same_content)
+    if strategy == "AUTHORITATIVE":
+        return decide_authoritative(*args, **common)
+    if strategy == "MERGEABLE":
+        return decide_mergeable(*args, **common)
+    if strategy == "APPEND_ONLY":
+        return decide_append_only(*args, prefix_preserved=prefix_preserved,
+                                  **common)
+    if strategy == "EXCLUSIVE":
+        return decide_exclusive(*args,
+                                exclusive_writer_verified=exclusive_writer_verified,
+                                **common)
+    return "HOLD"
