@@ -197,3 +197,41 @@ def remote_file_transaction(repository, branch, path, expected_head,
         return ("HOLD_POSTFLIGHT_DRIFT", outcome[1])
     return (reconcile_uncertain_write(expected_head, previous_blob, desired,
                                       observed_head, observed_blob), None)
+
+
+def commit_files_cas(repository, branch, head, additions, message, execute):
+    """Submit one atomic conditional commit of multiple files; no retry.
+
+    Caller must authorize every path and verify all preimages at head.
+    """
+    if not isinstance(repository, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*", repository):
+        raise ValueError("REMOTE_CAS_INVALID_REPOSITORY")
+    if branch != "main" or type(head) is not str or not SHA.fullmatch(head):
+        raise ValueError("REMOTE_CAS_INVALID_TARGET")
+    if type(additions) is not dict or len(additions) < 2:
+        raise ValueError("REMOTE_CAS_INVALID_ADDITIONS")
+    if not isinstance(message, str) or not message.strip():
+        raise ValueError("REMOTE_CAS_INVALID_CONTENT")
+    paths = list(additions)
+    for path in paths:
+        if (type(path) is not str or any(p in ("", ".", "..") for p in path.split("/"))
+                or any(ord(c) < 32 or ord(c) == 127 or c == chr(92) for c in path)):
+            raise ValueError("REMOTE_CAS_INVALID_PATH")
+        if type(additions[path]) is not bytes:
+            raise ValueError("REMOTE_CAS_INVALID_CONTENT")
+    for i, left in enumerate(paths):
+        for right in paths[i+1:]:
+            if left.startswith(right+"/") or right.startswith(left+"/"):
+                raise ValueError("REMOTE_CAS_OVERLAPPING_PATHS")
+    query = """mutation($input: CreateCommitOnBranchInput!) {
+      createCommitOnBranch(input: $input) { commit { oid } }
+    }"""
+    variables = {"input": {
+        "branch": {"repositoryNameWithOwner": repository, "branchName": branch},
+        "expectedHeadOid": head,
+        "message": {"headline": message},
+        "fileChanges": {"additions": [
+            {"path": path, "contents": base64.b64encode(additions[path]).decode("ascii")}
+            for path in sorted(paths)]}
+    }}
+    return classify_commit_response(execute(query, variables))
