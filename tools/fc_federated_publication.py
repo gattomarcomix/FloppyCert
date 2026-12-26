@@ -160,3 +160,38 @@ def reconcile_generation_pinned(candidate, candidate_raw, *, policy_path,
             message, read, execute)
     except (ValueError, TypeError, KeyError, OSError, RuntimeError):
         return ("HOLD", None)
+
+
+def transfer_generation_pinned(*, policy_path, authenticated_worker,
+                               expected_head, expected_fence, new_writer,
+                               message, read, read_blob, execute):
+    """Transfer a V2 fence without changing content or generation.
+
+    Trusted configuration selects policy_path; transport and worker identity
+    must be independently authenticated. No bootstrap or retry.
+    """
+    from fc_federated_policy import read_pinned_policy, validate_generation_policy
+    from fc_generation_record import read_pinned_generation
+    try:
+        policy = validate_generation_policy(
+            read_pinned_policy(expected_head, policy_path, read, read_blob),
+            policy_path)
+        contract, binding = policy["contract"], policy["binding"]
+        if not authorized_worker(contract, binding, authenticated_worker,
+                                 policy_verified=True, operation="transfer"):
+            return ("HOLD_TRANSFER_AUTHORITY", None)
+        if not authorized_worker(contract, binding, new_writer,
+                                 policy_verified=True, operation="publish"):
+            return ("HOLD_RECIPIENT_AUTHORITY", None)
+        if read_pinned_generation(expected_head, policy["generation_path"],
+                                  policy["object_path"], contract["object_id"],
+                                  read, read_blob) is None:
+            return ("HOLD_GENERATION_UNVERIFIED", None)
+        return transfer_federated(
+            contract, binding, repository=HUB, branch="main",
+            fence_path=policy["fence_path"], authenticated_worker=authenticated_worker,
+            expected_head=expected_head, expected_fence=expected_fence,
+            new_writer=new_writer, message=message, read=read,
+            read_blob=read_blob, execute=execute, policy_verified=True)
+    except (ValueError, TypeError, KeyError, OSError, RuntimeError):
+        return ("HOLD", None)
