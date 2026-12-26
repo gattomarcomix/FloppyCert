@@ -1131,5 +1131,96 @@ class DispatchPreflightTests(unittest.TestCase):
             self.assertEqual(out.getvalue(), "FCE_PREFLIGHT_"+result+"\n")
 
 
+
+class DispatchJobEvidenceTests(unittest.TestCase):
+    setUp = WorkLeaseTests.setUp
+
+    def verify(self, *, change=None, mode=None, count=101):
+        import io
+        import json
+        from unittest.mock import patch
+        from fc_dispatch_job_reader import dispatch_job_reader
+        from fc_dispatch_job_evidence import verify_preflight_job
+        from fc_dispatch_evidence import WORKFLOWS
+        lease = dict(self.lease, state="DISPATCH_UNKNOWN")
+        run = dict(id=42, repository=dict(full_name=lease["worker"]),
+                   path=".github/workflows/"+WORKFLOWS["R3"],
+                   event="workflow_dispatch", head_branch="main",
+                   run_attempt=1, workflow_id=7, head_sha="a"*40)
+        rows = [dict(id=i+1, run_id=42, run_attempt=1, name="other")
+                for i in range(count)]
+        rows[-1].update(name="private-pilot", steps=[
+            dict(name="Validate federated dispatch identity",
+                 status="completed", conclusion="success")])
+        if change:
+            change(run, rows)
+        calls = []
+        class Response(io.BytesIO):
+            status = 200
+            def geturl(self):
+                return self.url
+        class Opener:
+            def open(self, request, timeout):
+                url = request.full_url
+                calls.append(url)
+                if "/jobs?" not in url:
+                    data = dict(run)
+                    if mode == "drift" and len(calls)>1:
+                        data["head_sha"] = "b"*40
+                else:
+                    page = int(url.rsplit("=", 1)[1])
+                    data = dict(total_count=count, jobs=rows[(page-1)*100:page*100])
+                    if mode == "count_drift" and page == 2:
+                        data["total_count"] += 1
+                    if mode == "short_page" and page == 1:
+                        data["jobs"] = data["jobs"][:-1]
+                response = Response(json.dumps(data).encode("ascii"))
+                response.url = url
+                return response
+        with patch("urllib.request.build_opener", return_value=Opener()):
+            reader = dispatch_job_reader("test-token")
+            evidence = verify_preflight_job(self.work, lease, 42,
+                read_jobs=reader, authority_verified=True)
+        return evidence, calls
+
+    def test_paginated_success(self):
+        evidence, calls = self.verify()
+        self.assertEqual(evidence, dict(run_id=42, job_id=101, run_attempt=1))
+        self.assertEqual(len(calls), 4)
+        self.assertIn("page=2", calls[2])
+        self.assertEqual(calls[0], calls[-1])
+
+    def test_page_and_run_drift(self):
+        for mode in ("drift", "count_drift", "short_page"):
+            with self.subTest(mode=mode), self.assertRaises(ValueError):
+                self.verify(mode=mode)
+
+    def test_wrong_run_identity(self):
+        for delta in (dict(id=43), dict(path=".github/workflows/other.yml"),
+                      dict(run_attempt=2), dict(head_branch="other"),
+                      dict(event="push"), dict(repository=dict(full_name=FLEET[1]))):
+            with self.subTest(delta=delta), self.assertRaises(ValueError):
+                self.verify(change=lambda run, rows: run.update(delta))
+
+    def test_job_identity_and_duplicates(self):
+        for delta in (dict(id=1), dict(run_id=43), dict(run_attempt=2),
+                      dict(name="other")):
+            with self.subTest(delta=delta), self.assertRaises(ValueError):
+                self.verify(change=lambda run, rows: rows[-1].update(delta))
+        with self.assertRaises(ValueError):
+            self.verify(change=lambda run, rows: rows[0].update(name="private-pilot"))
+
+    def test_preflight_step_rejected(self):
+        for status, conclusion in (("completed", "failure"), ("completed", "skipped"),
+                                   ("in_progress", None), ("completed", "cancelled")):
+            with self.subTest(status=status, conclusion=conclusion), self.assertRaises(ValueError):
+                self.verify(change=lambda run, rows: rows[-1]["steps"][0].update(
+                    status=status, conclusion=conclusion))
+        for duplicate in (False, True):
+            with self.subTest(duplicate=duplicate), self.assertRaises(ValueError):
+                self.verify(change=lambda run, rows: rows[-1].update(
+                    steps=rows[-1]["steps"]*2 if duplicate else []))
+
+
 if __name__ == "__main__":
     unittest.main()
