@@ -42,7 +42,8 @@ jobs:
           set -euo pipefail
           if [[ -n "$FCE_CORRELATION" || -n "$FCE_CONFIG_DIGEST" ]]; then
             [[ -n "$FCE_CORRELATION" && -n "$FCE_CONFIG_DIGEST" ]] || { echo BLOCKED_INCOMPLETE_FCE_INPUTS; exit 1; }
-            python3 tools/fc_dispatch_preflight.py --gate R3
+            [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" && "$GITHUB_WORKFLOW_SHA" == "$GITHUB_SHA" ]] || { echo BLOCKED_FCE_WORKFLOW_REVISION; exit 1; }
+            python3 tools/fc_dispatch_preflight.py --gate R3 --emit-attestation
           fi
       - name: Validate pilot configuration
         env:
