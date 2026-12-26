@@ -377,5 +377,33 @@ class OperationalAlignmentTests(AlignmentTests):
                 self.files, "a"*40, "token", reader, writer, authority_verified=True)
 
 
+class ScheduledCheckoutTests(unittest.TestCase):
+    def test_context_and_git_must_agree(self):
+        from unittest.mock import Mock
+        from fc_federated_identity import FLEET
+        repo, head = FLEET[1], "a"*40
+        env = {"GITHUB_REPOSITORY": repo, "GITHUB_ACTIONS": "true",
+               "GITHUB_EVENT_NAME": "schedule", "GITHUB_REF": "refs/heads/main",
+               "GITHUB_SHA": head}
+        values = [head, "https://github.com/" + repo + ".git", ""]
+        self.assertEqual(guard.verify_scheduled_checkout(env,
+            Mock(side_effect=values)), (repo, head))
+        for key, value in (("GITHUB_REPOSITORY", "other/repo"),
+                           ("GITHUB_ACTIONS", "false"),
+                           ("GITHUB_EVENT_NAME", "workflow_dispatch"),
+                           ("GITHUB_REF", "refs/heads/other"),
+                           ("GITHUB_SHA", "invalid")):
+            git = Mock()
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                guard.verify_scheduled_checkout(dict(env, **{key: value}), git)
+            git.assert_not_called()
+        for index, value in ((0, "b"*40), (1, "https://github.com/other/repo"),
+                             (2, "?? unexpected.py")):
+            bad = list(values)
+            bad[index] = value
+            with self.subTest(index=index), self.assertRaises(ValueError):
+                guard.verify_scheduled_checkout(env, Mock(side_effect=bad))
+
+
 if __name__ == "__main__":
     unittest.main()
