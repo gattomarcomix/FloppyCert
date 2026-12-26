@@ -1398,5 +1398,66 @@ class DispatchLogEvidenceTests(unittest.TestCase):
         log.assert_not_called()
 
 
+
+class DispatchLogReaderTests(unittest.TestCase):
+    def exercise(self, *, location="https://logs.blob.core.windows.net/a?sig=x",
+                 drift=False, oversized=False, redirect_code=302):
+        import io
+        import urllib.error
+        from unittest.mock import Mock, patch
+        from fc_dispatch_log_reader import dispatch_log_reader, MAX_LOG, CHUNK
+        from fc_federated_identity import HUB
+        row = dict(id=7, run_id=42, run_attempt=1, status="completed")
+        jobs = Mock(side_effect=[[row], [dict(row, status="queued") if drift else row]])
+        requests = []
+        class Response(io.BytesIO):
+            status = 200
+            def geturl(self):
+                return location
+            def read(self, size=-1):
+                if size != CHUNK:
+                    raise AssertionError("unbounded read")
+                return super().read(size)
+        def open_request(request, timeout):
+            requests.append(request)
+            self.assertEqual(timeout, 30)
+            if len(requests) == 1:
+                self.assertEqual(request.get_header("Authorization"), "Bearer secret")
+                raise urllib.error.HTTPError(request.full_url, redirect_code,
+                    "redirect", {"Location": location}, io.BytesIO())
+            self.assertIsNone(request.get_header("Authorization"))
+            self.assertEqual(request.full_url, location)
+            return Response(b"x"*(MAX_LOG+1) if oversized else b"verified log")
+        with patch("fc_dispatch_log_reader.urllib.request.build_opener") as build:
+            build.return_value.open.side_effect = open_request
+            reader = dispatch_log_reader("secret", read_jobs=jobs,
+                                         workflow="floppyc-private-pilot.yml")
+            if drift or oversized or redirect_code != 302 or not location.startswith(
+                    "https://logs.blob.core.windows.net/"):
+                with self.assertRaises(ValueError):
+                    reader(HUB, 42, 7, 1)
+            else:
+                self.assertEqual(reader(HUB, 42, 7, 1), b"verified log")
+                self.assertEqual(jobs.call_count, 2)
+        return len(requests)
+
+    def test_isolated_download(self):
+        self.assertEqual(self.exercise(), 2)
+
+    def test_reject_unsafe_redirects(self):
+        for location in ("http://logs.blob.core.windows.net/a",
+                         "https://evil.example/a",
+                         "https://logs.blob.core.windows.net.evil.example/a",
+                         "https://user@logs.blob.core.windows.net/a",
+                         "https://logs.blob.core.windows.net:444/a"):
+            with self.subTest(location=location):
+                self.assertEqual(self.exercise(location=location), 1)
+        self.assertEqual(self.exercise(redirect_code=307), 1)
+
+    def test_drift_and_size(self):
+        self.assertEqual(self.exercise(drift=True), 2)
+        self.assertEqual(self.exercise(oversized=True), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
