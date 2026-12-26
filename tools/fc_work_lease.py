@@ -90,3 +90,44 @@ def transition_lease(lease, work, *, worker, epoch, attempt, now,
     else:
         raise ValueError("INVALID_LEASE_TRANSITION")
     return validate_lease(dict(current, state=target, run_id=run_id), work)
+
+
+def initial_lease(work, worker, *, now, ttl):
+    """Propose the first lease only; no renewal or takeover."""
+    if type(now) is not int or now < 1 or type(ttl) is not int or ttl < 1:
+        raise ValueError("INVALID_LEASE_TIME")
+    return validate_lease(dict(schema_version=1, work_id=work_id(work),
+                               worker=worker, epoch=1, attempt=1,
+                               expires_at=now+ttl, state="CLAIMED",
+                               run_id=None), work)
+
+
+def acquire_initial_lease(work, *, worker, now, ttl, expected_head,
+                          read, execute, authority_verified=False):
+    """Create an absent lease on the hub by one CAS; never dispatch here.
+
+    Caller must authenticate worker, authority, time and configuration.
+    Existing leases, ambiguous writes and advanced heads never grant ownership.
+    """
+    from fc_federated_identity import HUB
+    from fc_remote_cas import remote_file_transaction, observe_remote_file
+    from fc_blob_identity import git_blob_sha
+    if authority_verified is not True:
+        return ("HOLD_AUTHORITY", None)
+    try:
+        lease = initial_lease(work, worker, now=now, ttl=ttl)
+        path = "registry/work_leases/" + lease["work_id"] + ".json"
+        raw = (json.dumps(lease, sort_keys=True, separators=(",", ":")) + "\n").encode("ascii")
+        status, oid = remote_file_transaction(
+            HUB, "main", path, expected_head, None, raw,
+            "Acquire work lease " + lease["work_id"], read, execute)
+        if status != "COMMITTED":
+            return (status, None)
+        if type(oid) is not str or not SHA.fullmatch(oid) or oid == expected_head:
+            return ("HOLD_COMMIT_IDENTITY", None)
+        head, blob = observe_remote_file(HUB, "main", path, read)
+        if head != oid or blob != git_blob_sha(raw):
+            return ("HOLD_ACQUISITION_POSTFLIGHT", None)
+        return ("ACQUIRED", oid)
+    except (ValueError, TypeError, KeyError, OSError, RuntimeError):
+        return ("HOLD_ACQUISITION_UNVERIFIED", None)
