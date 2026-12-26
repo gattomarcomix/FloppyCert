@@ -613,5 +613,23 @@ class GenerationCycleTests(AlignmentTests):
             self.assertEqual(run()["generation"], 4)
 
 
+class ReservedManifestPathsTests(AlignmentTests):
+    def test_reserved_paths_cannot_be_approved_even_in_common_policy(self):
+        paths = ("config/alignment_local_floor.json",
+                 "config/alignment_approvals_generation.json",
+                 "config/alignment_approvals.json")
+        self.assertEqual(guard.ALIGNMENT_RESERVED_PATHS, frozenset(paths))
+        policy = dict(self.policy, common=self.policy["common"] + list(paths))
+        for path in paths:
+            with self.subTest(path=path):
+                for previous, changes in (({path: "a"*40}, {}),
+                                          ({}, {path: "a"*40})):
+                    with self.assertRaisesRegex(ValueError, "ALIGNMENT_INVALID_APPROVAL"):
+                        guard.build_approved_manifest(policy, previous, changes,
+                                                      authority_verified=True)
+        self.assertTrue(guard.build_approved_manifest(policy, {},
+            {"tools/shared.py": "a"*40}, authority_verified=True))
+
+
 if __name__ == "__main__":
     unittest.main()
