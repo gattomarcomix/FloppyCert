@@ -270,5 +270,25 @@ class LocalManifestTests(AlignmentTests):
         writer.assert_called_once_with(local, path, "a"*40, "same", raw)
 
 
+class ManifestConstructionTests(AlignmentTests):
+    def test_deterministic_merge_and_authority(self):
+        import json
+        p, q = "tools/shared.py", "tools/fc_alignment_guard.py"
+        previous, changes = {p: "a"*40, q: "b"*40}, {p: "c"*40}
+        with self.assertRaisesRegex(ValueError, "APPROVAL_REQUIRED"):
+            guard.build_approved_manifest(self.policy, previous, changes)
+        raw = guard.build_approved_manifest(self.policy, previous, changes,
+                                            authority_verified=True)
+        self.assertEqual(json.loads(raw)["blobs"], {p: "c"*40, q: "b"*40})
+        self.assertEqual(raw, guard.build_approved_manifest(self.policy,
+            {q: "b"*40, p: "a"*40}, changes, authority_verified=True))
+        self.assertEqual(previous[p], "a"*40)
+        for bad in ({"tools/variant.py": "a"*40}, {"tools/unknown.py": "a"*40},
+                    {p: "0"*40}, {p: None}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                guard.build_approved_manifest(self.policy, previous, bad,
+                                               authority_verified=True)
+
+
 if __name__ == "__main__":
     unittest.main()
