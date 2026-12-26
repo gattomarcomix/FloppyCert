@@ -142,9 +142,6 @@ def persist_lease_transition(work, lease, *, worker, epoch, attempt, now,
     Only TRANSITIONED authorizes the caller to consider this write confirmed.
     No retry or dispatch is performed here.
     """
-    from fc_federated_identity import HUB
-    from fc_remote_cas import remote_file_transaction, observe_remote_file
-    from fc_blob_identity import git_blob_sha
     if authority_verified is not True:
         return ("HOLD_AUTHORITY", None)
     try:
@@ -153,28 +150,9 @@ def persist_lease_transition(work, lease, *, worker, epoch, attempt, now,
             current, work, worker=worker, epoch=epoch, attempt=attempt,
             now=now, target=target, run_id=run_id,
             evidence_verified=evidence_verified)
-        path = "registry/work_leases/" + current["work_id"] + ".json"
-        head, blob = observe_remote_file(HUB, "main", path, read)
-        if head != expected_head or blob is None:
-            return ("HOLD_LEASE_PRECONDITION", None)
-        raw = read_blob(HUB, blob)
-        canonical = lambda value: (json.dumps(value, sort_keys=True,
-                                    separators=(",", ":")) + "\n").encode("ascii")
-        if type(raw) is not bytes or git_blob_sha(raw) != blob or raw != canonical(current):
-            return ("HOLD_LEASE_PREIMAGE", None)
-        desired = canonical(candidate)
-        status, oid = remote_file_transaction(
-            HUB, "main", path, expected_head, blob, desired,
-            "Transition work lease " + current["work_id"] + " to " + target,
-            read, execute)
-        if status != "COMMITTED":
-            return (status, None)
-        if type(oid) is not str or not SHA.fullmatch(oid) or oid == expected_head:
-            return ("HOLD_COMMIT_IDENTITY", None)
-        head, blob = observe_remote_file(HUB, "main", path, read)
-        if head != oid or blob != git_blob_sha(desired):
-            return ("HOLD_TRANSITION_POSTFLIGHT", None)
-        return ("TRANSITIONED", oid)
+        return _persist_claim_update(current, candidate, expected_head, read,
+                                     read_blob, execute, "Transition", target,
+                                     "TRANSITIONED")
     except (ValueError, TypeError, KeyError, OSError, RuntimeError):
         return ("HOLD_TRANSITION_UNVERIFIED", None)
 
@@ -207,3 +185,60 @@ def reclaim_expired_claim(lease, work, *, worker, now, ttl):
         raise ValueError("LEASE_RECLAIM_BLOCKED")
     return validate_lease(dict(current, worker=worker, epoch=current["epoch"]+1,
                                expires_at=now+ttl), work)
+
+
+def _persist_claim_update(current, candidate, expected_head, read, read_blob,
+                          execute, operation, target, success):
+    """Internal CAS only; callers must validate the proposed state change."""
+    from fc_federated_identity import HUB
+    from fc_remote_cas import remote_file_transaction, observe_remote_file
+    from fc_blob_identity import git_blob_sha
+    path = "registry/work_leases/" + current["work_id"] + ".json"
+    head, blob = observe_remote_file(HUB, "main", path, read)
+    if head != expected_head or blob is None:
+        return ("HOLD_LEASE_PRECONDITION", None)
+    raw = read_blob(HUB, blob)
+    canonical = lambda value: (json.dumps(value, sort_keys=True,
+                                separators=(",", ":")) + "\n").encode("ascii")
+    if type(raw) is not bytes or git_blob_sha(raw) != blob or raw != canonical(current):
+        return ("HOLD_LEASE_PREIMAGE", None)
+    desired = canonical(candidate)
+    status, oid = remote_file_transaction(
+        HUB, "main", path, expected_head, blob, desired,
+        operation + " work lease " + current["work_id"] + " to " + target,
+        read, execute)
+    if status != "COMMITTED":
+        return (status, None)
+    if type(oid) is not str or not SHA.fullmatch(oid) or oid == expected_head:
+        return ("HOLD_COMMIT_IDENTITY", None)
+    head, blob = observe_remote_file(HUB, "main", path, read)
+    if head != oid or blob != git_blob_sha(desired):
+        return ("HOLD_TRANSITION_POSTFLIGHT", None)
+    return (success, oid)
+
+
+def persist_claim_lifecycle(work, lease, *, operation, worker, now, ttl,
+                            expected_head, read, read_blob, execute,
+                            epoch=None, attempt=None, authority_verified=False):
+    """Persist a renewal or expired claim takeover, never a dispatch."""
+    if authority_verified is not True:
+        return ("HOLD_AUTHORITY", None)
+    try:
+        current = validate_lease(lease, work)
+        if operation == "RENEW":
+            candidate = renew_claim(current, work, worker=worker, epoch=epoch,
+                                    attempt=attempt, now=now, ttl=ttl)
+            success = "RENEWED"
+        elif operation == "RECLAIM":
+            if epoch is not None or attempt is not None:
+                return ("HOLD_LIFECYCLE_ARGUMENTS", None)
+            candidate = reclaim_expired_claim(current, work, worker=worker,
+                                              now=now, ttl=ttl)
+            success = "RECLAIMED"
+        else:
+            return ("HOLD_LIFECYCLE_OPERATION", None)
+        return _persist_claim_update(current, candidate, expected_head, read,
+                                     read_blob, execute, operation, "CLAIMED",
+                                     success)
+    except (ValueError, TypeError, KeyError, OSError, RuntimeError):
+        return ("HOLD_LIFECYCLE_UNVERIFIED", None)
