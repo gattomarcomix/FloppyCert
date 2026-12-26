@@ -32,6 +32,16 @@ class AlignmentTests(unittest.TestCase):
             files["tools/new.py"] = "new"
         self.assertEqual(guard.audit(self.policy, self.files)[0]["kind"], "UNCLASSIFIED_SHARED")
 
+    def test_unclassified_partial_deployment(self):
+        path = "tools/new.py"
+        for count in range(1, len(guard.REPOS)):
+            with self.subTest(count=count):
+                files = {r: dict(v) for r, v in self.files.items()}
+                for r in guard.REPOS[:count]:
+                    files[r][path] = "new"
+                self.assertEqual(guard.audit(self.policy, files), [
+                    {"path": path, "kind": "UNCLASSIFIED_SHARED"}])
+
 
 class ReconciliationTests(unittest.TestCase):
     def test_authorized_minority_and_missing_target(self):
