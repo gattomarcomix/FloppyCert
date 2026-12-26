@@ -840,9 +840,20 @@ class BootstrapConcurrencyTests(unittest.TestCase):
                      patch.object(guard, "bootstrap_manifest_generation") as publish:
                     read = Mock()
                     if scenario == "coherent":
-                        publish.return_value = {"status": "COMMITTED"}
                         result = guard.publish_bootstrap_candidate(HUB, current_head,
                             oid, "token", read, execute, authority_verified=True)
+                        self.assertEqual(result, {
+                            "status": "VALIDATED_NO_WRITE", "head": current_head,
+                            "candidate_blob": oid,
+                            "approved_count": len(report["candidates"]),
+                            "manifest_blob": git_blob_sha(guard.build_approved_manifest(
+                                policy, {}, report["candidates"], authority_verified=True))})
+                        publish.assert_not_called()
+                        execute.assert_not_called()
+                        publish.return_value = {"status": "COMMITTED"}
+                        result = guard.publish_bootstrap_candidate(HUB, current_head,
+                            oid, "token", read, execute, authority_verified=True,
+                            dry_run=False)
                         self.assertEqual(result, {"status": "COMMITTED"})
                         publish.assert_called_once_with(HUB, current_head, policy,
                             report["candidates"], read, execute, authority_verified=True)
