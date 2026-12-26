@@ -168,6 +168,42 @@
       ],
       "scope": "FC014, SAN FULL, FC013, FC011 infrastructure; main for registry and verified propagation only",
       "authority": "Marco 2026-12-24 CI001-093"
+    },
+    {
+      "actor": "FLOPPYCERT-ALIGNMENT",
+      "repository": "gattomarcomix/FloppyCert",
+      "authorized_branches": [
+        "main"
+      ],
+      "scope": "FloppyCert alignment code, tests and verified propagation only; no public certification dispatch",
+      "authority": "Marco 2026-12-26 explicit authorization in Allineamento FloppyCert (6)"
+    },
+    {
+      "actor": "FLOPPYCERT-ALIGNMENT",
+      "repository": "gattomarcomix/FloppyCert-A",
+      "authorized_branches": [
+        "main"
+      ],
+      "scope": "FloppyCert alignment code, tests and verified propagation only; no public certification dispatch",
+      "authority": "Marco 2026-12-26 explicit authorization in Allineamento FloppyCert (6)"
+    },
+    {
+      "actor": "FLOPPYCERT-ALIGNMENT",
+      "repository": "gattomarcomix/FloppyCert-B",
+      "authorized_branches": [
+        "main"
+      ],
+      "scope": "FloppyCert alignment code, tests and verified propagation only; no public certification dispatch",
+      "authority": "Marco 2026-12-26 explicit authorization in Allineamento FloppyCert (6)"
+    },
+    {
+      "actor": "FLOPPYCERT-ALIGNMENT",
+      "repository": "gattomarcomix/FloppyCert-C",
+      "authorized_branches": [
+        "main"
+      ],
+      "scope": "FloppyCert alignment code, tests and verified propagation only; no public certification dispatch",
+      "authority": "Marco 2026-12-26 explicit authorization in Allineamento FloppyCert (6)"
     }
   ]
 }
