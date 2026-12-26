@@ -449,6 +449,27 @@ def bootstrap_inventory_candidates(policy, inventories):
             "approval_verified": False}
 
 
+def resolve_bootstrap_candidates(policy, inventories, selections, *,
+                                 authority_verified=False):
+    """Require explicit authority selection for every disputed path."""
+    if authority_verified is not True:
+        raise ValueError("ALIGNMENT_AUTHORITY_REQUIRED")
+    report = bootstrap_inventory_candidates(policy, inventories)
+    if type(selections) is not dict or set(selections) != set(report["review"]):
+        raise ValueError("ALIGNMENT_INCOMPLETE_SELECTION")
+    approved = dict(report["candidates"])
+    for path, selection in selections.items():
+        if (type(selection) is not dict or set(selection) != {"source", "blob"}
+                or selection["source"] not in REPOS
+                or selection["blob"] is None
+                or report["review"][path][selection["source"]] != selection["blob"]):
+            raise ValueError("ALIGNMENT_INVALID_SELECTION")
+        approved[path] = selection["blob"]
+    # Reuse the canonical publisher's path and identity validation.
+    build_approved_manifest(policy, {}, approved, authority_verified=True)
+    return approved
+
+
 def bootstrap_manifest_generation(authority, expected_head, policy, approved,
                                   read, execute, *, authority_verified=False):
     """Explicit initial publication; both paths must be absent at pinned HEAD."""
