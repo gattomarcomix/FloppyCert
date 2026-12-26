@@ -652,6 +652,56 @@ def run_generation_alignment(checkout_repository, policy, authority, expected_he
     return {"status": "OBSERVED", "generation": verified["generation"], "repairs": repairs}
 
 
+def acquire_alignment_authority(repo, authority_head, registry_blob, trusted_floor,
+                                read, read_blob):
+    """Acquire an explicitly pinned registry and generation; never elect HEAD.
+
+    Pins and minimum generation must originate in trusted deployment policy.
+    """
+    import re
+    from fc_federated_identity import HUB, resolve_worker
+    from fc_remote_cas import observe_remote_file
+    from fc_generation_record import read_pinned_generation
+    if (resolve_worker(repo) != repo or repo not in
+            {"gattomarcomix/" + node for node in REPOS}
+            or type(trusted_floor) is not int or trusted_floor < 0
+            or any(type(oid) is not str or not re.fullmatch(r"[0-9a-f]{40}", oid)
+                   or oid == "0"*40 for oid in (authority_head, registry_blob))):
+        raise ValueError("ALIGNMENT_INVALID_ATTESTATION")
+    head, oid = observe_remote_file(HUB, "main",
+        "registry/authorized_branches.json", read)
+    if head != authority_head or oid != registry_blob:
+        return None
+    raw = read_blob(HUB, oid)
+    if type(raw) is not bytes or git_blob_sha(raw) != oid:
+        return None
+    def unique_pairs(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("ALIGNMENT_DUPLICATE_REGISTRY_KEY")
+            result[key] = value
+        return result
+    registry = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_pairs)
+    if type(registry) is not dict or type(registry.get("schema_version")) is not int or registry["schema_version"] != 1:
+        return None
+    associations = registry.get("associations")
+    if type(associations) is not list or any(type(a) is not dict for a in associations):
+        return None
+    for target in {HUB, repo}:
+        matches = [a for a in associations if a.get("actor") == "FLOPPYCERT-ALIGNMENT"
+                   and a.get("repository") == target]
+        if (len(matches) != 1 or matches[0].get("authorized_branches") != ["main"]
+                or matches[0].get("scope") != "FloppyCert alignment code, tests and verified propagation only; no public certification dispatch"):
+            return None
+    result = read_pinned_generation(authority_head,
+        "config/alignment_approvals_generation.json",
+        "config/alignment_approvals.json", "alignment-approvals", read, read_blob)
+    if result is None or result[0]["generation"] < trusted_floor:
+        return None
+    return {"authority": HUB, "head": authority_head, "trusted_floor": trusted_floor}
+
+
 def scheduled_alignment(environ, git_read, authorize, token):
     """Scheduled entry seam. No write without independently verified authority."""
     from fc_federated_identity import HUB
