@@ -195,7 +195,8 @@ def audit(policy, inventories):
         if actual != expected:
             issues.append({"path": path, "kind": "VARIANT_DRIFT",
                            "expected": expected, "actual": actual})
-    shared = set.intersection(*(set(inventories[r]) for r in REPOS))
+    # Include partial deployments, not only paths present on every node.
+    shared = set.union(*(set(inventories[r]) for r in REPOS))
     for path in sorted(shared - common - set(variants)):
         if path.startswith(("tools/", "docs/", "config/", ".github/workflows/")):
             issues.append({"path": path, "kind": "UNCLASSIFIED_SHARED"})
