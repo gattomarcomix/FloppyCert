@@ -1613,5 +1613,62 @@ class AttestedReconciliationTests(unittest.TestCase):
                     attest.assert_not_called()
 
 
+
+class AttestedPersistenceTests(unittest.TestCase):
+    setUp = WorkLeaseTests.setUp
+
+    def test_concurrent_and_lost_response(self):
+        import json
+        from unittest.mock import Mock, patch
+        from fc_blob_identity import git_blob_sha
+        from fc_work_lease import persist_attested_reconciliation
+        for mode in ("concurrent", "lost", "terminal"):
+            with self.subTest(mode=mode):
+                repo = PersistenceTests.prepare(self)
+                self.assertEqual(PersistenceTests.persist(self, repo, self.lease,
+                    "DISPATCH_UNKNOWN")[0], "TRANSITIONED")
+                lease = dict(self.lease, state="DISPATCH_UNKNOWN")
+                if mode == "terminal":
+                    self.assertEqual(PersistenceTests.persist(self, repo, lease,
+                        "RUN_BOUND", run_id=42, evidence_verified=True)[0], "TRANSITIONED")
+                    lease = dict(lease, state="RUN_BOUND", run_id=42)
+                evidence = dict(schema_version=1, work_id=lease["work_id"],
+                    worker=lease["worker"], epoch=lease["epoch"], attempt=lease["attempt"],
+                    run_id=42, status="completed")
+                def read_blob(repository, oid):
+                    for item in repo.snapshots.values():
+                        if item is not None and git_blob_sha(item[1]) == oid:
+                            return item[1]
+                    raise ValueError("missing blob")
+                head = repo.head
+                def reconcile():
+                    return persist_attested_reconciliation(self.work, lease, now=99,
+                        expected_head=head, read=repo.read, read_blob=read_blob,
+                        execute=repo.execute, read_page=Mock(), read_jobs=Mock(),
+                        read_log=Mock(), authorized_workflow_sha="c"*40,
+                        authority_verified=True)
+                winners = []
+                if mode == "concurrent":
+                    repo.before_commit = lambda: winners.append(reconcile())
+                if mode == "lost":
+                    repo.lose_response = True
+                writes = repo.writes
+                with patch("fc_dispatch_evidence.correlate_stable_runs", return_value=evidence), \
+                     patch("fc_dispatch_log_evidence.read_preflight_evidence"):
+                    result = reconcile()
+                    self.assertEqual(repo.writes, writes+1)
+                    self.assertEqual(json.loads(repo.snapshots[repo.head][1])["state"],
+                                     "TERMINAL" if mode == "terminal" else "RUN_BOUND")
+                    if mode == "concurrent":
+                        self.assertEqual(winners, [("RECONCILED", repo.head)])
+                        self.assertNotEqual(result[0], "RECONCILED")
+                    elif mode == "lost":
+                        self.assertEqual(result, ("CONTENT_CONVERGED", None))
+                    else:
+                        self.assertEqual(result, ("RECONCILED", repo.head))
+                    self.assertNotEqual(reconcile()[0], "RECONCILED")
+                    self.assertEqual(repo.writes, writes+1)
+
+
 if __name__ == "__main__":
     unittest.main()
