@@ -570,5 +570,67 @@ class DispatchEvidenceTests(unittest.TestCase):
                 self.reconcile(lease, self.evidence(status="completed"))
 
 
+
+class DispatchAdapterTests(unittest.TestCase):
+    setUp = WorkLeaseTests.setUp
+
+    def row(self, **changes):
+        from fc_dispatch_evidence import correlation_title
+        row = dict(id=42, repository=dict(full_name=FLEET[0]),
+                   display_title=correlation_title(self.work, self.lease),
+                   event="workflow_dispatch", head_branch="main",
+                   run_attempt=1, status="queued")
+        row.update(changes)
+        return row
+
+    def scan(self, pages, lease=None, authority=True):
+        from fc_dispatch_evidence import correlate_runs
+        visited = []
+        def read(worker, workflow, cursor):
+            self.assertEqual(worker, FLEET[0])
+            self.assertEqual(workflow, "floppyc-private-pilot.yml")
+            visited.append(cursor)
+            return pages[cursor]
+        result = correlate_runs(self.work, lease or dict(self.lease, state="DISPATCH_UNKNOWN"),
+                                read_page=read, authority_verified=authority)
+        return result, visited
+
+    def test_complete_scan(self):
+        result, visited = self.scan({
+            None: ([self.row(id=41, display_title="other")], "p2"),
+            "p2": ([self.row()], "p3"), "p3": ([], None)})
+        self.assertEqual(visited, [None, "p2", "p3"])
+        self.assertEqual(result, dict(schema_version=1, work_id=self.lease["work_id"],
+                         worker=FLEET[0], epoch=1, attempt=1, run_id=42, status="queued"))
+        self.assertEqual(self.scan({None: ([], None)})[0], None)
+
+    def test_ambiguity_and_pagination(self):
+        for pages in (
+            {None: ([self.row()], "p2"), "p2": ([self.row(id=43)], None)},
+            {None: ([self.row()], "p2"), "p2": ([self.row()], None)},
+            {None: ([], "p2"), "p2": ([], "p2")},
+            {None: ([], "")}, {None: ([], 2)}, {None: ({}, None)},
+            {None: ([None], None)},
+        ):
+            with self.subTest(pages=pages), self.assertRaises(ValueError):
+                self.scan(pages)
+
+    def test_invalid_identity(self):
+        for changes in (dict(id=True), dict(id=0), dict(repository=None),
+                        dict(repository=dict(full_name=FLEET[1])),
+                        dict(display_title=None), dict(event="push"),
+                        dict(head_branch="other"), dict(run_attempt=True),
+                        dict(run_attempt=2), dict(status="success")):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                self.scan({None: ([self.row(**changes)], None)})
+        with self.assertRaises(ValueError):
+            self.scan({None: ([self.row()], None)}, authority=False)
+        with self.assertRaises(ValueError):
+            self.scan({None: ([self.row()], None)}, lease=self.lease)
+        with self.assertRaises(ValueError):
+            self.scan({None: ([self.row()], None)},
+                      lease=dict(self.lease, state="RUN_BOUND", run_id=43))
+
+
 if __name__ == "__main__":
     unittest.main()
