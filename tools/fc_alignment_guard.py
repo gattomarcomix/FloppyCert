@@ -912,6 +912,35 @@ def scheduled_alignment(environ, git_read, authorize, token):
         authority_verified=True)
 
 
+def scheduled_bootstrap_dry_run(environ, git_read):
+    """Validate bootstrap on the authority checkout; never publish."""
+    import re
+    from fc_federated_identity import HUB
+    if environ.get("FC_ALIGNMENT_BOOTSTRAP_VALIDATE") != "true":
+        return {"status": "HOLD_DISABLED"}
+    repo, head = verify_scheduled_checkout(environ, git_read)
+    if repo != HUB:
+        raise ValueError("ALIGNMENT_AUTHORITY_REQUIRED")
+    token = environ.get("GITHUB_TOKEN", "")
+    registry_blob = environ.get("FC_ALIGNMENT_REGISTRY_BLOB", "")
+    candidate_blob = environ.get("FC_ALIGNMENT_CANDIDATE_BLOB", "")
+    if not token or any(not re.fullmatch(r"[0-9a-f]{40}", oid)
+                        or oid == "0"*40 for oid in (registry_blob, candidate_blob)):
+        raise ValueError("ALIGNMENT_INVALID_ATTESTATION")
+    def read(repository, suffix):
+        if repository != HUB:
+            raise ValueError("ALIGNMENT_AUTHORITY_REQUIRED")
+        return api(REPOS[0], suffix, token)
+    def read_blob(repository, oid):
+        return decode_verified_blob(read(repository, "/git/blobs/" + oid), oid)
+    def deny_write(*args, **kwargs):
+        raise RuntimeError("ALIGNMENT_DRY_RUN_WRITE_FORBIDDEN")
+    if acquire_alignment_registry(repo, head, registry_blob, read, read_blob) is None:
+        return {"status": "HOLD_AUTHORITY_UNVERIFIED"}
+    return publish_bootstrap_candidate(HUB, head, candidate_blob, token,
+        read, deny_write, authority_verified=True, dry_run=True)
+
+
 def scheduled_cli(environ, git_read):
     """Explicit opt-in from trusted workflow configuration; default HOLD."""
     if environ.get("FC_ALIGNMENT_ENABLED") != "true":
