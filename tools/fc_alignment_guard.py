@@ -503,6 +503,47 @@ def verify_manifest_generation(authority, expected_head, previous, trusted_floor
             "record_blob": record_blob, "identity": identity, "status": status}
 
 
+def read_manifest_floor(repo, read_current, read_blob):
+    """Read immutable local floor bytes; absence is not authorization."""
+    from fc_generation_record import validate_generation_record
+    if repo not in REPOS:
+        raise ValueError("ALIGNMENT_INVALID_TARGET")
+    head, oid = read_current(repo, "config/alignment_local_floor.json")
+    if oid is None:
+        return head, None, None
+    raw = read_blob(repo, oid)
+    if type(raw) is not bytes or git_blob_sha(raw) != oid:
+        raise ValueError("ALIGNMENT_FLOOR_UNVERIFIED")
+    def unique_pairs(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("ALIGNMENT_DUPLICATE_FLOOR_FIELD")
+            result[key] = value
+        return result
+    record = validate_generation_record(json.loads(raw, object_pairs_hook=unique_pairs),
+                                        "alignment-approvals")
+    return head, record, oid
+
+
+def bootstrap_manifest_floor(repo, verified, trusted_floor, read_current, writer,
+                             *, authority_verified=False):
+    """Explicit local initialization; CAS requires absence, never resets state."""
+    from fc_generation_record import validate_generation_record
+    from fc_generation import require_minimum_generation
+    if authority_verified is not True or repo not in REPOS:
+        raise ValueError("ALIGNMENT_AUTHORITY_REQUIRED")
+    record = validate_generation_record({"schema_version": 1,
+        "object_id": "alignment-approvals", "generation": verified["generation"],
+        "blob": verified["blob"]}, "alignment-approvals")
+    require_minimum_generation(trusted_floor, 0)
+    if record["generation"] < trusted_floor:
+        raise ValueError("ALIGNMENT_ROLLBACK")
+    raw = (json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
+    return apply_verified_blob(repo, "config/alignment_local_floor.json",
+        git_blob_sha(raw), None, raw, read_current, writer)
+
+
 def persist_manifest_floor(repo, verified, previous, previous_blob,
                            read_current, writer, *, authority_verified=False):
     """Persist the accepted version before repair; never lower a durable floor.
