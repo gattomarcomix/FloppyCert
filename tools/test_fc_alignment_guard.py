@@ -321,5 +321,35 @@ class ManifestPublicationTests(AlignmentTests):
         writer.assert_not_called()
 
 
+class LocalRemoteAdapterTests(unittest.TestCase):
+    def test_isolation_and_uncertain_outcomes(self):
+        from unittest.mock import patch
+        repo, other = guard.REPOS[1:3]
+        with self.assertRaises(ValueError):
+            guard.local_remote_adapters(repo, "token")
+        reader, writer = guard.local_remote_adapters(repo, "token",
+                                                     checkout_verified=True)
+        args = ("tools/shared.py", "a"*40, "b"*40, b"approved")
+        with patch("fc_remote_cas.observe_remote_file") as observe, patch(
+                "fc_remote_cas.remote_file_transaction") as transact:
+            with self.assertRaisesRegex(ValueError, "NONLOCAL_TARGET"):
+                reader(other, args[0])
+            with self.assertRaisesRegex(ValueError, "NONLOCAL_TARGET"):
+                writer(other, *args)
+            observe.assert_not_called()
+            transact.assert_not_called()
+            for status in ("COMMITTED", "ALREADY_ALIGNED", "CONTENT_CONVERGED",
+                           "CONFLICT", "HOLD_PRECONDITION", "HOLD_POSTFLIGHT_UNVERIFIED"):
+                transact.return_value = (status, None)
+                with self.subTest(status=status):
+                    if status.startswith("HOLD_POSTFLIGHT"):
+                        with self.assertRaises(RuntimeError):
+                            writer(repo, *args)
+                    else:
+                        self.assertEqual(writer(repo, *args), status in
+                            ("COMMITTED", "ALREADY_ALIGNED", "CONTENT_CONVERGED"))
+            self.assertEqual(transact.call_count, 6)
+
+
 if __name__ == "__main__":
     unittest.main()
