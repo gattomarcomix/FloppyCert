@@ -39,3 +39,46 @@ def federated_shadow_plan(work, *, lease, loads, eligible_workers,
         eligible_workers=eligible_workers, authority_verified=authority_verified)
     return dict(mode="SHADOW", status=status, worker=worker,
                 dispatch_authorized=False)
+
+
+def shadow_plan_from_snapshot(work, *, lease, snapshot, eligible_workers,
+                              clock, authority_verified=False):
+    """Use fresh authenticated load observations only for new proposals."""
+    from fc_federated_load import fresh_loads
+    def hold(status):
+        return dict(mode="SHADOW", status=status, worker=None,
+                    dispatch_authorized=False)
+    if authority_verified is not True:
+        return hold("HOLD_AUTHORITY")
+    if lease is not None:
+        return federated_shadow_plan(work, lease=lease, loads={},
+            eligible_workers=eligible_workers, authority_verified=True)
+    try:
+        loads = fresh_loads(snapshot, now=clock())
+        if (type(eligible_workers) not in (list, tuple)
+                or not eligible_workers
+                or any(type(w) is not str or w not in FLEET for w in eligible_workers)
+                or len(set(eligible_workers)) != len(eligible_workers)):
+            return hold("HOLD_PLAN_UNVERIFIED")
+        return federated_shadow_plan(work, lease=None,
+            loads={w: loads[w] for w in eligible_workers},
+            eligible_workers=eligible_workers, authority_verified=True)
+    except Exception:
+        return hold("HOLD_LOAD_UNVERIFIED")
+
+
+def observe_shadow_plan(work, *, lease, eligible_workers, read_page, clock,
+                        authority_verified=False):
+    """Read-only orchestration; existing leases require no load scan."""
+    from fc_federated_load import read_fleet_loads
+    snapshot = None
+    if authority_verified is True and lease is None:
+        try:
+            snapshot = read_fleet_loads(read_page=read_page, clock=clock,
+                                       authority_verified=True)
+        except Exception:
+            return dict(mode="SHADOW", status="HOLD_LOAD_UNVERIFIED",
+                        worker=None, dispatch_authorized=False)
+    return shadow_plan_from_snapshot(work, lease=lease, snapshot=snapshot,
+        eligible_workers=eligible_workers, clock=clock,
+        authority_verified=authority_verified)
