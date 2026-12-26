@@ -319,5 +319,113 @@ class PinnedTransferTests(unittest.TestCase):
             self.assertEqual(repo.raw, b"old")
 
 
+class GenerationRepository(PinnedRepository):
+    def __init__(self):
+        import json
+        super().__init__()
+        self.policy.update(schema_version=2, generation_path="generation.json")
+        self.generation_raw = json.dumps(dict(schema_version=1,
+            object_id="test.object", generation=41, blob=git_blob_sha(self.raw))).encode()
+
+    def read(self, repo, suffix):
+        result = super().read(repo, suffix)
+        if suffix == "/git/trees/"+"3"*40:
+            result["tree"].append(dict(path="generation.json", type="blob",
+                mode="100644", sha=git_blob_sha(self.generation_raw)))
+        return result
+
+    def read_blob(self, repo, oid):
+        if oid == git_blob_sha(self.generation_raw):
+            return self.generation_raw
+        return super().read_blob(repo, oid)
+
+    def execute(self, query, variables):
+        import base64
+        self.calls += 1
+        if self.policy_race == "at_commit":
+            self.revoke()
+        if self.race == "at_commit":
+            self.transfer()
+        request = variables["input"]
+        if request["expectedHeadOid"] != self.head:
+            return dict(errors=[dict(type="STALE_DATA", path=["createCommitOnBranch"])])
+        changes = {item["path"]:base64.b64decode(item["contents"])
+                   for item in request["fileChanges"]["additions"]}
+        if set(changes) != {"generation.json", "object.bin"}:
+            raise AssertionError("non-atomic request")
+        self.raw, self.generation_raw = changes["object.bin"], changes["generation.json"]
+        self.head = "4"*40
+        if self.race == "lost_response":
+            raise OSError("lost response")
+        return dict(data=dict(createCommitOnBranch=dict(commit=dict(oid=self.head))))
+
+
+class GenerationPublicationTests(unittest.TestCase):
+    def invoke(self, repo, generation=42, raw=b"new", **overrides):
+        from fc_federated_publication import reconcile_generation_pinned
+        args = dict(candidate=dict(schema_version=1, object_id="test.object",
+                    generation=generation, blob=git_blob_sha(raw)), candidate_raw=raw,
+                    policy_path="policy.json", authenticated_writer=FLEET[1],
+                    presented=repo.fence, expected_head="1"*40, message="atomic",
+                    read=Mock(wraps=repo.read), read_blob=Mock(wraps=repo.read_blob),
+                    execute=Mock(wraps=repo.execute), freshness_verified=True)
+        args.update(overrides)
+        return reconcile_generation_pinned(**args), args
+
+    def test_advance(self):
+        import json
+        for raw in (b"old", b"new"):
+            for race in (None, "lost_response"):
+                repo = GenerationRepository()
+                repo.race = race
+                result, args = self.invoke(repo, raw=raw)
+                self.assertEqual(result, ("CONTENT_CONVERGED",None) if race else ("COMMITTED","4"*40))
+                self.assertEqual(repo.raw, raw)
+                self.assertEqual(json.loads(repo.generation_raw), args["candidate"])
+                args["execute"].assert_called_once()
+                self.assertEqual(args["execute"].call_args.args[1]["input"]["expectedHeadOid"], "1"*40)
+
+    def test_no_advance(self):
+        for generation, raw, expected in ((40,b"old","ROLLBACK"),(40,b"new","ROLLBACK"),
+                (41,b"old","UNCHANGED"),(41,b"new","CONFLICT")):
+            repo = GenerationRepository()
+            original = repo.generation_raw
+            result, args = self.invoke(repo, generation, raw)
+            self.assertEqual(result, (expected,None))
+            args["execute"].assert_not_called()
+            self.assertEqual(repo.raw,b"old")
+            self.assertEqual(repo.generation_raw,original)
+
+    def test_races(self):
+        for field, race, expected, calls in (
+                ("policy_race","after_policy","HOLD_STALE_FENCE",0),
+                ("policy_race","at_commit","CONFLICT",1),
+                ("race","after_fence","HOLD_GENERATION_UNVERIFIED",0),
+                ("race","at_commit","CONFLICT",1)):
+            repo = GenerationRepository()
+            original = repo.generation_raw
+            setattr(repo,field,race)
+            result,args = self.invoke(repo)
+            self.assertEqual(result,(expected,None))
+            self.assertEqual(args["execute"].call_count,calls)
+            self.assertEqual(repo.raw,b"old")
+            self.assertEqual(repo.generation_raw,original)
+
+    def test_denials(self):
+        for overrides, expected in (
+                (dict(authenticated_writer=FLEET[2]),"HOLD_PUBLICATION_AUTHORITY"),
+                (dict(freshness_verified=1),"HOLD_FRESHNESS"),
+                (dict(presented={}),"HOLD_STALE_FENCE"),
+                (dict(candidate_raw=b"tampered"),"HOLD_CONTENT_IDENTITY"),
+                (dict(policy_path="missing.json"),"HOLD_POLICY_UNVERIFIED")):
+            repo = GenerationRepository()
+            original = repo.generation_raw
+            result,args = self.invoke(repo,**overrides)
+            self.assertEqual(result,(expected,None))
+            args["execute"].assert_not_called()
+            self.assertEqual(repo.raw,b"old")
+            self.assertEqual(repo.generation_raw,original)
+
+
 if __name__ == "__main__":
     unittest.main()
