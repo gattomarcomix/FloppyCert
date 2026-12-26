@@ -32,13 +32,23 @@ def api(repo, suffix, token):
 
 def inventory(repo, token):
     head = api(repo, "/git/ref/heads/main", token)["object"]["sha"]
-    root = api(repo, "/git/commits/" + head, token)["tree"]["sha"]
+    return inventory_at_head(repo, head, token)
+
+
+def inventory_at_head(repo, head, token):
+    import re
+    if repo not in REPOS or type(head) is not str or not re.fullmatch(r"[0-9a-f]{40}", head):
+        raise ValueError("ALIGNMENT_INVALID_SNAPSHOT")
+    commit = api(repo, "/git/commits/" + head, token)
+    if commit.get("sha") != head:
+        raise ValueError("ALIGNMENT_INVALID_SNAPSHOT")
+    root = commit["tree"]["sha"]
     files = {}
     pending = [("", root)]
     while pending:
         prefix, sha = pending.pop()
         result = api(repo, "/git/trees/" + sha, token)
-        if result.get("truncated") is not False:
+        if result.get("sha") != sha or result.get("truncated") is not False:
             raise ValueError("ALIGNMENT_INCOMPLETE_TREE:" + repo)
         for item in result["tree"]:
             path = prefix + item["path"]
@@ -539,8 +549,16 @@ def publish_bootstrap_candidate(authority, expected_head, candidate_blob, token,
     policy_blob = inventories[REPOS[0]]["config/alignment_guard.json"]
     policy_raw = decode_verified_blob(api(REPOS[0], "/git/blobs/" + policy_blob, token),
                                       policy_blob)
+    historical_head, historical = inventory_at_head(REPOS[0], pinned[REPOS[0]], token)
+    historical_inventories = {**inventories, REPOS[0]: historical}
     approved = validate_bootstrap_candidate(raw, candidate_blob, policy_raw,
-        {**heads, REPOS[0]: pinned[REPOS[0]]}, inventories, authority_verified=True)
+        {**heads, REPOS[0]: historical_head}, historical_inventories,
+        authority_verified=True)
+    current_report = bootstrap_inventory_candidates(
+        json.loads(policy_raw.decode("utf-8")), inventories)
+    if any(current_report[field] != proposal[field]
+           for field in ("candidates", "review", "excluded")):
+        raise ValueError("ALIGNMENT_SNAPSHOT_MISMATCH")
     return bootstrap_manifest_generation(authority, expected_head,
         json.loads(policy_raw.decode("utf-8")), approved, read, execute,
         authority_verified=True)
