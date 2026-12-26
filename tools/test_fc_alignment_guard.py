@@ -199,6 +199,22 @@ class AuditedReconciliationTests(AlignmentTests):
             run.assert_called_with(self.files, {path: "a"*40}, "",
                                    reader, writer, None)
 
+    def test_unanimous_stale_replicas_hold(self):
+        from unittest.mock import Mock
+        path = "tools/shared.py"
+        for files in self.files.values():
+            files[path] = "b"*40
+        reader, writer = Mock(), Mock()
+        self.assertEqual(guard.reconcile_audited(self.policy, self.files,
+            {path: "a"*40}, "", reader, writer, approval_verified=True),
+            [{"path": path, "status": "HOLD_NO_APPROVED_SOURCE"}])
+        reader.assert_not_called()
+        writer.assert_not_called()
+        with self.assertRaisesRegex(ValueError, "INVALID_APPROVED_BLOB"):
+            guard.reconcile_audited(self.policy, self.files,
+                {path: "invalid"}, "", reader, writer, approval_verified=True)
+
+
 
 class ApprovedManifestTests(unittest.TestCase):
     def test_manifest_authority_and_exact_blob(self):
