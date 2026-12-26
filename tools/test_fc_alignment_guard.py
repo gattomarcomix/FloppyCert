@@ -176,5 +176,29 @@ class StreamingFallbackTests(unittest.TestCase):
                 fetch.assert_not_called()
 
 
+class AuditedReconciliationTests(AlignmentTests):
+    def test_only_approved_common_drift(self):
+        from unittest.mock import Mock, patch
+        path = "tools/shared.py"
+        self.files[guard.REPOS[0]][path] = "a"*40
+        self.files[guard.REPOS[1]]["tools/unknown.py"] = "b"*40
+        reader, writer = Mock(), Mock()
+        with patch.object(guard, "reconcile_approved", return_value=[]) as run:
+            with self.assertRaisesRegex(ValueError, "APPROVAL_REQUIRED"):
+                guard.reconcile_audited(self.policy, self.files, {}, "", reader, writer)
+            with self.assertRaisesRegex(ValueError, "UNCLASSIFIED_APPROVAL"):
+                guard.reconcile_audited(self.policy, self.files,
+                    {"tools/unknown.py": "b"*40}, "", reader, writer,
+                    approval_verified=True)
+            run.assert_not_called()
+            self.assertEqual(guard.reconcile_audited(self.policy, self.files,
+                {}, "", reader, writer, approval_verified=True),
+                [{"path": path, "status": "HOLD_NO_APPROVAL"}])
+            guard.reconcile_audited(self.policy, self.files,
+                {path: "a"*40}, "", reader, writer, approval_verified=True)
+            run.assert_called_with(self.files, {path: "a"*40}, "",
+                                   reader, writer, None)
+
+
 if __name__ == "__main__":
     unittest.main()
