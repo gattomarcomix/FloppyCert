@@ -83,3 +83,26 @@ def reconcile_pinned(previous, candidate, previous_raw, candidate_raw,
         expected_head=expected_head, message=message, read=read,
         read_blob=read_blob, execute=execute, policy_verified=True,
         freshness_verified=freshness_verified)
+
+
+def transfer_pinned(*, policy_path, authenticated_worker, expected_head,
+                    expected_fence, new_writer, message, read, read_blob,
+                    execute):
+    """Acquire transfer and recipient grants at the same head used by CAS.
+
+    Trusted configuration selects policy_path; worker and transport must
+    be authenticated independently. No caller-supplied policy attestation.
+    """
+    from fc_federated_policy import read_pinned_policy, validate_pinned_policy
+    try:
+        policy = validate_pinned_policy(
+            read_pinned_policy(expected_head, policy_path, read, read_blob),
+            policy_path)
+    except (ValueError, TypeError, KeyError):
+        return ("HOLD_POLICY_UNVERIFIED", None)
+    return transfer_federated(
+        policy["contract"], policy["binding"], repository=HUB, branch="main",
+        fence_path=policy["fence_path"], authenticated_worker=authenticated_worker,
+        expected_head=expected_head, expected_fence=expected_fence,
+        new_writer=new_writer, message=message, read=read, read_blob=read_blob,
+        execute=execute, policy_verified=True)
