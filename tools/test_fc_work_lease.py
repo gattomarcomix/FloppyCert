@@ -2054,5 +2054,59 @@ class ActiveDeadlineTests(unittest.TestCase):
                 active_workflow_page_reader("dedicated", budget=budget)
 
 
+
+class ShadowAuthorityTests(unittest.TestCase):
+    setUp = WorkLeaseTests.setUp
+
+    def test_pinned_authority(self):
+        import json
+        from unittest.mock import Mock, patch
+        from fc_shadow_authority import read_shadow_authority
+        from fc_work_lease import GATES, work_id
+        from fc_blob_identity import git_blob_sha
+        from fc_federated_identity import HUB
+        head = "1"*40
+        raw = json.dumps(self.lease).encode()
+        oid = git_blob_sha(raw)
+        for mode in ("absent", "present", "denied", "bad_blob", "bad_policy",
+                     "wrong_config", "empty_workers", "lease_drift", "final_drift", "authority"):
+            with self.subTest(mode=mode):
+                policy = dict(schema_version=1, gates={g:dict(
+                    config_digest=self.work["config_digest"], workers=list(FLEET)) for g in GATES})
+                if mode == "bad_policy":
+                    policy["schema_version"] = True
+                if mode == "wrong_config":
+                    policy["gates"][self.work["gate"]]["config_digest"] = "c"*64
+                if mode == "empty_workers":
+                    policy["gates"][self.work["gate"]]["workers"] = []
+                read = Mock(return_value=dict(ref="refs/heads/main", object=dict(
+                    type="commit", sha="2"*40 if mode=="final_drift" else head)))
+                blob = Mock(return_value=b"bad" if mode=="bad_blob" else raw)
+                observe = Mock(return_value=("2"*40 if mode=="lease_drift" else head,
+                    oid if mode in ("present","bad_blob") else None))
+                if mode == "denied":
+                    observe.side_effect = OSError("denied")
+                with patch("fc_shadow_authority.read_pinned_policy", return_value=policy) as pol, patch(
+                        "fc_shadow_authority.observe_remote_file", observe):
+                    status, result = read_shadow_authority(self.work, expected_head=head,
+                        read=read, read_blob=blob, authority_verified=mode!="authority")
+                if mode in ("absent","present"):
+                    self.assertEqual(status, "OBSERVED")
+                    self.assertEqual(result["lease"], self.lease if mode=="present" else None)
+                    self.assertEqual(result["eligible_workers"], list(FLEET))
+                    self.assertIs(result["dispatch_authorized"], False)
+                    observe.assert_called_once_with(HUB, "main",
+                        "registry/work_leases/"+work_id(self.work)+".json", read)
+                    self.assertEqual(blob.call_count, int(mode=="present"))
+                else:
+                    self.assertEqual((status,result), ("HOLD_AUTHORITY" if mode=="authority"
+                        else "HOLD_AUTHORITY_UNVERIFIED", None))
+                if mode=="authority":
+                    pol.assert_not_called()
+                    observe.assert_not_called()
+                    read.assert_not_called()
+                    blob.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
