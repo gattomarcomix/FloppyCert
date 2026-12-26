@@ -236,5 +236,63 @@ class MultifileCASTests(unittest.TestCase):
             execute.assert_called_once()
 
 
+class MultifileTransactionTests(unittest.TestCase):
+    def test_transaction_matrix(self):
+        from unittest.mock import patch
+        from fc_remote_cas import remote_files_transaction
+        from fc_blob_identity import git_blob_sha
+        a, b, c = "a"*40, "b"*40, "c"*40
+        previous = {"data": "1"*40, "generation": "2"*40}
+        additions = {"data": b"new", "generation": b"43"}
+        desired = {p: git_blob_sha(raw) for p, raw in additions.items()}
+        old = [(a, previous[p]) for p in sorted(previous)]
+        new = [(b, desired[p]) for p in sorted(desired)]
+        partial = [(b, desired["data"]), (b, previous["generation"])]
+        success = {"data":{"createCommitOnBranch":{"commit":{"oid":b}}}}
+        conflict = {"errors":[{"type":"STALE_DATA","path":["createCommitOnBranch"]}]}
+        cases = [
+            ("success", old+new, success, ("COMMITTED",b), 1),
+            ("conflict", old, conflict, ("CONFLICT",None), 1),
+            ("lost response", old+new, OSError(), ("CONTENT_CONVERGED",None), 1),
+            ("unknown partial", old+partial, {}, ("HOLD_HEAD_ADVANCED",None), 1),
+            ("confirmed partial", old+partial, success, ("HOLD_POSTFLIGHT_DRIFT",b), 1),
+            ("unknown unchanged", old+old, {}, ("HOLD_UNCHANGED_HEAD",None), 1),
+            ("inconsistent", old+[(a,desired[p]) for p in sorted(desired)], {}, ("HOLD_INCONSISTENT_OBSERVATION",None), 1),
+            ("mixed preflight", [old[0],(b,previous["generation"])], success, ("HOLD_PREFLIGHT_UNVERIFIED",None), 0),
+            ("mixed postflight", old+[new[0],(c,desired["generation"])], success, ("HOLD_POSTFLIGHT_UNVERIFIED",b), 1),
+            ("stale", [(b,previous[p]) for p in sorted(previous)], success, ("HOLD_PRECONDITION",None), 0),
+            ("wrong preimage", [(a,"9"*40),old[1]], success, ("HOLD_PRECONDITION",None), 0),
+            ("preflight error", [OSError()], success, ("HOLD_PREFLIGHT_UNVERIFIED",None), 0),
+            ("postflight error", old+[OSError()], success, ("HOLD_POSTFLIGHT_UNVERIFIED",b), 1),
+        ]
+        for name, observations, response, expected, calls in cases:
+            with self.subTest(name=name):
+                execute = Mock(side_effect=response) if isinstance(response, Exception) else Mock(return_value=response)
+                with patch("fc_remote_cas.observe_remote_file", side_effect=observations) as observe:
+                    result = remote_files_transaction("gattomarcomix/FloppyCert","main",a,previous,additions,"test",Mock(),execute)
+                self.assertEqual(result, expected)
+                self.assertEqual(execute.call_count, calls)
+                self.assertEqual(observe.call_count, len(observations))
+                if calls:
+                    self.assertEqual(execute.call_args.args[1]["input"]["expectedHeadOid"], a)
+
+    def test_aligned_and_invalid(self):
+        from unittest.mock import patch
+        from fc_remote_cas import remote_files_transaction
+        from fc_blob_identity import git_blob_sha
+        a = "a"*40
+        additions = {"data":b"x","generation":b"42"}
+        previous = {p:git_blob_sha(raw) for p,raw in additions.items()}
+        read, execute = Mock(), Mock()
+        with patch("fc_remote_cas.observe_remote_file", side_effect=[(a,previous[p]) for p in sorted(previous)]):
+            self.assertEqual(remote_files_transaction("gattomarcomix/FloppyCert","main",a,previous,additions,"test",read,execute), ("ALREADY_ALIGNED",None))
+        execute.assert_not_called()
+        for invalid in ({}, dict(previous,data="bad"), dict(previous,extra=None)):
+            with self.assertRaises(ValueError):
+                remote_files_transaction("gattomarcomix/FloppyCert","main",a,invalid,additions,"test",read,execute)
+        read.assert_not_called()
+        execute.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
