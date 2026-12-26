@@ -724,5 +724,48 @@ class ScheduledCLITests(unittest.TestCase):
             cycle.assert_called_once_with(env, git, adapter.return_value, "token")
 
 
+class BootstrapSelectionTests(unittest.TestCase):
+    def setUp(self):
+        self.path = "tools/shared.py"
+        self.policy = {"common": [self.path, ".github/workflows/local.yml",
+                                  "tools/variant.py"],
+                       "observed_variants": {"tools/variant.py": {}}}
+        self.inv = {r: {self.path: "a"*40,
+                        "config/alignment_guard.json": "b"*40,
+                        "tools/fc_alignment_guard.py": "c"*40}
+                    for r in guard.REPOS}
+        self.source = guard.REPOS[0]
+        self.inv[self.source][self.path] = "d"*40
+        self.selection = {self.path: {"source": self.source, "blob": "d"*40}}
+
+    def resolve(self, selections, verified=True):
+        return guard.resolve_bootstrap_candidates(self.policy, self.inv,
+                    selections, authority_verified=verified)
+
+    def test_explicit_minority_source(self):
+        result = self.resolve(self.selection)
+        self.assertEqual(result, {self.path: "d"*40,
+            "config/alignment_guard.json": "b"*40,
+            "tools/fc_alignment_guard.py": "c"*40})
+
+    def test_unverified_authority(self):
+        with self.assertRaisesRegex(ValueError, "ALIGNMENT_AUTHORITY_REQUIRED"):
+            self.resolve(self.selection, False)
+
+    def test_incomplete_or_extra_selection(self):
+        for selection in ({}, dict(self.selection, extra={})):
+            with self.assertRaisesRegex(ValueError, "ALIGNMENT_INCOMPLETE_SELECTION"):
+                self.resolve(selection)
+
+    def test_wrong_blob_unknown_source_and_missing_blob(self):
+        for source, blob in ((self.source, "a"*40), ("unknown", "d"*40),
+                             (self.source, None)):
+            with self.assertRaisesRegex(ValueError, "ALIGNMENT_INVALID_SELECTION"):
+                self.resolve({self.path: {"source": source, "blob": blob}})
+        del self.inv[self.source][self.path]
+        with self.assertRaisesRegex(ValueError, "ALIGNMENT_INVALID_SELECTION"):
+            self.resolve(self.selection)
+
+
 if __name__ == "__main__":
     unittest.main()
