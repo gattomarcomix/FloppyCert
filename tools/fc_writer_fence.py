@@ -14,7 +14,12 @@ def validate_fence(state):
     if type(state["epoch"]) is not int or state["epoch"] < 0:
         raise ValueError("FCE_INVALID_FENCE_EPOCH")
     for key in ("object_id", "writer"):
-        if not isinstance(state[key], str) or not IDENTIFIER.fullmatch(state[key]):
+        value = state[key]
+        if key == "writer":
+            from fc_federated_identity import is_federated_worker
+            if is_federated_worker(value):
+                continue
+        if not isinstance(value, str) or not IDENTIFIER.fullmatch(value):
             raise ValueError("FCE_INVALID_FENCE_IDENTITY")
     return dict(state)
 
