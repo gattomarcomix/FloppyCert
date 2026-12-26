@@ -1713,5 +1713,63 @@ class FederatedPollerTests(unittest.TestCase):
                 self.assertEqual(self.plan(**overrides), ("HOLD_PLAN_UNVERIFIED", None))
 
 
+
+class FederatedLoadTests(unittest.TestCase):
+    def test_double_scan(self):
+        from fc_federated_load import read_fleet_loads, fresh_loads
+        from fc_dispatch_evidence import WORKFLOWS
+        workflows = list(WORKFLOWS.values())
+        for mode in ("ok", "drift", "duplicate", "foreign", "status",
+                     "cycle", "incomplete", "stale", "clock", "authority"):
+            with self.subTest(mode=mode):
+                calls = []
+                def read_page(worker, workflow, cursor):
+                    calls.append((worker, workflow, cursor))
+                    oid = 100*FLEET.index(worker)+10*workflows.index(workflow)+1
+                    row = dict(id=oid, repository=dict(full_name=worker),
+                               status="queued" if workflow == workflows[0] else "completed")
+                    if mode == "drift" and len(calls)>24:
+                        row["status"] = "completed"
+                    if mode == "foreign":
+                        row["repository"]["full_name"] = "foreign"
+                    if mode == "status":
+                        row["status"] = "unknown"
+                    if mode == "duplicate":
+                        return [row, row], None
+                    if mode == "incomplete":
+                        raise ValueError("transport incomplete")
+                    if mode == "cycle":
+                        return ([] if cursor else [row]), "2"
+                    if cursor is None:
+                        return [row], "2"
+                    return [dict(row, id=oid+1, status="completed")], None
+                times = iter((100, 221 if mode == "stale" else
+                              99 if mode == "clock" else 110))
+                args = dict(read_page=read_page, clock=lambda: next(times),
+                            authority_verified=mode!="authority")
+                if mode == "ok":
+                    snapshot = read_fleet_loads(**args)
+                    self.assertEqual(len(calls), 48)
+                    self.assertEqual(fresh_loads(snapshot, now=220), dict.fromkeys(FLEET, 1))
+                    with self.assertRaises(ValueError):
+                        fresh_loads(snapshot, now=221)
+                else:
+                    with self.assertRaises(ValueError):
+                        read_fleet_loads(**args)
+                    if mode == "authority":
+                        self.assertEqual(calls, [])
+
+    def test_snapshot_validation(self):
+        from fc_federated_load import fresh_loads
+        snapshot = dict(observed_from=100, observed_until=110,
+                        loads=dict.fromkeys(FLEET, 0))
+        for bad in (dict(snapshot, loads={}), dict(snapshot, loads=dict.fromkeys(FLEET, True)),
+                    dict(snapshot, loads=dict.fromkeys(FLEET, -1)),
+                    dict(snapshot, observed_until=121), dict(snapshot, observed_from=True),
+                    dict(snapshot, observed_from=111), dict(snapshot, extra=1)):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                fresh_loads(bad, now=120)
+
+
 if __name__ == "__main__":
     unittest.main()
