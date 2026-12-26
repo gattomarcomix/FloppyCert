@@ -983,5 +983,89 @@ class DispatchPolicyTests(unittest.TestCase):
                 self.observe(lease=dict(self.arguments()["lease"], **delta))
 
 
+
+class DispatchGitReaderTests(unittest.TestCase):
+    def readers(self, replies):
+        import io
+        from unittest.mock import patch
+        from fc_dispatch_git_reader import dispatch_git_readers
+        requests = []
+        class Response(io.BytesIO):
+            status = 200
+            def geturl(self):
+                return self.url
+        class Opener:
+            def open(self, request, timeout):
+                requests.append(request)
+                if timeout != 30:
+                    raise AssertionError(timeout)
+                reply = replies.pop(0)
+                if isinstance(reply, Exception):
+                    raise reply
+                raw, redirect = reply
+                response = Response(raw)
+                response.url = redirect or request.full_url
+                return response
+        with patch("urllib.request.build_opener", return_value=Opener()) as factory:
+            read, blob = dispatch_git_readers("test-token")
+            self.assertIsNone(factory.call_args.args[0].redirect_request(
+                None, None, 302, "", {}, "https://example.org"))
+        return read, blob, requests
+
+    def test_verified_blob(self):
+        import json
+        import base64
+        from fc_blob_identity import git_blob_sha
+        raw = b"lease evidence"
+        oid = git_blob_sha(raw)
+        body = dict(sha=oid, size=len(raw), encoding="base64",
+                    content=base64.b64encode(raw).decode("ascii"))
+        _, blob, requests = self.readers([(json.dumps(body).encode(), None)])
+        self.assertEqual(blob(FLEET[0], oid), raw)
+        self.assertEqual(requests[0].get_method(), "GET")
+        self.assertEqual(requests[0].get_header("Authorization"), "Bearer test-token")
+        self.assertEqual(requests[0].full_url, "https://api.github.com/repos/"+FLEET[0]+"/git/blobs/"+oid)
+
+    def test_blob_mismatch(self):
+        import json
+        from fc_blob_identity import git_blob_sha
+        oid = git_blob_sha(b"a")
+        body = dict(sha=oid, size=1, encoding="base64", content="YQ==")
+        for delta in (dict(sha="0"*40), dict(size=2), dict(size=True),
+                      dict(content="Yg=="), dict(content="!"), dict(encoding="utf-8")):
+            _, blob, _ = self.readers([(json.dumps(dict(body, **delta)).encode(), None)])
+            with self.subTest(delta=delta), self.assertRaises(ValueError):
+                blob(FLEET[0], oid)
+
+    def test_transport_failures(self):
+        from urllib.error import HTTPError
+        from unittest.mock import patch
+        for reply in (TimeoutError(), HTTPError("https://api.github.com", 403, "", {}, None),
+                      (b"{}", "https://example.org"), (b"{", None),
+                      (b'{"sha":1,"sha":2}', None), (b'{"x":NaN}', None)):
+            read, _, _ = self.readers([reply])
+            with self.assertRaises(RuntimeError):
+                read(FLEET[0], "/git/ref/heads/main")
+        read, _, _ = self.readers([(b"{}   ", None)])
+        with patch("fc_dispatch_git_reader.MAX_RESPONSE", 4), self.assertRaises(RuntimeError):
+            read(FLEET[0], "/git/ref/heads/main")
+
+    def test_targets(self):
+        from fc_dispatch_git_reader import dispatch_git_readers
+        read, blob, requests = self.readers([])
+        for repo, suffix in ((FLEET[1], "/git/ref/heads/main"),
+                             (FLEET[0], "/git/ref/heads/other"),
+                             (FLEET[0], "/git/trees/"+"a"*40+"?recursive=1"),
+                             (FLEET[0], "https://example.org")):
+            with self.assertRaises(ValueError):
+                read(repo, suffix)
+        with self.assertRaises(ValueError):
+            blob(FLEET[0], "bad")
+        for token in ("", None, "a b"):
+            with self.assertRaises(ValueError):
+                dispatch_git_readers(token)
+        self.assertEqual(requests, [])
+
+
 if __name__ == "__main__":
     unittest.main()
