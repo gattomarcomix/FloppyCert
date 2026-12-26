@@ -391,6 +391,28 @@ def local_remote_adapters(repo, token, *, checkout_verified=False):
     return read_current, writer
 
 
+def run_local_alignment(checkout_repository, policy, expected_blob, token, *,
+                        checkout_verified=False, authority_verified=False):
+    """Bounded operational entry point; no dispatch or cross-node writes.
+
+    Both attestations must originate from the trusted caller, not user input.
+    """
+    from fc_federated_identity import resolve_worker
+    if checkout_verified is not True or authority_verified is not True:
+        raise ValueError("ALIGNMENT_ATTESTATION_REQUIRED")
+    worker = resolve_worker(checkout_repository)
+    if worker is None:
+        raise ValueError("ALIGNMENT_INVALID_CHECKOUT")
+    repo = worker.split("/", 1)[-1]
+    if repo not in REPOS:
+        raise ValueError("ALIGNMENT_INVALID_CHECKOUT")
+    reader, writer = local_remote_adapters(repo, token, checkout_verified=True)
+    snapshots = {node: inventory(node, token) for node in REPOS}
+    inventories = {node: snapshot[1] for node, snapshot in snapshots.items()}
+    return reconcile_local_manifest(repo, policy, inventories, expected_blob,
+        token, reader, writer, authority_verified=True)
+
+
 def main():
     policy = json.loads(POLICY.read_text(encoding="utf-8"))
     token = os.environ.get("GITHUB_TOKEN", "")
