@@ -11,6 +11,12 @@
       "repo": "gattomarcomix/FloppyCert",
       "quarantined_at": "2026-12-26T16:38:06.245656+00:00",
       "id": "IHR-PLAN001A-20261223-1707-1770"
+    },
+    {
+      "path": "outbox/LINE-4/IHR-PLAN001A-D05BE-1770-ACK.json",
+      "repo": "gattomarcomix/FloppyCert",
+      "quarantined_at": "2026-12-26T18:25:58.860707+00:00",
+      "id": "IHR-PLAN001A-20261223-D05BE-1770"
     }
   ],
   "purged": []
