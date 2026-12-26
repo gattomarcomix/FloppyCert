@@ -26,3 +26,35 @@ def observe_authenticated_loads(env, *, clock):
     except Exception:
         # Never include transport errors or credential material in diagnostics.
         return ("HOLD_FLEET_ACCESS_UNVERIFIED", None)
+
+
+def shadow_turn(env, *, clock, enabled=False):
+    """Build a turn-local diagnostic callback; at most one fleet observation.
+
+    Lease identity and eligible workers must be independently authenticated
+    by the caller. A stale snapshot is never refreshed within this turn.
+    """
+    from fc_federated_poller import shadow_dispatch_comparison
+    observed = None
+
+    def compare(work, *, static_worker, lease, eligible_workers,
+                authority_verified=False):
+        nonlocal observed
+        if enabled is not True:
+            return None
+        if authority_verified is not True:
+            return dict(mode="SHADOW", status="HOLD_AUTHORITY",
+                        proposed_worker=None, dispatch_authorized=False)
+        if lease is None:
+            if observed is None:
+                observed = observe_authenticated_loads(env, clock=clock)
+            status, snapshot = observed
+            if status != "OBSERVED":
+                return dict(mode="SHADOW", status=status,
+                            proposed_worker=None, dispatch_authorized=False)
+        else:
+            snapshot = None
+        return shadow_dispatch_comparison(work, static_worker=static_worker,
+            lease=lease, snapshot=snapshot, eligible_workers=eligible_workers,
+            clock=clock, enabled=True, authority_verified=True)
+    return compare
