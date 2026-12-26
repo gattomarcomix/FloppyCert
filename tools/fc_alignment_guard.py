@@ -204,6 +204,43 @@ def audit(policy, inventories):
     return issues
 
 
+def read_approved_manifest(expected_blob, sources, token, *, authority_verified=False,
+                           fetch=None):
+    """Acquire an independently authorized immutable approval manifest.
+
+    The expected identity must come from trusted authority evidence, never
+    from replica consensus or an unverified current manifest.
+    """
+    import re
+    if authority_verified is not True:
+        raise ValueError("ALIGNMENT_APPROVAL_REQUIRED")
+    raw = acquire_approved_blob("config/alignment_approvals.json",
+                                expected_blob, sources, token, fetch)
+
+    def unique_pairs(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("ALIGNMENT_DUPLICATE_APPROVAL")
+            result[key] = value
+        return result
+
+    manifest = json.loads(raw, object_pairs_hook=unique_pairs)
+    if (type(manifest) is not dict or set(manifest) != {"schema_version", "blobs"}
+            or type(manifest["schema_version"]) is not int
+            or manifest["schema_version"] != 1
+            or type(manifest["blobs"]) is not dict):
+        raise ValueError("ALIGNMENT_INVALID_APPROVAL")
+    for path, blob in manifest["blobs"].items():
+        if (not path.startswith(("tools/", "config/", "docs/"))
+                or any(p in ("", ".", "..") for p in path.split("/"))
+                or any(ord(ch) < 32 or ord(ch) == 127 or ch == chr(92) for ch in path)
+                or type(blob) is not str or not re.fullmatch(r"[0-9a-f]{40}", blob)
+                or blob == "0"*40):
+            raise ValueError("ALIGNMENT_INVALID_APPROVAL")
+    return dict(manifest["blobs"])
+
+
 def reconcile_audited(policy, inventories, approved_blobs, token,
                       read_current, writer, fetch=None, *, approval_verified=False):
     """Repair classified common drift only, with independent approval.
