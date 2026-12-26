@@ -82,3 +82,40 @@ def transfer_fence(repository, branch, fence_path, object_id, expected_head,
     return remote_file_transaction(repository, branch, fence_path,
                                    expected_head, oid, candidate,
                                    message, read, execute)
+
+
+def reconcile_exclusive(contract, previous, candidate, previous_raw,
+                        candidate_raw, previous_blob, candidate_blob, *,
+                        repository, branch, fence_path, object_path,
+                        authenticated_writer, presented, expected_head,
+                        message, read, read_blob, execute,
+                        authority_verified=False, freshness_verified=False):
+    """Classify verified bytes and route advances only through fenced CAS.
+
+    The trusted caller binds policy, generations, blob identities and paths
+    to the same object and expected head. No standalone ADVANCE is returned.
+    """
+    from fc_object_contract import validate_object_contract
+    from fc_sync_decision import decide_exclusive
+    try:
+        policy = validate_object_contract(contract)
+        if policy["strategy"] != "EXCLUSIVE":
+            return ("HOLD", None)
+        if not isinstance(previous_raw, bytes) or not isinstance(candidate_raw, bytes):
+            return ("HOLD", None)
+        if (git_blob_sha(previous_raw) != previous_blob
+                or git_blob_sha(candidate_raw) != candidate_blob):
+            return ("HOLD", None)
+        decision = decide_exclusive(
+            policy, previous, candidate, previous_raw == candidate_raw,
+            authority_verified=authority_verified, identity_verified=True,
+            freshness_verified=freshness_verified,
+            exclusive_writer_verified=True)
+        if decision != "ADVANCE":
+            return (decision, None)
+        return fenced_publish(
+            repository, branch, fence_path, object_path, policy["object_id"],
+            authenticated_writer, presented, expected_head, previous_blob,
+            candidate_raw, message, read, read_blob, execute)
+    except (ValueError, TypeError, OSError, RuntimeError, KeyError):
+        return ("HOLD", None)
