@@ -1340,5 +1340,63 @@ class DispatchAttestationEmissionTests(unittest.TestCase):
             self.invoke(failure=True)
 
 
+
+class DispatchLogEvidenceTests(unittest.TestCase):
+    setUp = WorkLeaseTests.setUp
+
+    def prepare(self):
+        import json
+        work, lease, evidence = DispatchAttestationTests.prepare(self)
+        raw = ("FCE_ATTESTATION_V1 "+json.dumps(evidence, sort_keys=True,
+               separators=(",", ":"))+"\n").encode("utf-8")
+        return work, lease, evidence, raw
+
+    def test_extract_timestamp_and_plain(self):
+        from fc_dispatch_log_evidence import extract_attestation
+        _, _, evidence, raw = self.prepare()
+        for prefix in (b"", b"2026-12-26T12:00:00Z ",
+                       b"2026-12-26T12:00:00.1234567Z "):
+            self.assertEqual(extract_attestation(b"other\n"+prefix+raw), evidence)
+
+    def test_reject_malformed_logs(self):
+        from fc_dispatch_log_evidence import extract_attestation, MAX_LOG
+        _, _, _, raw = self.prepare()
+        for bad in (b"", raw+raw, b"\xff", b"x"*(MAX_LOG+1),
+                    b"FCE_ATTESTATION_V1 []\n",
+                    b'FCE_ATTESTATION_V1 {"a":1,"a":2}\n',
+                    b'FCE_ATTESTATION_V1 {"a":NaN}\n',
+                    b'FCE_ATTESTATION_V1 {"a": 1}\n',
+                    b'FCE_ATTESTATION_V1 {\n', b"prefix "+raw):
+            with self.subTest(length=len(bad)), self.assertRaises(ValueError):
+                extract_attestation(bad)
+
+    def test_authenticated_job_and_log_contract(self):
+        from unittest.mock import Mock
+        from fc_dispatch_log_evidence import read_preflight_evidence
+        work, lease, evidence, raw = self.prepare()
+        jobs = Mock(return_value=[dict(id=7, run_id=42, run_attempt=1,
+            name="private-pilot", steps=[dict(name="Validate federated dispatch identity",
+            status="completed", conclusion="success")])])
+        log = Mock(return_value=raw)
+        args = dict(run_id=42, authorized_workflow_sha="c"*40,
+                    read_jobs=jobs, read_log=log, authority_verified=True)
+        self.assertEqual(read_preflight_evidence(work, lease, **args), evidence)
+        log.assert_called_once_with(lease["worker"], 42, 7, 1)
+        log.reset_mock()
+        with self.assertRaises(ValueError):
+            read_preflight_evidence(work, lease, **dict(args, authority_verified=False))
+        log.assert_not_called()
+        for altered in (raw.replace(b'"run_id":42', b'"run_id":43'),
+                        raw.replace(b'"workflow_sha":"'+b'c'*40, b'"workflow_sha":"'+b'd'*40)):
+            log.return_value = altered
+            with self.assertRaises(ValueError):
+                read_preflight_evidence(work, lease, **args)
+        log.reset_mock()
+        jobs.return_value[0]["steps"][0]["conclusion"] = "failure"
+        with self.assertRaises(ValueError):
+            read_preflight_evidence(work, lease, **args)
+        log.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
