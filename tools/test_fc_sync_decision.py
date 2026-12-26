@@ -1,6 +1,6 @@
 """Unit tests for pure authoritative reconciliation."""
 import unittest
-from fc_sync_decision import decide_authoritative, decide_mergeable, decide_append_only, decide_exclusive
+from fc_sync_decision import decide_authoritative, decide_mergeable, decide_append_only, decide_exclusive, decide_sync
 
 
 class AuthoritativeTests(unittest.TestCase):
@@ -219,6 +219,59 @@ class ExclusiveTests(unittest.TestCase):
         self.policy["schema_version"] = True
         with self.assertRaises(ValueError):
             self.decide(2, 3, False, exclusive_writer_verified=True)
+
+
+class DispatchTests(unittest.TestCase):
+    def test_equivalence_and_evidence_isolation(self):
+        common = dict(authority_verified=True, identity_verified=True,
+                      freshness_verified=True)
+        for strategy, direct in (
+                ("AUTHORITATIVE", decide_authoritative),
+                ("MERGEABLE", decide_mergeable),
+                ("APPEND_ONLY", decide_append_only),
+                ("EXCLUSIVE", decide_exclusive)):
+            policy = dict(schema_version=1, object_id="test.object",
+                          strategy=strategy, authority="test.authority",
+                          visibility="PRIVATE", freshness_seconds=60)
+            for candidate in (1, 2, 3):
+                for same in (True, False):
+                    for prefix in (None, True, False):
+                        for owner in (False, True):
+                            specific = {}
+                            if strategy == "APPEND_ONLY":
+                                specific["prefix_preserved"] = prefix
+                            if strategy == "EXCLUSIVE":
+                                specific["exclusive_writer_verified"] = owner
+                            with self.subTest(strategy=strategy, candidate=candidate,
+                                              same=same, prefix=prefix, owner=owner):
+                                self.assertEqual(
+                                    decide_sync(policy, 2, candidate, same,
+                                                prefix_preserved=prefix,
+                                                exclusive_writer_verified=owner,
+                                                **common),
+                                    direct(policy, 2, candidate, same,
+                                           **dict(common, **specific)))
+
+    def test_common_evidence_cannot_be_substituted(self):
+        for strategy in ("AUTHORITATIVE", "MERGEABLE", "APPEND_ONLY", "EXCLUSIVE"):
+            policy = dict(schema_version=1, object_id="test.object",
+                          strategy=strategy, authority="test.authority",
+                          visibility="PRIVATE", freshness_seconds=60)
+            for field in ("authority_verified", "identity_verified", "freshness_verified"):
+                flags = dict(authority_verified=True, identity_verified=True,
+                             freshness_verified=True)
+                flags[field] = False
+                self.assertEqual(decide_sync(policy, 2, 3, False,
+                                             prefix_preserved=True,
+                                             exclusive_writer_verified=True,
+                                             **flags), "HOLD")
+
+    def test_invalid_strategy(self):
+        policy = dict(schema_version=1, object_id="test.object",
+                      strategy="UNKNOWN", authority="test.authority",
+                      visibility="PRIVATE", freshness_seconds=60)
+        with self.assertRaises(ValueError):
+            decide_sync(policy, 2, 3, False)
 
 
 if __name__ == "__main__":
