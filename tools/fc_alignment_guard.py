@@ -416,6 +416,30 @@ def verify_scheduled_checkout(environ, git_read):
     return repository, head
 
 
+def bootstrap_manifest_generation(authority, expected_head, policy, approved,
+                                  read, execute, *, authority_verified=False):
+    """Explicit initial publication; both paths must be absent at pinned HEAD."""
+    from fc_federated_identity import HUB
+    from fc_generation_record import validate_generation_record
+    from fc_remote_cas import remote_files_transaction
+    if authority_verified is not True or authority != HUB:
+        raise ValueError("ALIGNMENT_AUTHORITY_REQUIRED")
+    if type(approved) is not dict or not approved:
+        raise ValueError("ALIGNMENT_INVALID_BOOTSTRAP")
+    raw = build_approved_manifest(policy, {}, approved, authority_verified=True)
+    path = "config/alignment_approvals.json"
+    generation_path = "config/alignment_approvals_generation.json"
+    record = validate_generation_record({"schema_version": 1,
+        "object_id": "alignment-approvals", "generation": 0,
+        "blob": git_blob_sha(raw)}, "alignment-approvals")
+    generation_raw = (json.dumps(record, sort_keys=True,
+                      separators=(",", ":")) + "\n").encode("utf-8")
+    return remote_files_transaction(authority, "main", expected_head,
+        {path: None, generation_path: None},
+        {path: raw, generation_path: generation_raw},
+        "Alignment: bootstrap approved manifest generation", read, execute)
+
+
 def publish_manifest_generation(authority, expected_head, policy, previous,
                                 changes, read, read_blob, execute, *,
                                 authority_verified=False):
