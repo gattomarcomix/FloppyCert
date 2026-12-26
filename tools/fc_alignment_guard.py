@@ -391,6 +391,31 @@ def local_remote_adapters(repo, token, *, checkout_verified=False):
     return read_current, writer
 
 
+def verify_scheduled_checkout(environ, git_read):
+    """Bind scheduled Actions context to the actual local Git checkout.
+
+    git_read is a trusted local subprocess adapter. Environment values alone
+    are not credentials; this is only valid inside the trusted workflow.
+    """
+    import re
+    from fc_federated_identity import resolve_worker
+    repository = resolve_worker(environ.get("GITHUB_REPOSITORY"))
+    if (repository is None or environ.get("GITHUB_ACTIONS") != "true"
+            or environ.get("GITHUB_EVENT_NAME") != "schedule"
+            or environ.get("GITHUB_REF") != "refs/heads/main"):
+        raise ValueError("ALIGNMENT_INVALID_CHECKOUT")
+    head = environ.get("GITHUB_SHA")
+    if not isinstance(head, str) or not re.fullmatch(r"[0-9a-f]{40}", head):
+        raise ValueError("ALIGNMENT_INVALID_CHECKOUT")
+    if (git_read("rev-parse", "HEAD") != head
+            or git_read("remote", "get-url", "origin") not in
+                ("https://github.com/" + repository,
+                 "https://github.com/" + repository + ".git")
+            or git_read("status", "--porcelain", "--untracked-files=all") != ""):
+        raise ValueError("ALIGNMENT_INVALID_CHECKOUT")
+    return repository, head
+
+
 def run_local_alignment(checkout_repository, policy, expected_blob, token, *,
                         checkout_verified=False, authority_verified=False):
     """Bounded operational entry point; no dispatch or cross-node writes.
