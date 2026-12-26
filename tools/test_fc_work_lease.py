@@ -1856,5 +1856,46 @@ class ShadowComparisonTests(unittest.TestCase):
                     clock.assert_not_called()
 
 
+
+class ShadowAccessTests(unittest.TestCase):
+    def test_dedicated_credentials(self):
+        from unittest.mock import Mock, patch
+        from fc_shadow_access import observe_authenticated_loads, TOKEN_ENV
+        for env in ({}, {TOKEN_ENV:""}, {TOKEN_ENV:"bad token"},
+                    {TOKEN_ENV:True}, {TOKEN_ENV:"bad\n"},
+                    *({TOKEN_ENV:"same", name:"same"} for name in
+                      ("GITHUB_TOKEN", "FLOPPYC_REPO_TOKEN", "FCE_HUB_READ_TOKEN"))):
+            with self.subTest(env=env), patch("fc_shadow_access.workflow_page_reader") as factory:
+                clock = Mock()
+                result = observe_authenticated_loads(env, clock=clock)
+                self.assertEqual(result, ("HOLD_FLEET_CREDENTIAL_REUSE" if "same" in env.values()
+                                         else "HOLD_FLEET_CREDENTIAL", None))
+                factory.assert_not_called()
+                clock.assert_not_called()
+
+    def test_full_fleet_access(self):
+        from unittest.mock import Mock, patch
+        from fc_shadow_access import observe_authenticated_loads, TOKEN_ENV
+        from fc_dispatch_evidence import WORKFLOWS
+        for mode in ("ok", "denied", "partial", "stale"):
+            with self.subTest(mode=mode):
+                def page(worker, workflow, cursor):
+                    if mode == "denied" or (mode == "partial" and worker == FLEET[-1]):
+                        raise RuntimeError("secret transport detail")
+                    return [dict(id=list(WORKFLOWS.values()).index(workflow)+1,
+                                 repository=dict(full_name=worker), status="queued")], None
+                reader = Mock(side_effect=page)
+                clock = Mock(side_effect=[100, 110, 221 if mode == "stale" else 120])
+                with patch("fc_shadow_access.workflow_page_reader", return_value=reader) as factory:
+                    result = observe_authenticated_loads({TOKEN_ENV:"dedicated"}, clock=clock)
+                factory.assert_called_once_with("dedicated")
+                if mode == "ok":
+                    self.assertEqual(result, ("OBSERVED", dict(observed_from=100,
+                        observed_until=110, loads=dict.fromkeys(FLEET, 3))))
+                    self.assertEqual(reader.call_count, 24)
+                else:
+                    self.assertEqual(result, ("HOLD_FLEET_ACCESS_UNVERIFIED", None))
+
+
 if __name__ == "__main__":
     unittest.main()
