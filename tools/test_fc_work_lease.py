@@ -1933,5 +1933,73 @@ class ShadowTurnTests(unittest.TestCase):
                         clock.assert_not_called()
 
 
+
+class ActiveTransportTests(unittest.TestCase):
+    def test_filtered_transport(self):
+        import io
+        import json
+        from email.message import Message
+        from urllib.parse import urlsplit, parse_qs
+        from unittest.mock import Mock, patch
+        from fc_dispatch_transport import active_workflow_page_reader
+        from fc_dispatch_evidence import WORKFLOWS
+        from fc_federated_load import ACTIVE
+        workflow = next(iter(WORKFLOWS.values()))
+        for mode in ("ok", "cap", "short", "wrong_status", "drift", "link", "duplicate_json"):
+            with self.subTest(mode=mode):
+                calls = []
+                class Response(io.BytesIO):
+                    status = 200
+                    def geturl(self):
+                        return self.url
+                def open_request(request, timeout):
+                    self.assertEqual(request.get_method(), "GET")
+                    self.assertEqual(timeout, 10)
+                    query = parse_qs(urlsplit(request.full_url).query)
+                    status = query["status"][0]
+                    page = int(query["page"][0])
+                    calls.append((status, page))
+                    total = 101 if status == sorted(ACTIVE)[0] else 0
+                    if mode == "cap":
+                        total = 1000
+                    if mode == "drift" and page == 2:
+                        total = 102
+                    rows = [dict(id=i+1+(page-1)*100, status=status,
+                                 repository=dict(full_name=FLEET[0]))
+                            for i in range(min(100,max(0,total-(page-1)*100)))]
+                    if mode == "short":
+                        rows = []
+                    if mode == "wrong_status" and rows:
+                        rows[0]["status"] = "completed"
+                    raw = json.dumps(dict(total_count=total, workflow_runs=rows)).encode()
+                    if mode == "duplicate_json":
+                        raw = b'{"total_count":0,"total_count":0,"workflow_runs":[]}'
+                    response = Response(raw)
+                    response.url = request.full_url
+                    response.headers = Message()
+                    if page*100<total and mode != "link":
+                        response.headers["Link"] = '<https://api.github.com/ignored>; rel="next"'
+                    return response
+                opener = Mock()
+                opener.open.side_effect = open_request
+                with patch("fc_dispatch_transport.urllib.request.build_opener", return_value=opener):
+                    reader = active_workflow_page_reader("dedicated")
+                    def scan():
+                        cursor = None
+                        result = []
+                        while True:
+                            rows, cursor = reader(FLEET[0], workflow, cursor)
+                            result.extend(rows)
+                            if cursor is None:
+                                return result
+                    if mode == "ok":
+                        self.assertEqual(len(scan()), 101)
+                        self.assertEqual(calls, [(sorted(ACTIVE)[0],1),
+                            (sorted(ACTIVE)[0],2)]+[(s,1) for s in sorted(ACTIVE)[1:]])
+                    else:
+                        with self.assertRaises((ValueError, RuntimeError)):
+                            scan()
+
+
 if __name__ == "__main__":
     unittest.main()
