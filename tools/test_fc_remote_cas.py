@@ -294,5 +294,51 @@ class MultifileTransactionTests(unittest.TestCase):
         execute.assert_not_called()
 
 
+class MultifileAuditTests(unittest.TestCase):
+    def test_exact_head_and_encoding_matrix(self):
+        from unittest.mock import patch
+        from fc_remote_cas import remote_files_transaction
+        from fc_blob_identity import git_blob_sha
+        a,b,c = "a"*40,"b"*40,"c"*40
+        additions = {"data":b"new","generation":b"43"}
+        previous = {"data":"1"*40,"generation":"2"*40}
+        desired = {p:git_blob_sha(raw) for p,raw in additions.items()}
+        old = [(a,previous[p]) for p in sorted(previous)]
+        success = {"data":{"createCommitOnBranch":{"commit":{"oid":b}}}}
+        cases = [
+            ("exact",previous,old+[(b,desired[p]) for p in sorted(desired)],("COMMITTED",b),1),
+            ("other head",previous,old+[(c,desired[p]) for p in sorted(desired)],("CONTENT_CONVERGED",None),1),
+            ("unchanged head",previous,old+[(a,desired[p]) for p in sorted(desired)],("HOLD_INCONSISTENT_OBSERVATION",b),1),
+            ("drift",previous,old+[(c,previous[p]) for p in sorted(previous)],("HOLD_POSTFLIGHT_DRIFT",b),1),
+            ("aligned",desired,[(a,desired[p]) for p in sorted(desired)],("ALREADY_ALIGNED",None),0),
+            ("stale",previous,[(c,previous[p]) for p in sorted(previous)],("HOLD_PRECONDITION",None),0),
+            ("unverified",previous,[OSError()],("HOLD_PREFLIGHT_UNVERIFIED",None),0),
+        ]
+        for name,pre,observations,expected,calls in cases:
+            with self.subTest(name=name):
+                execute = Mock(return_value=success)
+                with patch("fc_remote_cas.observe_remote_file",side_effect=observations) as observe:
+                    with patch("fc_remote_cas.base64.b64encode",wraps=base64.b64encode) as encode:
+                        result = remote_files_transaction("gattomarcomix/FloppyCert","main",a,pre,additions,"audit",Mock(),execute)
+                        self.assertEqual(encode.call_count,calls*len(additions))
+                        self.assertEqual([x.args[0] for x in encode.call_args_list],
+                                         [additions[p] for p in sorted(additions)] if calls else [])
+                self.assertEqual(result,expected)
+                self.assertEqual(execute.call_count,calls)
+                self.assertEqual(observe.call_count,len(observations))
+
+    def test_invalid_before_encoding_or_io(self):
+        from unittest.mock import patch
+        from fc_remote_cas import remote_files_transaction
+        read,execute = Mock(),Mock()
+        with patch("fc_remote_cas.base64.b64encode",wraps=base64.b64encode) as encode:
+            with self.assertRaises(ValueError):
+                remote_files_transaction("gattomarcomix/FloppyCert","main","a"*40,
+                    {"a":None,"a/b":None},{"a":b"x","a/b":b"y"},"audit",read,execute)
+            encode.assert_not_called()
+        read.assert_not_called()
+        execute.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
