@@ -76,3 +76,43 @@ def correlate_runs(work, lease, *, read_page, authority_verified=False):
     return dict(schema_version=1, work_id=current["work_id"],
                 worker=current["worker"], epoch=current["epoch"],
                 attempt=current["attempt"], run_id=row["id"], status=status)
+
+
+def correlate_stable_runs(work, lease, *, read_page, authority_verified=False):
+    """Require two complete scans with identical ordered identity observations.
+
+    This detects observable pagination drift, not an atomic GitHub snapshot.
+    Status may advance between scans; the second observation is returned.
+    No missing result authorizes dispatch.
+    """
+    if authority_verified is not True:
+        raise ValueError("DISPATCH_SCAN_AUTHORITY")
+
+    def scan():
+        observations = []
+        def observe(worker, workflow, cursor):
+            rows, following = read_page(worker, workflow, cursor)
+            if type(rows) is not list:
+                raise ValueError("DISPATCH_SCAN_PAGE")
+            for row in rows:
+                if type(row) is not dict:
+                    raise ValueError("DISPATCH_SCAN_ROW")
+                repository = row.get("repository")
+                observations.append((row.get("id"), row.get("display_title"),
+                    repository.get("full_name") if type(repository) is dict else None,
+                    row.get("event"), row.get("head_branch"), row.get("run_attempt")))
+            return rows, following
+        result = correlate_runs(work, lease, read_page=observe,
+                                authority_verified=True)
+        return observations, result
+
+    first, earlier = scan()
+    second, latest = scan()
+    if first != second or (earlier is None) != (latest is None):
+        raise ValueError("DISPATCH_SCAN_UNSTABLE")
+    if earlier is not None:
+        if earlier["run_id"] != latest["run_id"]:
+            raise ValueError("DISPATCH_SCAN_UNSTABLE")
+        if earlier["status"] == "completed" and latest["status"] != "completed":
+            raise ValueError("DISPATCH_SCAN_STATUS_REGRESSION")
+    return latest
