@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
     paths:
+      - tools/fc_federated_identity.py
+      - tools/test_fc_federated_identity.py
+      - tools/fc_registry.py
       - tools/fc_fenced_publication.py
       - tools/test_fc_fenced_publication.py
       - tools/fc_writer_fence.py
@@ -58,6 +61,8 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - run: python3 tools/test_fc_federated_identity.py -v
+      - run: python3 -O tools/test_fc_federated_identity.py
       - run: python3 tools/test_fc_fenced_publication.py -v
       - run: python3 -O tools/test_fc_fenced_publication.py
       - run: python3 tools/test_fc_writer_fence.py -v
