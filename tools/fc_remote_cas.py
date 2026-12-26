@@ -199,11 +199,8 @@ def remote_file_transaction(repository, branch, path, expected_head,
                                       observed_head, observed_blob), None)
 
 
-def commit_files_cas(repository, branch, head, additions, message, execute):
-    """Submit one atomic conditional commit of multiple files; no retry.
-
-    Caller must authorize every path and verify all preimages at head.
-    """
+def _validate_files_cas(repository, branch, head, additions, message):
+    """Validate a multifile request without encoding or transport."""
     if not isinstance(repository, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*", repository):
         raise ValueError("REMOTE_CAS_INVALID_REPOSITORY")
     if branch != "main" or type(head) is not str or not SHA.fullmatch(head):
@@ -223,6 +220,14 @@ def commit_files_cas(repository, branch, head, additions, message, execute):
         for right in paths[i+1:]:
             if left.startswith(right+"/") or right.startswith(left+"/"):
                 raise ValueError("REMOTE_CAS_OVERLAPPING_PATHS")
+
+
+def commit_files_cas(repository, branch, head, additions, message, execute):
+    """Submit one atomic conditional commit of multiple files; no retry.
+
+    Caller must authorize every path and verify all preimages at head.
+    """
+    _validate_files_cas(repository, branch, head, additions, message)
     query = """mutation($input: CreateCommitOnBranchInput!) {
       createCommitOnBranch(input: $input) { commit { oid } }
     }"""
@@ -244,9 +249,8 @@ def remote_files_transaction(repository, branch, expected_head, previous,
     if type(previous) is not dict or type(additions) is not dict or set(previous) != set(additions):
         raise ValueError("REMOTE_CAS_INVALID_PREIMAGES")
     previous, additions = dict(previous), dict(additions)
-    # Validate the entire request without invoking remote transport.
-    commit_files_cas(repository, branch, expected_head, additions, message,
-                     lambda query, variables: {})
+    # Validate without encoding payloads or invoking remote transport.
+    _validate_files_cas(repository, branch, expected_head, additions, message)
     for oid in previous.values():
         if oid is not None and (type(oid) is not str or not SHA.fullmatch(oid)):
             raise ValueError("REMOTE_CAS_INVALID_PREIMAGES")
