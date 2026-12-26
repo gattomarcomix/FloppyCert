@@ -29,7 +29,7 @@ jobs:
           PYTHONDONTWRITEBYTECODE: "1"
         run: python3 tools/fc_alignment_guard.py --scheduled
       - name: Validate alignment bootstrap without writes
-        if: github.event_name == 'schedule' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'schedule' && github.ref == 'refs/heads/main' && github.event.repository.private == true && github.repository == 'gattomarcomix/FloppyCert'
         env:
           FC_ALIGNMENT_BOOTSTRAP_VALIDATE: "false"
           PYTHONDONTWRITEBYTECODE: "1"
