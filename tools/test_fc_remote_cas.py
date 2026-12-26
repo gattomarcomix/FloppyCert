@@ -186,5 +186,55 @@ class TransactionTests(unittest.TestCase):
                     self.assertEqual(execute.call_args.args[1]["input"]["expectedHeadOid"],a)
 
 
+class MultifileCASTests(unittest.TestCase):
+    def invoke(self, execute, **overrides):
+        from fc_remote_cas import commit_files_cas
+        args = dict(repository="gattomarcomix/FloppyCert", branch="main",
+                    head="a"*40, additions={"state/gen.json": b"42",
+                    "data/object": b"\x00\xff"}, message="atomic", execute=execute)
+        args.update(overrides)
+        return commit_files_cas(**args)
+
+    def test_exact_request(self):
+        execute = Mock(return_value={"data":{"createCommitOnBranch":{"commit":{"oid":"b"*40}}}})
+        self.assertEqual(self.invoke(execute), ("COMMITTED", "b"*40))
+        execute.assert_called_once()
+        request = execute.call_args.args[1]["input"]
+        self.assertEqual(request["expectedHeadOid"], "a"*40)
+        self.assertEqual(request["branch"], dict(repositoryNameWithOwner="gattomarcomix/FloppyCert", branchName="main"))
+        self.assertEqual(request["fileChanges"], {"additions":[
+            {"path":"data/object","contents":base64.b64encode(b"\x00\xff").decode()},
+            {"path":"state/gen.json","contents":base64.b64encode(b"42").decode()}]})
+
+    def test_invalid_no_io(self):
+        cases = [dict(repository="bad"), dict(branch="dev"), dict(head="a"*39),
+                 dict(message=" "), dict(additions=None), dict(additions={}),
+                 dict(additions={"a":b"x"}), dict(additions={"a":b"x","a/b":b"y"}),
+                 dict(additions={"a":b"x","b":"text"})]
+        for path in ("", "/a", "a//b", "a/../b", "a/./b", "a/", "a\\b", "a\x00b", "a\x7fb", 1):
+            cases.append(dict(additions={"valid":b"x",path:b"y"}))
+        for overrides in cases:
+            with self.subTest(overrides=overrides):
+                execute = Mock()
+                with self.assertRaises(ValueError):
+                    self.invoke(execute, **overrides)
+                execute.assert_not_called()
+
+    def test_outcomes_no_retry(self):
+        for response, expected in (
+                ({"errors":[{"type":"STALE_DATA","path":["createCommitOnBranch"]}]}, "CONFLICT"),
+                ({"errors":[{"type":"FORBIDDEN"}]}, "UNKNOWN"),
+                ({}, "UNKNOWN"), (None, "UNKNOWN"),
+                ({"data":{"createCommitOnBranch":{"commit":{"oid":"bad"}}}}, "UNKNOWN")):
+            execute = Mock(return_value=response)
+            self.assertEqual(self.invoke(execute), (expected, None))
+            execute.assert_called_once()
+        for error in (OSError("lost"), RuntimeError("unknown")):
+            execute = Mock(side_effect=error)
+            with self.assertRaises(type(error)):
+                self.invoke(execute)
+            execute.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
