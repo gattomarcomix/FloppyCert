@@ -237,7 +237,7 @@ def commit_files_cas(repository, branch, head, additions, message, execute):
         "message": {"headline": message},
         "fileChanges": {"additions": [
             {"path": path, "contents": base64.b64encode(additions[path]).decode("ascii")}
-            for path in sorted(paths)]}
+            for path in sorted(additions)]}
     }}
     return classify_commit_response(execute(query, variables))
 
