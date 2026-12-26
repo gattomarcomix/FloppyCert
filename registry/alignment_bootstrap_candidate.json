@@ -2,9 +2,9 @@
   "schema_version": 1,
   "approval_verified": false,
   "heads": {
-    "FloppyCert": "09b27d8d9bebfcc4433a32854da003694b72ff6e",
-    "FloppyCert-A": "2708715936aba7fe1b445f75134221fb7112270a",
-    "FloppyCert-B": "b50f5f51fb36c039bb68c84a236e9ff7755e51bf",
+    "FloppyCert": "9712ca3132a201621ad7aefa1cb6c1338f4db1ac",
+    "FloppyCert-A": "35fd1b9988662a6b0664efea0085f256dd3f2ebd",
+    "FloppyCert-B": "d60b505973cabf9e12151a24df14d893e908b73f",
     "FloppyCert-C": "22ac4f1b1315b49f252e386b0c7478de94583dc4"
   },
   "policy_blob": "e1934e76def1bab2afa72680b74906fea84a571a",
@@ -106,7 +106,7 @@
       "FloppyCert-C": "1745d8f1ebb363ffc3b2ff8a6efee9e500fe08b8"
     },
     "tools/fc_alignment_guard.py": {
-      "FloppyCert": "b06e58ca559459c3d21f1fc2ea07ed586d5419a5",
+      "FloppyCert": "b1ab398caaef1815bdfbf6e463f61c102a74898d",
       "FloppyCert-A": "79e1e2269026451092970f727d82957368df937c",
       "FloppyCert-B": "79e1e2269026451092970f727d82957368df937c",
       "FloppyCert-C": "79e1e2269026451092970f727d82957368df937c"
@@ -226,7 +226,7 @@
       "FloppyCert-C": null
     },
     "tools/test_fc_alignment_guard.py": {
-      "FloppyCert": "06d6bfa6efea09e0125805a04a1afe6c60fa8ef0",
+      "FloppyCert": "3684f98f6082ce4e023b0e1f382c9d5b49e3d8ae",
       "FloppyCert-A": "90f02e81a6dcac9738ffb06df63a0a756ed34e8a",
       "FloppyCert-B": "90f02e81a6dcac9738ffb06df63a0a756ed34e8a",
       "FloppyCert-C": "90f02e81a6dcac9738ffb06df63a0a756ed34e8a"
@@ -261,7 +261,7 @@
     },
     "tools/fc_alignment_guard.py": {
       "source": "FloppyCert",
-      "blob": "b06e58ca559459c3d21f1fc2ea07ed586d5419a5"
+      "blob": "b1ab398caaef1815bdfbf6e463f61c102a74898d"
     },
     "tools/fc_dispatch_archive_reader.py": {
       "source": "FloppyCert",
@@ -341,7 +341,7 @@
     },
     "tools/test_fc_alignment_guard.py": {
       "source": "FloppyCert",
-      "blob": "06d6bfa6efea09e0125805a04a1afe6c60fa8ef0"
+      "blob": "3684f98f6082ce4e023b0e1f382c9d5b49e3d8ae"
     },
     "tools/test_fc_work_lease.py": {
       "source": "FloppyCert",
