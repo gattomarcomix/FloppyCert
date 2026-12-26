@@ -355,6 +355,42 @@ def reconcile_local_manifest(repo, policy, inventories, expected_blob, token,
     return results
 
 
+def local_remote_adapters(repo, token, *, checkout_verified=False):
+    """Bind the existing remote CAS transport to one authenticated checkout."""
+    from fc_remote_cas import observe_remote_file, remote_file_transaction, graphql_execute
+    if checkout_verified is not True or repo not in REPOS:
+        raise ValueError("ALIGNMENT_INVALID_CHECKOUT")
+    if not isinstance(token, str) or not token or any(c.isspace() or ord(c) < 33 or ord(c) > 126 for c in token):
+        raise ValueError("ALIGNMENT_INVALID_TOKEN")
+    full = "gattomarcomix/" + repo
+
+    def read(repository, suffix):
+        if repository != full:
+            raise ValueError("ALIGNMENT_NONLOCAL_TARGET")
+        return api(repo, suffix, token)
+
+    def read_current(target, path):
+        if target != repo:
+            raise ValueError("ALIGNMENT_NONLOCAL_TARGET")
+        return observe_remote_file(full, "main", path, read)
+
+    def writer(target, path, head, previous, raw):
+        if target != repo:
+            raise ValueError("ALIGNMENT_NONLOCAL_TARGET")
+        if not path.startswith(("tools/", "config/", "docs/")):
+            raise ValueError("ALIGNMENT_INVALID_PATH")
+        status, _ = remote_file_transaction(full, "main", path, head,
+            previous, raw, "Alignment: reconcile approved " + path, read,
+            lambda query, variables: graphql_execute(token, query, variables))
+        if status in ("COMMITTED", "ALREADY_ALIGNED", "CONTENT_CONVERGED"):
+            return True
+        if status in ("CONFLICT", "HOLD_PRECONDITION"):
+            return False
+        raise RuntimeError("ALIGNMENT_" + status)
+
+    return read_current, writer
+
+
 def main():
     policy = json.loads(POLICY.read_text(encoding="utf-8"))
     token = os.environ.get("GITHUB_TOKEN", "")
