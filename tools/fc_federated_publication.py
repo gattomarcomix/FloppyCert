@@ -29,3 +29,29 @@ def reconcile_federated(contract, binding, previous, candidate,
         expected_head=expected_head, message=message, read=read,
         read_blob=read_blob, execute=execute, authority_verified=True,
         freshness_verified=freshness_verified)
+
+
+def transfer_federated(contract, binding, *, repository, branch, fence_path,
+                       authenticated_worker, expected_head, expected_fence,
+                       new_writer, message, read, read_blob, execute,
+                       policy_verified=False):
+    """Require transfer authority and recipient publication authority.
+
+    Caller must authenticate policy and bind it and fence_path to expected_head.
+    No bootstrap, retry or cross-repository transfer.
+    """
+    from fc_fenced_publication import transfer_fence
+    if repository != HUB or branch != "main":
+        return ("HOLD_AUTHORITY_LOCATION", None)
+    if not authorized_worker(contract, binding, authenticated_worker,
+                             policy_verified=policy_verified,
+                             operation="transfer"):
+        return ("HOLD_TRANSFER_AUTHORITY", None)
+    if not authorized_worker(contract, binding, new_writer,
+                             policy_verified=policy_verified,
+                             operation="publish"):
+        return ("HOLD_RECIPIENT_AUTHORITY", None)
+    return transfer_fence(
+        repository, branch, fence_path, contract["object_id"], expected_head,
+        expected_fence, new_writer, message, read, read_blob, execute,
+        transfer_authorized=True)
