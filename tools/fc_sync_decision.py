@@ -1,0 +1,22 @@
+"""Pure FCE reconciliation decisions; no authorization or execution."""
+from fc_object_contract import validate_object_contract
+from fc_generation import compare_generation
+
+
+def decide_authoritative(contract, previous, candidate, same_content, *,
+                         authority_verified=False, identity_verified=False,
+                         freshness_verified=False):
+    """Decide for authenticated evidence supplied by a trusted caller.
+
+    Verification flags are caller attestations, not credentials.
+    No persistence or network operation is performed.
+    """
+    policy = validate_object_contract(contract)
+    if policy["strategy"] != "AUTHORITATIVE":
+        return "HOLD"
+    if not all(flag is True for flag in (
+            authority_verified, identity_verified, freshness_verified)):
+        return "HOLD"
+    if previous is None or candidate is None or same_content is None:
+        return "HOLD"
+    return compare_generation(previous, candidate, same_content)
