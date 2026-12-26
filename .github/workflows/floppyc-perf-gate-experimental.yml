@@ -15,6 +15,10 @@ on:
         description: 'Optional exact immediate parent SHA; derived from candidate when omitted'
         required: false
         type: string
+      fce_config_digest:
+        description: 'Optional authorized FCE configuration digest'
+        required: false
+        type: string
   push:
     branches: [main]
     paths:
@@ -37,14 +41,19 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-      - name: Validate optional FCE correlation
+      - name: Validate federated dispatch identity
         env:
           FCE_CORRELATION: ${{ inputs.fce_correlation }}
+          FCE_CONFIG_DIGEST: ${{ inputs.fce_config_digest }}
+          FCE_SOURCE_SHA: ${{ inputs.source_sha }}
+          FCE_HUB_READ_TOKEN: ${{ secrets.FCE_HUB_READ_TOKEN }}
+          FCE_PARENT_SHA: ${{ inputs.parent_sha }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -n "$FCE_CORRELATION" ]]; then
-            [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF" == "refs/heads/main" && "$FCE_CORRELATION" =~ ^FCE1:[0-9a-f]{64}:[1-9][0-9]*:[1-9][0-9]*$ ]] || { echo BLOCKED_INVALID_FCE_CORRELATION; exit 1; }
+          if [[ -n "$FCE_CORRELATION" || -n "$FCE_CONFIG_DIGEST" ]]; then
+            [[ -n "$FCE_CORRELATION" && -n "$FCE_CONFIG_DIGEST" && -z "$FCE_PARENT_SHA" ]] || { echo BLOCKED_INVALID_FCE_PERF_INPUTS; exit 1; }
+            python3 tools/fc_dispatch_preflight.py --gate PERF
           fi
       - name: Resolve and validate exact source pair
         env:
