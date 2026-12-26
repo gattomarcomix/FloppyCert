@@ -921,6 +921,15 @@ def scheduled_bootstrap_dry_run(environ, git_read):
     repo, head = verify_scheduled_checkout(environ, git_read)
     if repo != HUB:
         raise ValueError("ALIGNMENT_AUTHORITY_REQUIRED")
+    from pathlib import Path
+    event_path = environ.get("GITHUB_EVENT_PATH", "")
+    if not event_path:
+        return {"status": "HOLD_PRIVATE_BOUNDARY"}
+    event = json.loads(Path(event_path).read_text(encoding="utf-8"))
+    repository = event.get("repository", {})
+    if (repository.get("private") is not True
+            or repository.get("full_name") != HUB):
+        return {"status": "HOLD_PRIVATE_BOUNDARY"}
     token = environ.get("GITHUB_TOKEN", "")
     registry_blob = environ.get("FC_ALIGNMENT_REGISTRY_BLOB", "")
     candidate_blob = environ.get("FC_ALIGNMENT_CANDIDATE_BLOB", "")
