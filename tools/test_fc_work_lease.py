@@ -512,5 +512,63 @@ class LifecyclePersistenceTests(unittest.TestCase):
                 self.assertEqual((repo.calls, repo.writes), (2, 2))
 
 
+
+class DispatchEvidenceTests(unittest.TestCase):
+    setUp = WorkLeaseTests.setUp
+
+    def evidence(self, **overrides):
+        result = dict(schema_version=1, work_id=self.lease["work_id"],
+                      worker=self.lease["worker"], epoch=1, attempt=1,
+                      run_id=42, status="queued")
+        result.update(overrides)
+        return result
+
+    def reconcile(self, lease, evidence, authenticated=True):
+        from fc_work_lease import reconcile_dispatch_evidence
+        return reconcile_dispatch_evidence(self.work, lease, evidence, now=200,
+                                           evidence_authenticated=authenticated)
+
+    def test_bind_and_complete_after_expiry(self):
+        unknown = dict(self.lease, state="DISPATCH_UNKNOWN")
+        for status in ("queued", "in_progress", "completed", "requested", "waiting", "pending"):
+            with self.subTest(status=status):
+                bound = self.reconcile(unknown, self.evidence(status=status))
+                self.assertEqual(bound, dict(unknown, state="RUN_BOUND", run_id=42))
+                terminal = self.reconcile(bound, self.evidence(status="completed"))
+                self.assertEqual(terminal, dict(bound, state="TERMINAL"))
+                self.assertEqual(unknown, dict(self.lease, state="DISPATCH_UNKNOWN"))
+
+    def test_invalid_evidence(self):
+        unknown = dict(self.lease, state="DISPATCH_UNKNOWN")
+        for changes in (dict(schema_version=True), dict(schema_version=2),
+                        dict(work_id="0"*64), dict(worker=FLEET[1]),
+                        dict(epoch=2), dict(epoch=True), dict(attempt=2),
+                        dict(attempt=True), dict(run_id=0), dict(run_id=True),
+                        dict(run_id="42"), dict(status="success"),
+                        dict(status=None), dict(extra=True)):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                self.reconcile(unknown, self.evidence(**changes))
+        for key in self.evidence():
+            evidence = self.evidence()
+            del evidence[key]
+            with self.subTest(missing=key), self.assertRaises(ValueError):
+                self.reconcile(unknown, evidence)
+        for authenticated in (False, None, 1, "true"):
+            with self.subTest(authenticated=authenticated), self.assertRaises(ValueError):
+                self.reconcile(unknown, self.evidence(), authenticated)
+        with self.assertRaises(ValueError):
+            self.reconcile(unknown, None)
+
+    def test_no_invalid_completion_or_rebinding(self):
+        bound = dict(self.lease, state="RUN_BOUND", run_id=42)
+        for evidence in (self.evidence(status="completed", run_id=43),
+                         self.evidence(status="in_progress"), self.evidence()):
+            with self.subTest(evidence=evidence), self.assertRaises(ValueError):
+                self.reconcile(bound, evidence)
+        for lease in (self.lease, dict(bound, state="TERMINAL")):
+            with self.subTest(state=lease["state"]), self.assertRaises(ValueError):
+                self.reconcile(lease, self.evidence(status="completed"))
+
+
 if __name__ == "__main__":
     unittest.main()
