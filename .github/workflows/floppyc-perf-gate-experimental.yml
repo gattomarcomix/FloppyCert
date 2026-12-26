@@ -1,11 +1,15 @@
 name: FloppyC paired PERF gate (canonical nine workloads)
-run-name: 'PERF SHA ${{ inputs.source_sha || github.run_id }}'
+run-name: '${{ inputs.fce_correlation || format(''PERF SHA {0}'', inputs.source_sha || github.run_id) }}'
 on:
   workflow_dispatch:
     inputs:
       source_sha:
         description: 'Full 40-character FloppyC candidate SHA'
         required: true
+        type: string
+      fce_correlation:
+        description: 'Optional FCE lease correlation (reserved for federated dispatch)'
+        required: false
         type: string
       parent_sha:
         description: 'Optional exact immediate parent SHA; derived from candidate when omitted'
@@ -33,6 +37,15 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+      - name: Validate optional FCE correlation
+        env:
+          FCE_CORRELATION: ${{ inputs.fce_correlation }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "$FCE_CORRELATION" ]]; then
+            [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF" == "refs/heads/main" && "$FCE_CORRELATION" =~ ^FCE1:[0-9a-f]{64}:[1-9][0-9]*:[1-9][0-9]*$ ]] || { echo BLOCKED_INVALID_FCE_CORRELATION; exit 1; }
+          fi
       - name: Resolve and validate exact source pair
         env:
           SOURCE_SHA_INPUT: ${{ inputs.source_sha }}
