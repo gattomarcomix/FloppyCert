@@ -1,5 +1,5 @@
 """Dedicated read-only shadow access; never fall back to dispatch credentials."""
-from fc_dispatch_transport import workflow_page_reader
+from fc_dispatch_transport import active_workflow_page_reader as workflow_page_reader
 from fc_federated_load import read_fleet_loads, fresh_loads
 
 TOKEN_ENV = "FCE_FLEET_READ_TOKEN"
