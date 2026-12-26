@@ -204,6 +204,32 @@ def audit(policy, inventories):
     return issues
 
 
+def reconcile_audited(policy, inventories, approved_blobs, token,
+                      read_current, writer, fetch=None, *, approval_verified=False):
+    """Repair classified common drift only, with independent approval.
+
+    Unknown paths and intentional variants require policy review first.
+    The caller must authenticate and pin the approval and policy.
+    """
+    if approval_verified is not True:
+        raise ValueError("ALIGNMENT_APPROVAL_REQUIRED")
+    issues = audit(policy, inventories)
+    common_drift = {item["path"] for item in issues
+                    if item["kind"] == "COMMON_DRIFT"}
+    if type(approved_blobs) is not dict:
+        raise ValueError("ALIGNMENT_INVALID_APPROVAL")
+    common = set(policy["common"]) | {"config/alignment_guard.json",
+                                      "tools/fc_alignment_guard.py"}
+    if not set(approved_blobs) <= common:
+        raise ValueError("ALIGNMENT_UNCLASSIFIED_APPROVAL")
+    selected = {path: blob for path, blob in approved_blobs.items()
+                if path in common_drift}
+    results = [{"path": path, "status": "HOLD_NO_APPROVAL"}
+               for path in sorted(common_drift - set(selected))]
+    return results + reconcile_approved(inventories, selected, token,
+                                        read_current, writer, fetch)
+
+
 def main():
     policy = json.loads(POLICY.read_text(encoding="utf-8"))
     token = os.environ.get("GITHUB_TOKEN", "")
