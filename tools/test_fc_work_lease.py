@@ -718,5 +718,62 @@ class DispatchTransportTests(unittest.TestCase):
                 workflow_page_reader(token)
 
 
+
+class StableDispatchScanTests(unittest.TestCase):
+    setUp = WorkLeaseTests.setUp
+    row = DispatchAdapterTests.row
+
+    def scan(self, first, second, authority=True):
+        from fc_dispatch_evidence import correlate_stable_runs
+        scans = iter((first, second))
+        pages = None
+        def read(worker, workflow, cursor):
+            nonlocal pages
+            self.assertEqual(worker, FLEET[0])
+            self.assertEqual(workflow, "floppyc-private-pilot.yml")
+            if cursor is None:
+                pages = next(scans)
+            return pages[cursor]
+        return correlate_stable_runs(self.work, dict(self.lease, state="DISPATCH_UNKNOWN"),
+                                     read_page=read, authority_verified=authority)
+
+    def pages(self, rows):
+        return {None: (rows[:1], "2"), "2": (rows[1:], None)}
+
+    def test_stable_and_status_progress(self):
+        other = self.row(id=41, display_title="other")
+        first = self.pages([other, self.row()])
+        second = self.pages([other, self.row(status="completed")])
+        result = self.scan(first, second)
+        self.assertEqual(result["run_id"], 42)
+        self.assertEqual(result["status"], "completed")
+        empty = self.pages([other])
+        self.assertIsNone(self.scan(empty, empty))
+
+    def test_same_count_identity_drift(self):
+        other = self.row(id=41, display_title="other")
+        match = self.row()
+        first = self.pages([other, match])
+        for rows in ([self.row(id=40, display_title="other"), match],
+                     [match, other],
+                     [dict(other, display_title="changed"), match],
+                     [dict(other, event="push"), match],
+                     [dict(other, head_branch="other"), match],
+                     [dict(other, run_attempt=2), match],
+                     [other, self.row(id=43)],
+                     [other, dict(match, display_title="lost")]):
+            with self.subTest(rows=rows), self.assertRaisesRegex(ValueError, "DISPATCH_SCAN_UNSTABLE"):
+                self.scan(first, self.pages(rows))
+
+    def test_status_regression_and_second_scan_failure(self):
+        first = self.pages([self.row(status="completed")])
+        with self.assertRaisesRegex(ValueError, "DISPATCH_SCAN_STATUS_REGRESSION"):
+            self.scan(first, self.pages([self.row(status="in_progress")]))
+        with self.assertRaises(ValueError):
+            self.scan(first, {None: ([], "2"), "2": ([], "2")})
+        with self.assertRaises(ValueError):
+            self.scan(first, first, authority=False)
+
+
 if __name__ == "__main__":
     unittest.main()
