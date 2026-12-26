@@ -58,5 +58,29 @@ class FenceTests(unittest.TestCase):
         self.assertEqual(state["epoch"], 2**64-1)
 
 
+    def test_federated_identities(self):
+        from fc_federated_identity import FLEET, HUB
+        for writer in FLEET:
+            current = next_fence(self.initial, writer)
+            self.assertEqual(current["epoch"], 42)
+            self.assertEqual(validate_fence(current), current)
+            for claimant in FLEET:
+                self.assertEqual(fence_matches(current, current, "test.object",
+                                               claimant), claimant == writer)
+            for recipient in FLEET:
+                successor = next_fence(current, recipient)
+                self.assertEqual(successor["epoch"], 43)
+                self.assertEqual(successor["writer"], recipient)
+                self.assertFalse(fence_matches(successor, current,
+                                               "test.object", writer))
+        for invalid in (HUB+"-D", HUB.lower(), HUB+"/A", "other/FloppyCert",
+                        HUB+" ", "/"+HUB):
+            with self.assertRaises(ValueError):
+                next_fence(self.initial, invalid)
+        for object_id in FLEET:
+            with self.assertRaises(ValueError):
+                validate_fence(dict(self.initial, object_id=object_id))
+
+
 if __name__ == "__main__":
     unittest.main()
