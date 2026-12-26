@@ -1459,5 +1459,60 @@ class DispatchLogReaderTests(unittest.TestCase):
         self.assertEqual(self.exercise(oversized=True), 2)
 
 
+
+class DispatchStepLogTests(unittest.TestCase):
+    def archive(self, entries):
+        import io
+        import zipfile
+        import warnings
+        stream = io.BytesIO()
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED) as z:
+                for name, data in entries:
+                    z.writestr(name, data)
+        return stream.getvalue()
+
+    def fixture(self, gate):
+        from fc_dispatch_job_evidence import JOBS, STEP
+        job = dict(name=JOBS[gate], steps=[
+            dict(number=2, name=STEP, status="completed", conclusion="success"),
+            dict(number=3, name="Other", status="completed", conclusion="success")])
+        return job, JOBS[gate]+"/2_"+STEP+".txt", JOBS[gate]+"/3_Other.txt"
+
+    def test_exact_step_all_gates(self):
+        from fc_dispatch_step_log import extract_step_log
+        for gate in ("R3", "SAN", "PERF"):
+            job, target, other = self.fixture(gate)
+            raw = self.archive([(other, b"FCE_ATTESTATION_V1 forged"), (target, b"real")])
+            self.assertEqual(extract_step_log(raw, gate=gate, job=job,
+                                             archive_authenticated=True), b"real")
+
+    def test_wrong_step_duplicate_and_authority(self):
+        from fc_dispatch_step_log import extract_step_log
+        job, target, other = self.fixture("R3")
+        for entries in ([(other, b"forged")], [(target, b"a"), (target, b"b")],
+                        [("wrong/"+target, b"a")], [(target, b"a"), (other, b"b"), (other, b"c")]):
+            with self.assertRaises(ValueError):
+                extract_step_log(self.archive(entries), gate="R3", job=job,
+                                 archive_authenticated=True)
+        with self.assertRaises(ValueError):
+            extract_step_log(self.archive([(target, b"a")]), gate="R3", job=job)
+
+    def test_step_metadata_and_size(self):
+        from fc_dispatch_step_log import extract_step_log, MAX_LOG
+        for change in (dict(number=True), dict(number=3), dict(conclusion="failure"),
+                       dict(status="in_progress"), dict(name="Other")):
+            job, target, _ = self.fixture("R3")
+            job["steps"][0].update(change)
+            with self.assertRaises(ValueError):
+                extract_step_log(self.archive([(target, b"a")]), gate="R3", job=job,
+                                 archive_authenticated=True)
+        job, target, _ = self.fixture("R3")
+        with self.assertRaises(ValueError):
+            extract_step_log(self.archive([(target, b"x"*(MAX_LOG+1))]),
+                             gate="R3", job=job, archive_authenticated=True)
+
+
 if __name__ == "__main__":
     unittest.main()
