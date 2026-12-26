@@ -1569,5 +1569,49 @@ class DispatchArchiveReaderTests(DispatchStepLogTests):
                                                         "unsafe":1,"wrong_attempt":0}[mode])
 
 
+
+class AttestedReconciliationTests(unittest.TestCase):
+    setUp = WorkLeaseTests.setUp
+
+    def test_attestation_required_before_cas(self):
+        from unittest.mock import Mock, patch
+        from fc_work_lease import persist_attested_reconciliation
+        lease = dict(self.lease, state="DISPATCH_UNKNOWN")
+        evidence = dict(schema_version=1, work_id=lease["work_id"],
+                        worker=lease["worker"], epoch=lease["epoch"],
+                        attempt=lease["attempt"], run_id=42, status="completed")
+        for mode in ("ok", "authority", "absent", "pending", "forged", "drift", "conflict"):
+            with self.subTest(mode=mode):
+                scan = Mock(return_value=evidence)
+                if mode == "absent":
+                    scan.return_value = None
+                if mode == "pending":
+                    scan.return_value = dict(evidence, status="in_progress")
+                if mode == "drift":
+                    scan.side_effect = [evidence, dict(evidence, run_id=43)]
+                attest = Mock()
+                if mode == "forged":
+                    attest.side_effect = ValueError("invalid attestation")
+                cas = Mock(return_value=("HOLD_LEASE_PREIMAGE", None) if mode == "conflict"
+                           else ("RECONCILED", "d"*40))
+                with patch("fc_dispatch_evidence.correlate_stable_runs", scan), \
+                     patch("fc_dispatch_log_evidence.read_preflight_evidence", attest), \
+                     patch("fc_work_lease._persist_claim_update", cas):
+                    result = persist_attested_reconciliation(self.work, lease,
+                        now=99, expected_head="c"*40, read=Mock(), read_blob=Mock(),
+                        execute=Mock(), read_page=Mock(), read_jobs=Mock(), read_log=Mock(),
+                        authorized_workflow_sha="b"*40, authority_verified=mode!="authority")
+                if mode in ("ok", "conflict"):
+                    cas.assert_called_once()
+                    self.assertEqual(cas.call_args.args[1]["state"], "RUN_BOUND")
+                    self.assertEqual(cas.call_args.args[1]["run_id"], 42)
+                    self.assertEqual(result, cas.return_value)
+                else:
+                    cas.assert_not_called()
+                    self.assertTrue(result[0].startswith("HOLD_"))
+                if mode in ("authority", "absent", "pending"):
+                    attest.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
