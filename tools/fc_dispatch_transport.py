@@ -74,7 +74,7 @@ def workflow_page_reader(token):
     return read_page
 
 
-def active_workflow_page_reader(token):
+def active_workflow_page_reader(token, *, monotonic=None, budget=90):
     """Bounded, status-filtered GET transport for shadow load observation.
 
     Cursor encodes status index and page; never follows remote URLs.
@@ -84,6 +84,20 @@ def active_workflow_page_reader(token):
     from fc_dispatch_git_reader import unique_pairs, reject_constant
     if type(token) is not str or not token or any(ord(c)<33 or ord(c)>126 for c in token):
         raise ValueError("LOAD_TOKEN")
+    import time
+    import math
+    if type(budget) not in (int, float) or not math.isfinite(budget) or not 0 < budget <= 120:
+        raise ValueError("LOAD_BUDGET")
+    monotonic = time.monotonic if monotonic is None else monotonic
+    started = monotonic()
+    last = started
+    def remaining():
+        nonlocal last
+        now = monotonic()
+        if not math.isfinite(now) or not math.isfinite(started) or now < last or now-started >= budget:
+            raise ValueError("LOAD_DEADLINE")
+        last = now
+        return budget-(now-started)
     statuses = sorted(ACTIVE)
     class RejectRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -108,16 +122,29 @@ def active_workflow_page_reader(token):
             "Authorization":"Bearer "+token, "Accept":"application/vnd.github+json",
             "X-GitHub-Api-Version":"2022-11-28", "User-Agent":"FloppyCert-FCE"})
         try:
-            with opener.open(request, timeout=10) as response:
+            with opener.open(request, timeout=min(10, remaining())) as response:
                 if response.status != 200 or response.geturl() != url:
                     raise ValueError("LOAD_RESPONSE")
-                raw = response.read(16*1024*1024+1)
+                chunks = []
+                size = 0
+                while True:
+                    remaining()
+                    chunk = response.read(min(65536, 16*1024*1024+1-size))
+                    remaining()
+                    if not chunk:
+                        break
+                    size += len(chunk)
+                    if size > 16*1024*1024:
+                        raise ValueError("LOAD_SIZE")
+                    chunks.append(chunk)
+                raw = b"".join(chunks)
                 if len(raw)>16*1024*1024:
                     raise ValueError("LOAD_SIZE")
                 data = json.loads(raw, object_pairs_hook=unique_pairs, parse_constant=reject_constant)
                 links = response.headers.get_all("Link") or []
         except Exception:
             raise RuntimeError("LOAD_TRANSPORT_UNVERIFIED") from None
+        remaining()
         rows, total = data.get("workflow_runs"), data.get("total_count")
         if type(total) is not int or not 0<=total<1000 or type(rows) is not list:
             raise ValueError("LOAD_COUNT")
