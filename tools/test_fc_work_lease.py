@@ -1222,5 +1222,70 @@ class DispatchJobEvidenceTests(unittest.TestCase):
                     steps=rows[-1]["steps"]*2 if duplicate else []))
 
 
+
+class DispatchAttestationTests(unittest.TestCase):
+    setUp = WorkLeaseTests.setUp
+
+    def prepare(self, gate="R3"):
+        from fc_work_lease import work_id
+        from fc_dispatch_attestation import preflight_attestation
+        work = dict(self.work, gate=gate)
+        lease = dict(self.lease, work_id=work_id(work), state="DISPATCH_UNKNOWN")
+        evidence = preflight_attestation(work, lease, run_id=42, workflow_sha="c"*40)
+        return work, lease, evidence
+
+    def verify(self, work, lease, evidence, **overrides):
+        from fc_dispatch_attestation import verify_preflight_attestation
+        args = dict(run_id=42, authorized_workflow_sha="c"*40,
+                    evidence_authenticated=True)
+        args.update(overrides)
+        return verify_preflight_attestation(work, lease, evidence, **args)
+
+    def test_all_gates(self):
+        for gate in ("R3", "SAN", "PERF"):
+            with self.subTest(gate=gate):
+                work, lease, evidence = self.prepare(gate)
+                self.assertEqual(len(evidence), 13)
+                self.assertEqual(self.verify(work, lease, evidence), evidence)
+
+    def test_every_field_substitution_and_removal(self):
+        work, lease, evidence = self.prepare()
+        for key, value in evidence.items():
+            replacement = value+1 if type(value) is int else value+"x"
+            for altered in (dict(evidence, **{key: replacement}),
+                            dict(evidence, **{key: None}),
+                            {k:v for k,v in evidence.items() if k != key}):
+                with self.subTest(key=key, altered=altered), self.assertRaises(ValueError):
+                    self.verify(work, lease, altered)
+            if type(value) is int:
+                with self.subTest(key=key, wrong_type=True), self.assertRaises(ValueError):
+                    self.verify(work, lease, dict(evidence, **{key: float(value)}))
+        with self.assertRaises(ValueError):
+            self.verify(work, lease, dict(evidence, extra=True))
+
+    def test_independent_authority_and_revision(self):
+        work, lease, evidence = self.prepare()
+        for overrides in (dict(evidence_authenticated=False),
+                          dict(evidence_authenticated=1),
+                          dict(run_id=43), dict(run_id=True),
+                          dict(authorized_workflow_sha="d"*40),
+                          dict(authorized_workflow_sha="C"*40)):
+            with self.subTest(overrides=overrides), self.assertRaises(ValueError):
+                self.verify(work, lease, evidence, **overrides)
+
+    def test_lease_fencing(self):
+        work, lease, evidence = self.prepare()
+        for delta in (dict(epoch=lease["epoch"]+1),
+                      dict(attempt=lease["attempt"]+1),
+                      dict(worker=FLEET[1] if lease["worker"] != FLEET[1] else FLEET[0]),
+                      dict(state="CLAIMED"),
+                      dict(state="RUN_BOUND", run_id=43),
+                      dict(state="TERMINAL", run_id=42)):
+            with self.subTest(delta=delta), self.assertRaises(ValueError):
+                self.verify(work, dict(lease, **delta), evidence)
+        self.assertEqual(self.verify(work, dict(lease, state="RUN_BOUND", run_id=42),
+                                     evidence), evidence)
+
+
 if __name__ == "__main__":
     unittest.main()
