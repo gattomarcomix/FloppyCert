@@ -200,5 +200,35 @@ class AuditedReconciliationTests(AlignmentTests):
                                    reader, writer, None)
 
 
+class ApprovedManifestTests(unittest.TestCase):
+    def test_manifest_authority_and_exact_blob(self):
+        import base64
+        import json
+        from unittest.mock import Mock
+        blobs = {"tools/shared.py": "a"*40}
+        raw = json.dumps({"schema_version": 1, "blobs": blobs}).encode()
+        oid = guard.git_blob_sha(raw)
+        fetch = Mock(return_value=dict(sha=oid, encoding="base64",
+                    size=len(raw), content=base64.b64encode(raw).decode()))
+        with self.assertRaisesRegex(ValueError, "APPROVAL_REQUIRED"):
+            guard.read_approved_manifest(oid, guard.REPOS, "", fetch=fetch)
+        fetch.assert_not_called()
+        self.assertEqual(guard.read_approved_manifest(oid, guard.REPOS, "",
+            authority_verified=True, fetch=fetch), blobs)
+        with self.assertRaises(ValueError):
+            guard.read_approved_manifest("b"*40, guard.REPOS, "",
+                authority_verified=True, fetch=fetch)
+
+    def test_invalid_manifest(self):
+        from unittest.mock import patch
+        for raw in (b'{"schema_version":1,"blobs":{},"blobs":{}}',
+                    b'{"schema_version":true,"blobs":{}}',
+                    b'{"schema_version":1,"blobs":{"../x":"bad"}}'):
+            with self.subTest(raw=raw), patch.object(guard, "acquire_approved_blob", return_value=raw):
+                with self.assertRaises(ValueError):
+                    guard.read_approved_manifest("a"*40, guard.REPOS, "",
+                                                 authority_verified=True)
+
+
 if __name__ == "__main__":
     unittest.main()
