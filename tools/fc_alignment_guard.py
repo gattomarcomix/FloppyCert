@@ -912,6 +912,30 @@ def scheduled_alignment(environ, git_read, authorize, token):
         authority_verified=True)
 
 
+def validate_public_bootstrap(head, registry_blob, candidate_blob):
+    """Read-only public alignment validation, independent of Actions.
+    
+    No credentials, private source acquisition or certification dispatch.
+    """
+    import re
+    from fc_federated_identity import HUB
+    if any(type(oid) is not str or not re.fullmatch(r"[0-9a-f]{40}", oid)
+           or oid == "0"*40 for oid in (head, registry_blob, candidate_blob)):
+        raise ValueError("ALIGNMENT_INVALID_ATTESTATION")
+    def read(repository, suffix):
+        if repository != HUB:
+            raise ValueError("ALIGNMENT_AUTHORITY_REQUIRED")
+        return api(REPOS[0], suffix, "")
+    def read_blob(repository, oid):
+        return decode_verified_blob(read(repository, "/git/blobs/" + oid), oid)
+    def deny_write(*args, **kwargs):
+        raise RuntimeError("ALIGNMENT_DRY_RUN_WRITE_FORBIDDEN")
+    if acquire_alignment_registry(HUB, head, registry_blob, read, read_blob) is None:
+        return {"status": "HOLD_AUTHORITY_UNVERIFIED"}
+    return publish_bootstrap_candidate(HUB, head, candidate_blob, "",
+        read, deny_write, authority_verified=True, dry_run=True)
+
+
 def scheduled_bootstrap_dry_run(environ, git_read):
     """Validate bootstrap on the authority checkout; never publish."""
     import re
