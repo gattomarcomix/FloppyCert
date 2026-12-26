@@ -309,3 +309,39 @@ def persist_dispatch_reconciliation(work, lease, *, now, expected_head,
                                      candidate["state"], "RECONCILED")
     except (ValueError, TypeError, KeyError, OSError, RuntimeError):
         return ("HOLD_RECONCILIATION_UNVERIFIED", None)
+
+
+def persist_attested_reconciliation(work, lease, *, now, expected_head,
+                                    read, read_blob, execute, read_page,
+                                    read_jobs, read_log, authorized_workflow_sha,
+                                    authority_verified=False):
+    """Opt-in reconciliation; never infer authority from a matching title.
+
+    Caller must independently authorize workflow revision, dispatch authority,
+    actual configuration, and exact step-log provenance.
+    """
+    from fc_dispatch_evidence import correlate_stable_runs
+    from fc_dispatch_log_evidence import read_preflight_evidence
+    if authority_verified is not True:
+        return ("HOLD_AUTHORITY", None)
+    try:
+        current = validate_lease(lease, work)
+        evidence = correlate_stable_runs(work, current, read_page=read_page,
+                                         authority_verified=True)
+        if evidence is None:
+            return ("HOLD_DISPATCH_EVIDENCE_ABSENT", None)
+        if evidence["status"] != "completed":
+            return ("HOLD_RUN_PENDING", None)
+        read_preflight_evidence(work, current, run_id=evidence["run_id"],
+            authorized_workflow_sha=authorized_workflow_sha,
+            read_jobs=read_jobs, read_log=read_log, authority_verified=True)
+        if correlate_stable_runs(work, current, read_page=read_page,
+                                 authority_verified=True) != evidence:
+            return ("HOLD_DISPATCH_EVIDENCE_DRIFT", None)
+        candidate = reconcile_dispatch_evidence(
+            work, current, evidence, now=now, evidence_authenticated=True)
+        return _persist_claim_update(current, candidate, expected_head, read,
+                                     read_blob, execute, "Reconcile attested",
+                                     candidate["state"], "RECONCILED")
+    except Exception:
+        return ("HOLD_ATTESTED_RECONCILIATION_UNVERIFIED", None)
