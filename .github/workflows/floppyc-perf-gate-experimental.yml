@@ -53,7 +53,12 @@ jobs:
           set -euo pipefail
           if [[ -n "$FCE_CORRELATION" || -n "$FCE_CONFIG_DIGEST" ]]; then
             [[ -n "$FCE_CORRELATION" && -n "$FCE_CONFIG_DIGEST" && -z "$FCE_PARENT_SHA" ]] || { echo BLOCKED_INVALID_FCE_PERF_INPUTS; exit 1; }
-            python3 tools/fc_dispatch_preflight.py --gate PERF
+            [[ "$GITHUB_WORKFLOW_SHA" == "$GITHUB_SHA" && "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo BLOCKED_FCE_WORKFLOW_REVISION; exit 1; }
+            git cat-file -e "$GITHUB_SHA^{commit}"
+            pinned="$(mktemp -d)"
+            trap 'rm -rf -- "$pinned"' EXIT
+            git archive "$GITHUB_SHA" tools | tar -x -C "$pinned"
+            python3 "$pinned/tools/fc_dispatch_preflight.py" --gate PERF --emit-attestation
           fi
       - name: Resolve and validate exact source pair
         env:
