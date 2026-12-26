@@ -106,3 +106,57 @@ def transfer_pinned(*, policy_path, authenticated_worker, expected_head,
         expected_head=expected_head, expected_fence=expected_fence,
         new_writer=new_writer, message=message, read=read, read_blob=read_blob,
         execute=execute, policy_verified=True)
+
+
+def reconcile_generation_pinned(candidate, candidate_raw, *, policy_path,
+                                authenticated_writer, presented, expected_head,
+                                message, read, read_blob, execute,
+                                freshness_verified=False):
+    """Publish content and generation together under a pinned V2 policy.
+
+    Trusted configuration selects policy_path; transport, worker identity and
+    freshness must be independently verified. No bootstrap or retry.
+    """
+    import json
+    from fc_blob_identity import git_blob_sha
+    from fc_federated_policy import read_pinned_policy, validate_generation_policy
+    from fc_generation_record import (read_pinned_generation,
+        validate_generation_record, compare_generation_records)
+    from fc_writer_fence import fence_matches
+    from fc_remote_cas import remote_files_transaction
+    try:
+        policy = validate_generation_policy(
+            read_pinned_policy(expected_head, policy_path, read, read_blob),
+            policy_path)
+    except (ValueError, TypeError, KeyError, OSError, RuntimeError):
+        return ("HOLD_POLICY_UNVERIFIED", None)
+    if not authorized_worker(policy["contract"], policy["binding"],
+                             authenticated_writer, policy_verified=True,
+                             operation="publish"):
+        return ("HOLD_PUBLICATION_AUTHORITY", None)
+    if freshness_verified is not True:
+        return ("HOLD_FRESHNESS", None)
+    object_id = policy["contract"]["object_id"]
+    try:
+        candidate = validate_generation_record(candidate, object_id)
+        if type(candidate_raw) is not bytes or git_blob_sha(candidate_raw) != candidate["blob"]:
+            return ("HOLD_CONTENT_IDENTITY", None)
+        fence = read_pinned_policy(expected_head, policy["fence_path"], read, read_blob)
+        if not fence_matches(fence, presented, object_id, authenticated_writer):
+            return ("HOLD_STALE_FENCE", None)
+        observed = read_pinned_generation(expected_head, policy["generation_path"],
+                                          policy["object_path"], object_id, read, read_blob)
+        if observed is None:
+            return ("HOLD_GENERATION_UNVERIFIED", None)
+        previous, record_blob = observed
+        decision = compare_generation_records(previous, candidate, object_id)
+        if decision != "ADVANCE":
+            return (decision, None)
+        raw = (json.dumps(candidate, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
+        return remote_files_transaction(
+            HUB, "main", expected_head,
+            {policy["object_path"]: previous["blob"], policy["generation_path"]: record_blob},
+            {policy["object_path"]: candidate_raw, policy["generation_path"]: raw},
+            message, read, execute)
+    except (ValueError, TypeError, KeyError, OSError, RuntimeError):
+        return ("HOLD", None)
