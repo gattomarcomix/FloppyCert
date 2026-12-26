@@ -199,7 +199,8 @@ def audit(policy, inventories):
     shared = set.union(*(set(inventories[r]) for r in REPOS))
     for path in sorted(shared - common - set(variants)):
         if path.startswith(("tools/", "docs/", "config/", ".github/workflows/")):
-            issues.append({"path": path, "kind": "UNCLASSIFIED_SHARED"})
+            issues.append({"path": path, "kind": "UNCLASSIFIED_SHARED",
+                           "actual": {repo: inventories[repo].get(path) for repo in REPOS}})
     return issues
 
 
