@@ -242,3 +242,42 @@ def persist_claim_lifecycle(work, lease, *, operation, worker, now, ttl,
                                      success)
     except (ValueError, TypeError, KeyError, OSError, RuntimeError):
         return ("HOLD_LIFECYCLE_UNVERIFIED", None)
+
+
+def reconcile_dispatch_evidence(work, lease, evidence, *, now,
+                                evidence_authenticated=False):
+    """Propose binding or completion from independently authenticated evidence.
+
+    Evidence is a normalized adapter contract, not raw GitHub metadata.
+    The adapter must prove dispatch correlation, uniqueness and run identity.
+    Absence of evidence never permits redispatch.
+    """
+    current = validate_lease(lease, work)
+    if evidence_authenticated is not True:
+        raise ValueError("LEASE_EVIDENCE_REQUIRED")
+    if type(evidence) is not dict or set(evidence) != {
+            "schema_version", "work_id", "worker", "epoch", "attempt",
+            "run_id", "status"}:
+        raise ValueError("INVALID_DISPATCH_EVIDENCE")
+    if type(evidence["schema_version"]) is not int or evidence["schema_version"] != 1:
+        raise ValueError("INVALID_DISPATCH_EVIDENCE")
+    for key in ("work_id", "worker", "epoch", "attempt"):
+        if type(evidence[key]) is not type(current[key]) or evidence[key] != current[key]:
+            raise ValueError("DISPATCH_EVIDENCE_MISMATCH")
+    status = evidence["status"]
+    if type(status) is not str or status not in (
+            "queued", "in_progress", "completed", "requested", "waiting", "pending"):
+        raise ValueError("INVALID_DISPATCH_STATUS")
+    run = evidence["run_id"]
+    if type(run) is not int or run < 1:
+        raise ValueError("INVALID_DISPATCH_RUN")
+    if current["state"] == "DISPATCH_UNKNOWN":
+        target = "RUN_BOUND"
+    elif current["state"] == "RUN_BOUND" and status == "completed":
+        target = "TERMINAL"
+    else:
+        raise ValueError("DISPATCH_RECONCILIATION_BLOCKED")
+    return transition_lease(current, work, worker=current["worker"],
+                            epoch=current["epoch"], attempt=current["attempt"],
+                            now=now, target=target, run_id=run,
+                            evidence_verified=True)
