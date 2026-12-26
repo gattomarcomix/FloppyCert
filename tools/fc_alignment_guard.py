@@ -268,6 +268,39 @@ def reconcile_audited(policy, inventories, approved_blobs, token,
                                         read_current, writer, fetch)
 
 
+def reconcile_local_manifest(repo, policy, inventories, expected_blob, token,
+                             read_current, writer, fetch=None, *,
+                             authority_verified=False):
+    """One node-local pass; never write to another federation member."""
+    if repo not in REPOS:
+        raise ValueError("ALIGNMENT_INVALID_TARGET")
+    approved = read_approved_manifest(expected_blob, REPOS, token,
+                                      authority_verified=authority_verified,
+                                      fetch=fetch)
+    audit(policy, inventories)
+    common = set(policy["common"]) | {"config/alignment_guard.json",
+                                      "tools/fc_alignment_guard.py"}
+    if not set(approved) <= common:
+        raise ValueError("ALIGNMENT_UNCLASSIFIED_APPROVAL")
+    results = []
+    for item in reconciliation_plan(inventories, approved):
+        if repo not in item["targets"]:
+            continue
+        path, expected = item["path"], item["expected"]
+        status = item["status"]
+        if status == "READY":
+            try:
+                raw = acquire_approved_blob(path, expected, item["sources"],
+                                            token, fetch)
+            except ValueError:
+                status = "HOLD_NO_VERIFIED_BLOB"
+            else:
+                status = apply_verified_blob(repo, path, expected,
+                    inventories[repo].get(path), raw, read_current, writer)
+        results.append({"path": path, "repo": repo, "status": status})
+    return results
+
+
 def main():
     policy = json.loads(POLICY.read_text(encoding="utf-8"))
     token = os.environ.get("GITHUB_TOKEN", "")
