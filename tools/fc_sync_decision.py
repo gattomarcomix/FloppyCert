@@ -65,3 +65,25 @@ def decide_append_only(contract, previous, candidate, same_content, *,
     if prefix_preserved is False:
         return "CONFLICT"
     return "HOLD"
+
+
+def decide_exclusive(contract, previous, candidate, same_content, *,
+                     authority_verified=False, identity_verified=False,
+                     freshness_verified=False, exclusive_writer_verified=False):
+    """Classify updates under caller-verified exclusive writer ownership.
+
+    The caller must retain and revalidate ownership through publication;
+    this pure decision does not acquire a lock or fence a stale writer.
+    """
+    policy = validate_object_contract(contract)
+    if policy["strategy"] != "EXCLUSIVE":
+        return "HOLD"
+    if not all(flag is True for flag in (
+            authority_verified, identity_verified, freshness_verified)):
+        return "HOLD"
+    if previous is None or candidate is None or same_content is None:
+        return "HOLD"
+    decision = compare_generation(previous, candidate, same_content)
+    if decision == "ADVANCE" and exclusive_writer_verified is not True:
+        return "HOLD"
+    return decision
