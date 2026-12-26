@@ -2001,5 +2001,58 @@ class ActiveTransportTests(unittest.TestCase):
                             scan()
 
 
+
+class ActiveDeadlineTests(unittest.TestCase):
+    def test_deadline(self):
+        import io
+        from email.message import Message
+        from unittest.mock import Mock, patch
+        from fc_dispatch_transport import active_workflow_page_reader
+        from fc_dispatch_evidence import WORKFLOWS
+        workflow = next(iter(WORKFLOWS.values()))
+        for mode in ("before", "during", "between", "backward", "nan", "short_timeout"):
+            with self.subTest(mode=mode):
+                tick = [0]
+                class Response(io.BytesIO):
+                    status = 200
+                    def geturl(self):
+                        return self.url
+                    def read(self, n):
+                        if mode == "during":
+                            tick[0] = 90
+                        return super().read(n)
+                def open_request(request, timeout):
+                    self.assertEqual(timeout, 2 if mode == "short_timeout" else 10)
+                    response = Response(b'{"total_count":0,"workflow_runs":[]}')
+                    response.url = request.full_url
+                    response.headers = Message()
+                    return response
+                opener = Mock()
+                opener.open.side_effect = open_request
+                with patch("fc_dispatch_transport.urllib.request.build_opener", return_value=opener):
+                    reader = active_workflow_page_reader("dedicated", monotonic=lambda:tick[0])
+                    if mode == "between":
+                        _, cursor = reader(FLEET[0], workflow, None)
+                        tick[0] = 90
+                        with self.assertRaises((ValueError, RuntimeError)):
+                            reader(FLEET[0], workflow, cursor)
+                        self.assertEqual(opener.open.call_count, 1)
+                    elif mode == "short_timeout":
+                        tick[0] = 88
+                        reader(FLEET[0], workflow, None)
+                        self.assertEqual(opener.open.call_count, 1)
+                    else:
+                        tick[0] = {"before":90, "during":0, "backward":-1, "nan":float("nan")}[mode]
+                        with self.assertRaises((ValueError, RuntimeError)):
+                            reader(FLEET[0], workflow, None)
+                        self.assertEqual(opener.open.call_count, int(mode=="during"))
+
+    def test_invalid_budget(self):
+        from fc_dispatch_transport import active_workflow_page_reader
+        for budget in (0, -1, 121, True, "90", float("inf"), float("nan")):
+            with self.subTest(budget=budget), self.assertRaises(ValueError):
+                active_workflow_page_reader("dedicated", budget=budget)
+
+
 if __name__ == "__main__":
     unittest.main()
