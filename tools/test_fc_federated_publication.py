@@ -520,5 +520,64 @@ class GenerationTransferTests(unittest.TestCase):
             self.assertEqual(repo.raw,b"old")
 
 
+class GenerationLifecycleRepository(GenerationTransferRepository):
+    def execute(self, query, variables):
+        import base64
+        self.calls += 1
+        request = variables["input"]
+        if request["expectedHeadOid"] != self.head:
+            return dict(errors=[dict(type="STALE_DATA",path=["createCommitOnBranch"])])
+        changes = {item["path"]:base64.b64decode(item["contents"])
+                   for item in request["fileChanges"]["additions"]}
+        if set(changes) == {"fence.json"}:
+            self.fence_raw = changes["fence.json"]
+        elif set(changes) == {"generation.json","object.bin"}:
+            self.raw, self.generation_raw = changes["object.bin"], changes["generation.json"]
+        else:
+            raise AssertionError("unexpected transaction paths")
+        self.head = format(self.calls+16,"040x")
+        return dict(data=dict(createCommitOnBranch=dict(commit=dict(oid=self.head))))
+
+
+class GenerationLifecycleTests(unittest.TestCase):
+    def test_publish_transfer_publish(self):
+        import json
+        for second_raw in (b"new", b"newer"):
+            repo = GenerationLifecycleRepository()
+            publish = GenerationPublicationTests()
+            transfer = GenerationTransferTests()
+            old = dict(repo.fence)
+            result,args = publish.invoke(repo)
+            self.assertEqual(result,("COMMITTED",repo.head))
+            self.assertEqual(json.loads(repo.generation_raw)["generation"],42)
+            self.assertEqual(repo.raw,b"new")
+            first_head = repo.head
+            original = repo.generation_raw
+            result,args = transfer.invoke(repo,expected_head=first_head)
+            self.assertEqual(result,("COMMITTED",repo.head))
+            self.assertNotEqual(repo.head,first_head)
+            self.assertEqual(repo.generation_raw,original)
+            self.assertEqual(repo.raw,b"new")
+            current = json.loads(repo.fence_raw)
+            self.assertEqual(current,dict(old,epoch=42,writer=FLEET[2]))
+            result,args = publish.invoke(repo,generation=43,raw=second_raw,
+                expected_head=repo.head,presented=old)
+            self.assertEqual(result,("HOLD_STALE_FENCE",None))
+            args["execute"].assert_not_called()
+            result,args = publish.invoke(repo,generation=41,raw=second_raw,
+                expected_head=repo.head,presented=current,authenticated_writer=FLEET[2])
+            self.assertEqual(result,("ROLLBACK",None))
+            args["execute"].assert_not_called()
+            transfer_head = repo.head
+            result,args = publish.invoke(repo,generation=43,raw=second_raw,
+                expected_head=transfer_head,presented=current,authenticated_writer=FLEET[2])
+            self.assertEqual(result,("COMMITTED",repo.head))
+            self.assertNotEqual(repo.head,transfer_head)
+            self.assertEqual(repo.raw,second_raw)
+            self.assertEqual(json.loads(repo.generation_raw),args["candidate"])
+            self.assertEqual(json.loads(repo.fence_raw),current)
+            self.assertEqual(repo.calls,3)
+
+
 if __name__ == "__main__":
     unittest.main()
