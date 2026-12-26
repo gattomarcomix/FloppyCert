@@ -48,5 +48,86 @@ class PolicyTests(unittest.TestCase):
                 self.assertIsNone(result)
 
 
+class PolicySchemaTests(unittest.TestCase):
+    def setUp(self):
+        from fc_federated_identity import FLEET
+        self.policy = dict(contract=dict(schema_version=1, object_id="test.object",
+                           authority="logical.owner", strategy="EXCLUSIVE",
+                           visibility="PRIVATE", freshness_seconds=60),
+                           binding=dict(object_id="test.object", authority="logical.owner",
+                           publish=[FLEET[1]], transfer=[HUB]),
+                           fence_path="state/fence.json", object_path="data/object.bin")
+        self.path = "policy/object.json"
+
+    def validate(self, policy=None, path=None):
+        from fc_federated_policy import validate_pinned_policy
+        return validate_pinned_policy(self.policy if policy is None else policy,
+                                      self.path if path is None else path)
+
+    def test_detached_snapshot(self):
+        result = self.validate()
+        self.assertEqual(result, self.policy)
+        result["contract"]["object_id"] = "changed"
+        result["binding"]["publish"].clear()
+        result["binding"]["transfer"].clear()
+        self.assertEqual(self.policy["contract"]["object_id"], "test.object")
+        self.assertEqual(len(self.policy["binding"]["publish"]), 1)
+        self.assertEqual(self.policy["binding"]["transfer"], [HUB])
+
+    def test_exact_schema(self):
+        for key in self.policy:
+            candidate = dict(self.policy)
+            del candidate[key]
+            with self.assertRaises(ValueError):
+                self.validate(candidate)
+        for candidate in ([], {}, dict(self.policy, extra=True)):
+            with self.assertRaises(ValueError):
+                self.validate(candidate)
+        for strategy in ("AUTHORITATIVE", "MERGEABLE", "APPEND_ONLY"):
+            with self.assertRaises(ValueError):
+                self.validate(dict(self.policy, contract=dict(
+                    self.policy["contract"], strategy=strategy)))
+
+    def test_binding_and_grants(self):
+        from fc_federated_identity import FLEET
+        binding = self.policy["binding"]
+        for key in binding:
+            candidate = dict(binding)
+            del candidate[key]
+            with self.assertRaises(ValueError):
+                self.validate(dict(self.policy, binding=candidate))
+        for candidate in (None, [], dict(binding, extra=True),
+                          dict(binding, object_id="other"),
+                          dict(binding, authority="other")):
+            with self.assertRaises(ValueError):
+                self.validate(dict(self.policy, binding=candidate))
+        for key in ("publish", "transfer"):
+            for value in (None, HUB, (HUB,), [HUB, HUB], [HUB+"-D"], [True], [{}]):
+                with self.assertRaises(ValueError):
+                    self.validate(dict(self.policy, binding=dict(binding, **{key: value})))
+            for value in ([], list(FLEET)):
+                result = self.validate(dict(self.policy, binding=dict(binding, **{key: value})))
+                self.assertEqual(result["binding"][key], value)
+
+    def test_invalid_paths(self):
+        for path in ("", "/absolute", "a//b", "a/../b", "a/./b", "a/",
+                     "a\\b", "a\x00b", "a\x7fb", 1, []):
+            for key in ("fence_path", "object_path"):
+                with self.assertRaises(ValueError):
+                    self.validate(dict(self.policy, **{key: path}))
+            with self.assertRaises(ValueError):
+                self.validate(path=path)
+
+    def test_overlapping_paths(self):
+        for key, other in (("fence_path", self.path),
+                           ("object_path", self.path),
+                           ("object_path", self.policy["fence_path"])):
+            for path in (other, other+"/child", other.split("/")[0]):
+                with self.assertRaises(ValueError):
+                    self.validate(dict(self.policy, **{key: path}))
+        result = self.validate(dict(self.policy, object_path="state/fence.json.backup"))
+        self.assertEqual(result["object_path"], "state/fence.json.backup")
+
+
 if __name__ == "__main__":
     unittest.main()
