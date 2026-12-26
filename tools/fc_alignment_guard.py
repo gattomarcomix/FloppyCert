@@ -652,6 +652,29 @@ def run_generation_alignment(checkout_repository, policy, authority, expected_he
     return {"status": "OBSERVED", "generation": verified["generation"], "repairs": repairs}
 
 
+def scheduled_alignment(environ, git_read, authorize, token):
+    """Scheduled entry seam. No write without independently verified authority."""
+    from fc_federated_identity import HUB
+    repo, head = verify_scheduled_checkout(environ, git_read)
+    if not token:
+        raise ValueError("ALIGNMENT_TOKEN_REQUIRED")
+    approval = authorize(repo, head)
+    if approval is None:
+        return {"status": "HOLD_AUTHORITY_UNVERIFIED", "repairs": []}
+    if (type(approval) is not dict or set(approval) !=
+            {"authority", "head", "trusted_floor"} or approval["authority"] != HUB
+            or type(approval["trusted_floor"]) is not int
+            or approval["trusted_floor"] < 0):
+        raise ValueError("ALIGNMENT_INVALID_ATTESTATION")
+    import re
+    if not isinstance(approval["head"], str) or not re.fullmatch(r"[0-9a-f]{40}", approval["head"]):
+        raise ValueError("ALIGNMENT_INVALID_ATTESTATION")
+    policy = json.loads(POLICY.read_text(encoding="utf-8"))
+    return run_generation_alignment(repo, policy, HUB, approval["head"],
+        approval["trusted_floor"], token, checkout_verified=True,
+        authority_verified=True)
+
+
 def main():
     policy = json.loads(POLICY.read_text(encoding="utf-8"))
     token = os.environ.get("GITHUB_TOKEN", "")
