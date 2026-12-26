@@ -628,7 +628,9 @@ def run_generation_alignment(checkout_repository, policy, authority, expected_he
                                       authority_verified=True)
     common = set(policy["common"]) | {"config/alignment_guard.json",
                                       "tools/fc_alignment_guard.py"}
-    if not set(approved) <= common or set(approved) & ALIGNMENT_RESERVED_PATHS:
+    if (not set(approved) <= common
+            or set(approved) & ALIGNMENT_RESERVED_PATHS
+            or set(approved) & set(policy["observed_variants"])):
         raise ValueError("ALIGNMENT_UNCLASSIFIED_APPROVAL")
     status = persist_manifest_floor(repo, verified, previous, previous_blob,
                                     reader, writer, authority_verified=True)
