@@ -612,6 +612,33 @@ class GenerationCycleTests(AlignmentTests):
             mocks["reconcile_local_manifest"].side_effect = reconcile
             self.assertEqual(run()["generation"], 4)
 
+    def test_variant_approval_rejected_before_floor_persistence(self):
+        from unittest.mock import Mock, patch
+        from contextlib import ExitStack
+        from fc_federated_identity import HUB, FLEET
+        path = "tools/shared.py"
+        policy = dict(self.policy, common=[path],
+                      observed_variants={path: {}})
+        reader, writer = Mock(), Mock()
+        with ExitStack() as stack:
+            mocks = {name: stack.enter_context(patch.object(guard, name))
+                     for name in ("local_remote_adapters", "read_manifest_floor",
+                         "verify_manifest_generation", "read_approved_manifest",
+                         "persist_manifest_floor", "inventory", "reconcile_local_manifest")}
+            mocks["local_remote_adapters"].return_value = (reader, writer)
+            mocks["read_manifest_floor"].return_value = ("c"*40,
+                {"generation": 3, "blob": "a"*40}, "d"*40)
+            mocks["verify_manifest_generation"].return_value = {
+                "generation": 4, "blob": "b"*40}
+            mocks["read_approved_manifest"].return_value = {path: "e"*40}
+            with self.assertRaisesRegex(ValueError, "ALIGNMENT_UNCLASSIFIED_APPROVAL"):
+                guard.run_generation_alignment(FLEET[1], policy, HUB, "c"*40,
+                    0, "token", checkout_verified=True, authority_verified=True)
+            mocks["persist_manifest_floor"].assert_not_called()
+            mocks["inventory"].assert_not_called()
+            mocks["reconcile_local_manifest"].assert_not_called()
+            writer.assert_not_called()
+
 
 class ReservedManifestPathsTests(AlignmentTests):
     def test_reserved_paths_cannot_be_approved_even_in_common_policy(self):
