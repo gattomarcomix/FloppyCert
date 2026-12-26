@@ -865,5 +865,46 @@ class BootstrapConcurrencyTests(unittest.TestCase):
                     execute.assert_not_called()
 
 
+class PublicBootstrapTests(unittest.TestCase):
+    def test_invalid_pins_never_read(self):
+        from unittest.mock import patch
+        with patch.object(guard, "api") as api:
+            for bad in (None, "", "0"*40, "A"*40, "a"*39):
+                for index in range(3):
+                    pins = ["1"*40, "2"*40, "3"*40]
+                    pins[index] = bad
+                    with self.assertRaisesRegex(ValueError, "ALIGNMENT_INVALID_ATTESTATION"):
+                        guard.validate_public_bootstrap(*pins)
+            api.assert_not_called()
+
+    def test_unverified_registry_never_orchestrates(self):
+        from unittest.mock import patch
+        with patch.object(guard, "acquire_alignment_registry", return_value=None), \
+             patch.object(guard, "publish_bootstrap_candidate") as publish:
+            self.assertEqual(guard.validate_public_bootstrap("1"*40, "2"*40, "3"*40),
+                             {"status": "HOLD_AUTHORITY_UNVERIFIED"})
+            publish.assert_not_called()
+
+    def test_credential_free_and_write_denied(self):
+        from unittest.mock import patch
+        from fc_federated_identity import HUB
+        def validate(authority, head, candidate, token, read, execute, **kwargs):
+            self.assertEqual((authority, head, candidate, token),
+                             (HUB, "1"*40, "3"*40, ""))
+            self.assertEqual(kwargs, {"authority_verified": True, "dry_run": True})
+            read(HUB, "/git/ref/heads/main")
+            with self.assertRaisesRegex(ValueError, "ALIGNMENT_AUTHORITY_REQUIRED"):
+                read("other/repository", "/git/ref/heads/main")
+            with self.assertRaisesRegex(RuntimeError, "ALIGNMENT_DRY_RUN_WRITE_FORBIDDEN"):
+                execute()
+            return {"status": "VALIDATED_NO_WRITE"}
+        with patch.object(guard, "acquire_alignment_registry", return_value={"authority": HUB}), \
+             patch.object(guard, "api") as api, \
+             patch.object(guard, "publish_bootstrap_candidate", side_effect=validate):
+            self.assertEqual(guard.validate_public_bootstrap("1"*40, "2"*40, "3"*40),
+                             {"status": "VALIDATED_NO_WRITE"})
+            api.assert_called_once_with(guard.REPOS[0], "/git/ref/heads/main", "")
+
+
 if __name__ == "__main__":
     unittest.main()
