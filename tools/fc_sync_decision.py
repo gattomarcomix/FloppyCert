@@ -20,3 +20,26 @@ def decide_authoritative(contract, previous, candidate, same_content, *,
     if previous is None or candidate is None or same_content is None:
         return "HOLD"
     return compare_generation(previous, candidate, same_content)
+
+
+def decide_mergeable(contract, previous, candidate, same_content, *,
+                     authority_verified=False, identity_verified=False,
+                     freshness_verified=False):
+    """Classify authenticated versions without performing a semantic merge.
+
+    A newer divergent version requires reconciliation; generation alone
+    does not establish that local changes are included in the candidate.
+    Equal-generation divergence remains a conflict.
+    """
+    policy = validate_object_contract(contract)
+    if policy["strategy"] != "MERGEABLE":
+        return "HOLD"
+    if not all(flag is True for flag in (
+            authority_verified, identity_verified, freshness_verified)):
+        return "HOLD"
+    if previous is None or candidate is None or same_content is None:
+        return "HOLD"
+    decision = compare_generation(previous, candidate, same_content)
+    if decision == "ADVANCE" and not same_content:
+        return "MERGE_REQUIRED"
+    return decision
