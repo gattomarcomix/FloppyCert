@@ -139,5 +139,104 @@ class FederatedTransferTests(unittest.TestCase):
                              FLEET[2] if race == "lost_response" else "node-B")
 
 
+class PinnedRepository(FakeRepository):
+    def __init__(self):
+        import json
+        super().__init__()
+        self.fence["writer"] = FLEET[1]
+        self.fence_raw = json.dumps(self.fence).encode()
+        self.policy = dict(contract=dict(schema_version=1, object_id="test.object",
+                           authority="logical.owner", strategy="EXCLUSIVE",
+                           visibility="PRIVATE", freshness_seconds=60),
+                           binding=dict(object_id="test.object", authority="logical.owner",
+                           publish=[FLEET[1]], transfer=[HUB]),
+                           fence_path="fence.json", object_path="object.bin")
+        self.policy_race = None
+
+    def policy_bytes(self):
+        import json
+        return json.dumps(self.policy).encode()
+
+    def revoke(self):
+        self.policy["binding"]["publish"] = []
+        self.head = "2"*40
+
+    def read(self, repo, suffix):
+        result = super().read(repo, suffix)
+        if suffix == "/git/trees/"+"3"*40:
+            result["tree"].append(dict(path="policy.json", type="blob",
+                mode="100644", sha=git_blob_sha(self.policy_bytes())))
+        return result
+
+    def read_blob(self, repo, oid):
+        raw = self.policy_bytes()
+        if oid == git_blob_sha(raw):
+            if self.policy_race == "after_policy":
+                self.revoke()
+            return raw
+        return super().read_blob(repo, oid)
+
+    def execute(self, query, variables):
+        if self.policy_race == "at_commit":
+            self.revoke()
+        return super().execute(query, variables)
+
+
+class PinnedPublicationTests(unittest.TestCase):
+    def invoke(self, repo, **overrides):
+        from fc_federated_publication import reconcile_pinned
+        args = dict(previous=41, candidate=42, previous_raw=b"old",
+                    candidate_raw=b"new", previous_blob=git_blob_sha(b"old"),
+                    candidate_blob=git_blob_sha(b"new"), policy_path="policy.json",
+                    authenticated_writer=FLEET[1], presented=repo.fence,
+                    expected_head="1"*40, message="pinned publish",
+                    read=Mock(wraps=repo.read), read_blob=Mock(wraps=repo.read_blob),
+                    execute=Mock(wraps=repo.execute), freshness_verified=True)
+        args.update(overrides)
+        return reconcile_pinned(**args), args
+
+    def test_pinned_success(self):
+        repo = PinnedRepository()
+        result, args = self.invoke(repo)
+        self.assertEqual(result, ("COMMITTED", "4"*40))
+        self.assertEqual(repo.raw, b"new")
+        args["execute"].assert_called_once()
+        request = args["execute"].call_args.args[1]["input"]
+        self.assertEqual(request["expectedHeadOid"], "1"*40)
+        self.assertEqual(request["fileChanges"]["additions"][0]["path"], "object.bin")
+
+    def test_revocation_races(self):
+        for race, expected, calls in (
+                ("after_policy", "HOLD_FENCE_PRECONDITION", 0),
+                ("at_commit", "CONFLICT", 1)):
+            repo = PinnedRepository()
+            repo.policy_race = race
+            result, args = self.invoke(repo)
+            self.assertEqual(result, (expected, None))
+            self.assertEqual(args["execute"].call_count, calls)
+            self.assertEqual(repo.raw, b"old")
+            self.assertEqual(repo.policy["binding"]["publish"], [])
+
+    def test_revoked_or_invalid_policy(self):
+        for kind, expected in (("revoked", "HOLD_PUBLICATION_AUTHORITY"),
+                               ("overlap", "HOLD_POLICY_UNVERIFIED"),
+                               ("missing", "HOLD_POLICY_UNVERIFIED"),
+                               ("stale", "HOLD_POLICY_UNVERIFIED")):
+            repo = PinnedRepository()
+            overrides = {}
+            if kind == "revoked":
+                repo.policy["binding"]["publish"] = []
+            elif kind == "overlap":
+                repo.policy["object_path"] = "policy.json"
+            elif kind == "missing":
+                overrides["policy_path"] = "missing.json"
+            else:
+                overrides["expected_head"] = "9"*40
+            result, args = self.invoke(repo, **overrides)
+            self.assertEqual(result, (expected, None))
+            args["execute"].assert_not_called()
+            self.assertEqual(repo.raw, b"old")
+
+
 if __name__ == "__main__":
     unittest.main()
