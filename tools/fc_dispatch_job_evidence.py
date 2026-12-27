@@ -21,7 +21,8 @@ def verify_preflight_job(work, lease, run_id, *, read_jobs,
         raise ValueError("DISPATCH_JOB_RUN")
     if current["run_id"] is not None and current["run_id"] != run_id:
         raise ValueError("DISPATCH_JOB_BOUND_RUN")
-    rows = read_jobs(current["worker"], WORKFLOWS[work["gate"]], run_id, 1)
+    workflow = "fc011-devtest.yml" if work["gate"] == "PATCH_EXEC" else WORKFLOWS[work["gate"]]
+    rows = read_jobs(current["worker"], workflow, run_id, 1)
     if type(rows) is not list:
         raise ValueError("DISPATCH_JOB_ROWS")
     seen, matches = set(), []
@@ -36,14 +37,16 @@ def verify_preflight_job(work, lease, run_id, *, read_jobs,
             raise ValueError("DISPATCH_JOB_RUN_MISMATCH")
         if type(row.get("run_attempt")) is not int or row["run_attempt"] != 1:
             raise ValueError("DISPATCH_JOB_ATTEMPT")
-        if row.get("name") == JOBS[work["gate"]]:
+        expected_job = "dev-test" if work["gate"] == "PATCH_EXEC" else JOBS[work["gate"]]
+        if row.get("name") == expected_job:
             matches.append(row)
     if len(matches) != 1:
         raise ValueError("DISPATCH_JOB_AMBIGUOUS")
     steps = matches[0].get("steps")
     if type(steps) is not list or any(type(step) is not dict for step in steps):
         raise ValueError("DISPATCH_JOB_STEPS")
-    selected = [step for step in steps if step.get("name") == STEP]
+    expected_step = "Validate PATCH_EXEC dispatch identity" if work["gate"] == "PATCH_EXEC" else STEP
+    selected = [step for step in steps if step.get("name") == expected_step]
     if len(selected) != 1:
         raise ValueError("DISPATCH_JOB_STEP_AMBIGUOUS")
     step = selected[0]
