@@ -327,6 +327,8 @@ Selector policy and availability are declarative configuration, not repository-n
 
 Every request ends with a persistent receipt in one of `PENDING`, `RUNNING`, `PASS`, `FAIL`, `INFRA_FAIL`, `CANCELLED`. FC010 covers failures including those before steps start. No private source, credential or reserved artifact may be published.
 
+For PATCH_EXEC, the WESTA evidence chain MUST comply with FC011 §8.1. The existing authorization, CAS, lease, workflow and PUBLIC_CI_BOUNDARY requirements remain binding. Verified CAS metadata transitions exclusively within the original authorization scope do not require additional approval. Changes to executable workflow content are not automatically metadata transitions; the resulting revision MUST be covered by the existing authorization mechanism.
+
 Canonical: `docs/FC011_PUBLIC_REMOTE_EXECUTION.md`
 Registry: `registry/fc011_requests.json`
 Helper: `tools/fc011_remote_exec.py`

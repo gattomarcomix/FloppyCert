@@ -85,6 +85,18 @@ Source transfer uses the protected mechanism already adopted by FloppyCert.
 Publication of private sources, credentials, reserved artifacts, or logs that expose proprietary code is forbidden.
 DEV_TEST requests respect these constraints in full.
 
+### 8.1. WESTA public PATCH_EXEC manifest
+
+The PATCH_EXEC manifest MUST reside on the competent authorized public FloppyCert node. It MUST contain only material permitted by PUBLIC_CI_BOUNDARY.
+
+The existing authorization MUST bind the request, manifest identity, applicable revision, execution scope and workflow identity. Manifest publication does not confer additional authority.
+
+Authorization remains valid exclusively across verified CAS metadata transitions within its original scope, provided the approved material and execution contract remain unchanged. A change to executable workflow content is not automatically a metadata transition; the resulting revision MUST be covered by the existing authorization mechanism. Any deviation MUST fail closed.
+
+The public consumer MUST NOT retrieve a private manifest or infer execution or publication authority from manifest availability.
+
+Existing node, lease, WESTA, reconciliation and dispatch restrictions remain binding.
+
 ## 9. Operational discipline
 
 Chats focus on their canonical missions. Without a local environment they commission the required tests to FloppyCert, analyse the results and correct the code from the received evidence.
