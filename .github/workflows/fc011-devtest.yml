@@ -1,5 +1,5 @@
 name: FC011 DEV_TEST
-run-name: 'DEV_TEST ${{ inputs.request_id }} SHA ${{ inputs.source_sha }}'
+run-name: "${{ inputs.test == 'patch_exec_alignment_fixture' && inputs.fce_correlation || format('DEV_TEST {0} SHA {1}', inputs.request_id, inputs.source_sha) }}"
 on:
   workflow_dispatch:
     inputs:
@@ -16,13 +16,19 @@ on:
         required: false
         type: string
         default: ''
+      fce_correlation:
+        description: 'PATCH_EXEC only: title derived from persisted FCE work lease'
+        required: false
+        type: string
+        default: ''
 permissions:
   contents: read
+  actions: read
 jobs:
   dev-test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    if: github.ref == 'refs/heads/main' && (github.repository == 'gattomarcomix/FloppyCert' || github.repository == 'gattomarcomix/FloppyCert-A' || github.repository == 'gattomarcomix/FloppyCert-B' || github.repository == 'gattomarcomix/FloppyCert-C')
+    if: inputs.test != 'patch_exec_alignment_fixture' && github.ref == 'refs/heads/main' && (github.repository == 'gattomarcomix/FloppyCert' || github.repository == 'gattomarcomix/FloppyCert-A' || github.repository == 'gattomarcomix/FloppyCert-B' || github.repository == 'gattomarcomix/FloppyCert-C')
     env:
       RID: ${{ inputs.request_id }}
       SHA: ${{ inputs.source_sha }}
@@ -30,6 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          fetch-depth: ${{ inputs.test == 'patch_exec_alignment_fixture' && '0' || '1' }}
           persist-credentials: false
       - name: Validate FC011 worker contract
         run: python3 -m unittest discover -s tools -p 'test_fc011_*.py' -v
@@ -39,7 +46,127 @@ jobs:
           MARKER: ${{ secrets.FLOPPYC }}
         run: |
           bash tools/fc011_devtest_admission.sh
+      - name: Validate PATCH_EXEC dispatch identity
+        if: inputs.test == 'patch_exec_alignment_fixture'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = gattomarcomix/FloppyCert
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_JOB" = dev-test
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "${{ github.event.repository.private }}" = false
+          test "${{ github.event.repository.fork }}" = false
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq '.full_name == "gattomarcomix/FloppyCert" and .private == false and .fork == false')" = true
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          export PATCH_RUN_TITLE="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .display_title)"
+          unset GH_TOKEN
+          PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tools python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          from fc011_devtest_queue import validate_queue
+          from fc011_patch_contract import resolve, public_fixture, PATH
+          from fc_work_lease import work_id, validate_lease
+          from fc_dispatch_evidence import correlation_title
+          from fc_dispatch_attestation import preflight_attestation
+          row = validate_queue(json.loads(Path('registry/fc011_requests.json').read_text()),
+                               os.environ['RID'], os.environ['SHA'], os.environ['TEST'])
+          registry = json.loads(Path('registry/authorized_branches.json').read_text())
+          resolve(row, os.environ['TEST'], os.environ['GITHUB_REPOSITORY'], registry)
+          public_fixture(row['patch_exec'], Path(PATH).read_bytes())
+          canonical = json.dumps(dict(request_id=row['id'], patch_exec=row['patch_exec']), sort_keys=True, separators=(',', ':')).encode('ascii')
+          work = dict(schema_version=1, source=os.environ['GITHUB_REPOSITORY'], source_sha=row['sha'], gate='PATCH_EXEC', config_digest=hashlib.sha256(canonical).hexdigest())
+          lease = validate_lease(json.loads(Path('registry/work_leases', work_id(work)+'.json').read_text()), work)
+          import time
+          if lease['state'] != 'DISPATCH_UNKNOWN' or int(time.time()) >= lease['expires_at']:
+              raise ValueError('PATCH_EXEC_LEASE')
+          if correlation_title(work, lease) != os.environ['PATCH_RUN_TITLE']:
+              raise ValueError('PATCH_EXEC_CORRELATION')
+          evidence = preflight_attestation(work, lease, run_id=int(os.environ['GITHUB_RUN_ID']), workflow_sha=os.environ['GITHUB_WORKFLOW_SHA'])
+          print('FCE_ATTESTATION_V1 '+json.dumps(evidence, sort_keys=True, separators=(',', ':')))
+          PY
+      - name: Run admitted PATCH_EXEC fixture
+        if: inputs.test == 'patch_exec_alignment_fixture'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = gattomarcomix/FloppyCert
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_JOB" = dev-test
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "${{ github.event.repository.private }}" = false
+          test "${{ github.event.repository.fork }}" = false
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq '.full_name == "gattomarcomix/FloppyCert" and .private == false and .fork == false')" = true
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          live=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          test "$live" = "$GITHUB_WORKFLOW_SHA"
+          test "$(git rev-parse HEAD)" = "$live"
+          git merge-base --is-ancestor "$SHA" "$live"
+          git worktree add --quiet --detach "$RUNNER_TEMP/patch-candidate" "$SHA"
+          export PATCH_LIVE_HEAD="$live"
+          unset GH_TOKEN
+          PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tools python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          from fc011_devtest_queue import validate_queue
+          from fc011_patch_worker import execute
+          row = validate_queue(json.loads(Path('registry/fc011_requests.json').read_text()),
+                               os.environ['RID'], os.environ['SHA'], os.environ['TEST'])
+          tmp = Path(os.environ['RUNNER_TEMP'])
+          result = execute(row, os.environ['TEST'], os.environ['GITHUB_REPOSITORY'],
+                  tmp/'patch-candidate', os.environ['PATCH_LIVE_HEAD'],
+                  tmp/'patch-exec-receipt.json',
+                  workflow_root=Path.cwd(), workflow_sha=os.environ['GITHUB_WORKFLOW_SHA'],
+                  request_revision=os.environ['GITHUB_SHA'])
+          fields = set('request_id head live_head workflow_sha request_revision postimage preimage patch_sha256 exit_code passed publication_authorized westa_attested repository run_id attempt job'.split())
+          if set(result) != fields or result['passed'] is not True:
+              raise ValueError('PATCH_EXEC_PUBLIC_RECEIPT')
+          (tmp/'patch-exec-receipt.json').write_text(json.dumps(result))
+          PY
+      - name: Upload PATCH_EXEC receipt (not WESTA attested)
+        id: patch_receipt_upload
+        if: success() && inputs.test == 'patch_exec_alignment_fixture'
+        uses: actions/upload-artifact@v4
+        with:
+          name: 'fc011-patch-${{ inputs.request_id }}-${{ github.run_attempt }}'
+          path: ${{ runner.temp }}/patch-exec-receipt.json
+          if-no-files-found: error
+      - name: Validate PATCH_EXEC final evidence
+        if: success() && inputs.test == 'patch_exec_alignment_fixture'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PATCH_ARTIFACT_ID: ${{ steps.patch_receipt_upload.outputs.artifact-id }}
+          PATCH_ARTIFACT_DIGEST: ${{ steps.patch_receipt_upload.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_JOB" = dev-test
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          export PATCH_JOB_ID="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/1/jobs?per_page=100" --jq 'if .total_count == 1 and (.jobs|length) == 1 and .jobs[0].name == "dev-test" then .jobs[0].id else error("job identity") end')"
+          unset GH_TOKEN
+          PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tools python3 - <<'PYCODE'
+          import hashlib, json, os, re
+          from pathlib import Path
+          from fc011_devtest_queue import validate_queue
+          row = validate_queue(json.loads(Path('registry/fc011_requests.json').read_text()), os.environ['RID'], os.environ['SHA'], os.environ['TEST'])
+          canonical = json.dumps(dict(request_id=row['id'], patch_exec=row['patch_exec']), sort_keys=True, separators=(',', ':')).encode('ascii')
+          digest = os.environ['PATCH_ARTIFACT_DIGEST'].removeprefix('sha256:')
+          if not re.fullmatch('[0-9a-f]{64}', digest):
+              raise ValueError('artifact digest')
+          ids = [os.environ[k] for k in ('GITHUB_RUN_ID', 'PATCH_JOB_ID', 'PATCH_ARTIFACT_ID')]
+          if any(not re.fullmatch('[1-9][0-9]*', x) for x in ids):
+              raise ValueError('numeric identity')
+          run, job, artifact = map(int, ids)
+          evidence = dict(schema_version=1, repository=os.environ['GITHUB_REPOSITORY'], workflow_sha=os.environ['GITHUB_WORKFLOW_SHA'], request_id=row['id'], config_digest=hashlib.sha256(canonical).hexdigest(), run_id=run, attempt=1, job_id=job, step='Validate PATCH_EXEC final evidence', artifact_id=artifact, artifact_digest='sha256:'+digest)
+          print('FCE_PATCH_FINAL_V1 '+json.dumps(evidence, sort_keys=True, separators=(',', ':')))
+          PYCODE
       - uses: actions/checkout@v5
+        if: inputs.test != 'patch_exec_alignment_fixture'
         with:
           repository: gattomarcomix/FloppyC
           ref: ${{ inputs.source_sha }}

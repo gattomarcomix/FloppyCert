@@ -1,0 +1,32 @@
+name: PATCH_EXEC read-only diagnostic
+on:
+  workflow_dispatch:
+    inputs:
+      request_id:
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnostic:
+    if: github.actor == 'gattomarcomix' && (github.repository == 'gattomarcomix/FloppyCert' || github.repository == 'gattomarcomix/FloppyCert-A' || github.repository == 'gattomarcomix/FloppyCert-B' || github.repository == 'gattomarcomix/FloppyCert-C') && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read-only diagnostic
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FC011_PIN_READ_TOKEN: ${{ secrets.FC011_PIN_READ_TOKEN }}
+          FC011_APPROVAL_INDEX_SHA256: ${{ vars.FC011_APPROVAL_INDEX_SHA256 }}
+          DIAGNOSTIC_REQUEST: ${{ inputs.request_id }}
+        run: |
+          if python3 -B tools/fc011_patch_diagnostic.py >/dev/null 2>&1; then
+            echo DIAGNOSTIC_OK
+          else
+            echo DIAGNOSTIC_HOLD
+            exit 1
+          fi

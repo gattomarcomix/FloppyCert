@@ -7,8 +7,27 @@ import time
 import urllib.request
 import urllib.error
 
+# Import-safe transport defaults: never sourced from patch_context.
+# Runtime authorization still requires the exact GitHub Actions identity.
+root = '/repos/' + os.environ.get('GITHUB_REPOSITORY', '')
+token = os.environ.get('GITHUB_TOKEN', '')
+
+def _patch_transport():
+    """Obtain the original FC011 transport from the authenticated job environment."""
+    repository = os.environ.get('GITHUB_REPOSITORY')
+    if (repository != 'gattomarcomix/FloppyCert'
+            or os.environ.get('GITHUB_REF') != 'refs/heads/main'
+            or root != '/repos/' + repository
+            or not token or token != os.environ.get('GITHUB_TOKEN')):
+        raise ValueError('PATCH_EXEC_TRANSPORT_IDENTITY_HOLD')
+    return api, checked, root, token
+
 REGISTRY = "registry/fc011_requests.json"
 RECEIPTS = "registry/fc011_receipts"
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
 
 def api(method, path, token, payload=None):
     url = "https://api.github.com" + path
@@ -20,7 +39,11 @@ def api(method, path, token, payload=None):
         "Content-Type": "application/json",
     })
     try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        # Never forward manifest, dispatch or pin credentials to redirect targets.
+        opener = (urllib.request.build_opener(_NoRedirect()).open
+                  if '/contents/inbox/LINE-0/' in path or (method == 'POST' and path.endswith('/fc011-devtest.yml/dispatches')) or path.startswith('/repos/gattomarcomix/FloppyChat/') or '/actions/variables/' in path
+                  else urllib.request.urlopen)
+        with opener(req, timeout=60) as resp:
             body = resp.read()
             if resp.status == 204 or not body:
                 return {"_status": resp.status}
@@ -184,7 +207,532 @@ def evidence(r):
     return result
 
 
-def reconcile(r):
+def patch_authorized_identity(row):
+    """Only explicitly enumerated queue lifecycle fields are mutable."""
+    from copy import deepcopy
+    operational = {'state', 'classification', 'dispatched_at', 'run_id',
+                   'hold_reason', 'last_error', 'last_error_body'}
+    if row.get('state') not in ('PENDING', 'RUNNING', 'DISPATCHED_UNCONFIRMED', 'SUSPENDED'):
+        raise ValueError('PATCH_EXEC_AUTHORITY_STATE')
+    return deepcopy({k: v for k, v in row.items() if k not in operational})
+
+
+def patch_g3_context(row):
+    from fc_federated_identity import resolve_worker
+    if os.environ.get('GITHUB_ACTIONS') == 'true' and any(
+            os.environ.get(k) for k in ('FLOPPYC_REPO_TOKEN', 'FLOPPYCHAT_REPO_TOKEN')):
+        raise ValueError('PATCH_EXEC_PRIVATE_CREDENTIAL_PRESENT')
+    node = resolve_worker(os.environ.get('GITHUB_REPOSITORY'), row['patch_exec']['repository'])
+    if (not node or root != '/repos/'+node or os.environ.get('GITHUB_REF') != 'refs/heads/main'
+            or not token or token != os.environ.get('GITHUB_TOKEN')):
+        raise ValueError('PATCH_EXEC_TRANSPORT_IDENTITY_HOLD')
+    from fc011_patch_g3 import build_context
+    from fc011_approval_provider import deployment_approval_lookup
+    from fc_remote_cas import observe_remote_file
+    from pathlib import Path
+    return build_context(row, api=api, token=token, env=os.environ,
+        checkout=Path(__file__).resolve().parent.parent, observe=observe_remote_file,
+        lookup=deployment_approval_lookup, acquire=acquire_patch_authority)
+
+
+def acquire_patch_authority(r, ctx):
+    """Use deployment-pinned FC011 approval; never trust a caller boolean."""
+    import hashlib
+    from datetime import datetime, timezone
+    from fc011_approval_provider import deployment_approval_lookup
+    from fc011_manifest_acquisition import read_public_patch
+    from fc_remote_cas import observe_remote_file
+    from fc_blob_identity import git_blob_sha
+    from fc_federated_identity import resolve_worker
+    node = resolve_worker(os.environ.get('GITHUB_REPOSITORY'))
+    if not node or root != '/repos/' + node or r['patch_exec'].get('repository') != node:
+        raise ValueError('PATCH_EXEC_AUTHORITY_NODE')
+    def canonical(value):
+        return json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('ascii')
+    def unique(items):
+        result = {}
+        for k, v in items:
+            if k in result:
+                raise ValueError('PATCH_EXEC_DUPLICATE_KEY')
+            result[k] = v
+        return result
+    # Use original authenticated GET, not the context's injected readers.
+    def read(repo, suffix):
+        if repo != node:
+            raise ValueError('PATCH_EXEC_AUTHORITY_NODE')
+        return checked(api('GET', root + suffix, token))
+    head, blob = observe_remote_file(node, 'main', REGISTRY, read)
+    if head != ctx['expected_head'] or blob is None:
+        raise ValueError('PATCH_EXEC_AUTHORITY_HEAD')
+    item = read(node, '/git/blobs/' + blob)
+    raw = base64.b64decode(''.join(item['content'].split()), validate=True)
+    if item.get('sha') != blob or item.get('encoding') != 'base64' or git_blob_sha(raw) != blob:
+        raise ValueError('PATCH_EXEC_AUTHORITY_BLOB')
+    rows = [x for x in json.loads(raw, object_pairs_hook=unique)['requests'] if x.get('id') == r['id']]
+    if len(rows) != 1 or rows[0] != r:
+        raise ValueError('PATCH_EXEC_AUTHORITY_REQUEST')
+    lookup = deployment_approval_lookup(Path(__file__).resolve().parent.parent, os.environ)
+    approval = lookup(r['id'])
+    if (type(approval) is not dict or type(approval.get('schema_version')) is not int
+            or approval['schema_version'] != 1 or approval.get('authority') != 'LINE 0'
+            or approval.get('decision') != 'APPROVED' or approval.get('revoked') is not False):
+        raise ValueError('PATCH_EXEC_AUTHORITY_APPROVAL')
+    expiry = datetime.strptime(approval['expires_at'], '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc)
+    if datetime.now(timezone.utc) >= expiry:
+        raise ValueError('PATCH_EXEC_AUTHORITY_EXPIRED')
+    scope = approval['scope']
+    m = r['patch_exec']
+    if (r.get('service') != 'DEV_TEST' or r.get('test') != 'patch_exec_alignment_fixture'
+            or r.get('requester') != 'FLOPPYCERT-ALIGNMENT' or m.get('repository') != node
+            or m.get('branch') != 'main' or m.get('publication_authorized') is not False
+            or r['sha'] != m['expected_head'] or r['id'] != m['request_id']):
+        raise ValueError('PATCH_EXEC_AUTHORITY_SCOPE')
+    expected = dict(request_id=r['id'], repository=node, branch='main',
+        candidate=r['sha'],
+        request_digest=hashlib.sha256(canonical(patch_authorized_identity(r))).hexdigest(),
+        config_digest=hashlib.sha256(canonical(dict(request_id=r['id'], patch_exec=m))).hexdigest(),
+        manifest_path=scope['manifest_path'], manifest_revision=scope['manifest_revision'],
+        workflow_sha=ctx['authorized_workflow_sha'], workflow_blob=ctx['authorized_workflow_blob'])
+    if scope != expected:
+        raise ValueError('PATCH_EXEC_AUTHORITY_BINDING')
+    workflow = read(node, '/contents/.github/workflows/fc011-devtest.yml?ref=' + expected['workflow_sha'])
+    if workflow.get('sha') != expected['workflow_blob']:
+        raise ValueError('PATCH_EXEC_AUTHORITY_WORKFLOW')
+    read_public_patch(api, token, node, r, scope, head, read)
+    if observe_remote_file(node, 'main', REGISTRY, read) != (head, blob):
+        raise ValueError('PATCH_EXEC_AUTHORITY_DRIFT')
+    # No transport/provenance authority is implied by approval alone.
+    return dict(ctx, authority_verified=True, approval_scope=expected, approval_expiry=int(expiry.timestamp()),
+                observed_request_head=head, observed_request_blob=blob)
+
+
+def prepare_patch_dispatch(r, *, expected_head, now, ttl, read, read_blob,
+                           execute, registry, authority_verified=False):
+    """Prepare the lease only. No workflow submission."""
+    from fc011_patch_contract import resolve, SELECTOR
+    from fc_work_lease import (validate_work, initial_lease, acquire_initial_lease,
+                               persist_lease_transition, transition_lease, validate_lease)
+    from fc_dispatch_evidence import correlation_title
+    import hashlib
+    if authority_verified is not True:
+        return ('HOLD_AUTHORITY', None)
+    try:
+        node = 'gattomarcomix/FloppyCert'
+        if (r.get('service') != 'DEV_TEST' or r.get('test') != SELECTOR
+                or r.get('requester') != 'FLOPPYCERT-ALIGNMENT'
+                or r.get('state') != 'PENDING' or not r.get('dispatched_at')
+                or r.get('run_id') is not None or r['id'] != r['patch_exec']['request_id']):
+            return ('HOLD_PATCH_REQUEST', None)
+        resolve(r, SELECTOR, node, registry)
+        canonical = json.dumps(dict(request_id=r['id'], patch_exec=r['patch_exec']),
+                               sort_keys=True, separators=(',', ':')).encode('ascii')
+        work = validate_work(dict(schema_version=1, source=node, source_sha=r['sha'],
+                     gate='PATCH_EXEC', config_digest=hashlib.sha256(canonical).hexdigest()))
+        lease = initial_lease(work, node, now=now, ttl=ttl)
+        status, head = acquire_initial_lease(work, worker=node, now=now, ttl=ttl,
+            expected_head=expected_head, read=read, execute=execute,
+            authority_verified=authority_verified)
+        if status != 'ACQUIRED':
+            return (status, None)
+        args = dict(worker=node, epoch=lease['epoch'], attempt=lease['attempt'],
+                    now=now, target='DISPATCH_UNKNOWN')
+        status, final_head = persist_lease_transition(work, lease, **args,
+            expected_head=head, read=read, read_blob=read_blob, execute=execute,
+            authority_verified=authority_verified)
+        if status != 'TRANSITIONED':
+            return (status, None)
+        current = validate_lease(transition_lease(lease, work, **args), work)
+        return ('PREPARED_NOT_DISPATCHED', dict(head=final_head, work=work, lease=current,
+            inputs=dict(request_id=r['id'], source_sha=r['sha'], test=SELECTOR,
+                        fce_correlation=correlation_title(work, current))))
+    except (ValueError, TypeError, KeyError, OSError, RuntimeError):
+        return ('HOLD_PATCH_PREPARATION', None)
+
+
+def validate_patch_receipt(r, run, job, receipt, attestation, work, lease):
+    """Check bindings after trusted acquisition; never authenticate input here."""
+    m = r['patch_exec']
+    if r.get('service') != 'DEV_TEST' or r.get('test') != 'patch_exec_alignment_fixture':
+        raise ValueError('PATCH_EXEC_SELECTOR')
+    if not r.get('dispatched_at') or r.get('requester') != m.get('actor'):
+        raise ValueError('PATCH_EXEC_REQUEST')
+    if run.get('status') != 'completed' or run.get('conclusion') != 'success':
+        raise ValueError('PATCH_EXEC_RUN')
+    for key in ('run_id', 'attempt'):
+        if type(run.get(key)) is not int or run[key] <= 0 or job.get(key) != run[key]:
+            raise ValueError('PATCH_EXEC_ATTEMPT')
+    if run['attempt'] != 1:
+        raise ValueError('PATCH_EXEC_BOOTSTRAP_ATTEMPT')
+    if receipt.get('run_id') != run['run_id'] or receipt.get('attempt') != run['attempt']:
+        raise ValueError('PATCH_EXEC_RECEIPT_ATTEMPT')
+    if receipt.get('repository') != m.get('repository') or receipt.get('repository') != 'gattomarcomix/FloppyCert':
+        raise ValueError('PATCH_EXEC_RECEIPT_REPOSITORY')
+    if run.get('repository') != m.get('repository'):
+        raise ValueError('PATCH_EXEC_RUN_REPOSITORY')
+    if job.get('name') != receipt.get('job') or receipt.get('job') != 'dev-test':
+        raise ValueError('PATCH_EXEC_RECEIPT_JOB')
+    if r.get('run_id', run['run_id']) != run['run_id']:
+        raise ValueError('PATCH_EXEC_DUPLICATE_RUN')
+    if job.get('conclusion') != 'success' or type(job.get('job_id')) is not int or job['job_id'] <= 0:
+        raise ValueError('PATCH_EXEC_JOB')
+    expected = dict(request_id=r['id'], workflow_sha=run['revision'],
+                    request_revision=run['revision'], head=r['sha'],
+                    preimage=m['preimage'], patch_sha256=m['patch_sha256'])
+    if r['sha'] != m['expected_head'] or any(receipt.get(k) != v for k,v in expected.items()):
+        raise ValueError('PATCH_EXEC_IDENTITY')
+    if receipt.get('live_head') != run['revision'] or receipt.get('publication_authorized') is not False:
+        raise ValueError('PATCH_EXEC_SCOPE')
+    if receipt.get('passed') is not True or type(receipt.get('exit_code')) is not int or receipt['exit_code'] != 0:
+        raise ValueError('PATCH_EXEC_TEST')
+    post = receipt.get('postimage', '')
+    if (not isinstance(post, str) or not re.fullmatch('[0-9a-f]{40}', post)
+            or post == m['preimage'] or post != m.get('expected_postimage')):
+        raise ValueError('PATCH_EXEC_POSTIMAGE')
+    binding = dict(expected, run_id=run['run_id'], attempt=run['attempt'],
+                   job_id=job['job_id'], worker_workflow_sha=run['worker_workflow_sha'], postimage=post)
+    from fc_dispatch_attestation import verify_preflight_attestation
+    import hashlib
+    canonical = json.dumps(dict(request_id=r['id'], patch_exec=m),
+                           sort_keys=True, separators=(',', ':')).encode('ascii')
+    if work != dict(schema_version=1, source=m['repository'], source_sha=r['sha'],
+                    gate='PATCH_EXEC', config_digest=hashlib.sha256(canonical).hexdigest()):
+        raise ValueError('PATCH_EXEC_WORK_BINDING')
+    # This function is called only after the original authenticated reader.
+    # Preflight never contains the final postimage.
+    verify_preflight_attestation(work, lease, attestation, run_id=run['run_id'],
+        authorized_workflow_sha=run['revision'], evidence_authenticated=True)
+    return binding
+
+
+def download_patch_artifact(node, suffix):
+    """GitHub authenticated download; never forward token to signed URL."""
+    import urllib.request, urllib.error, urllib.parse
+    if node != 'gattomarcomix/FloppyCert' or not re.fullmatch(r'/actions/artifacts/[1-9][0-9]*/zip', suffix):
+        raise ValueError('PATCH_EXEC_ARTIFACT_TARGET')
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args, **kwargs):
+            return None
+    opener = urllib.request.build_opener(NoRedirect())
+    req = urllib.request.Request('https://api.github.com/repos/' + node + suffix,
+        headers={'Authorization': 'Bearer ' + token, 'User-Agent': 'FloppyCert-FCE',
+                 'Accept': 'application/vnd.github+json'})
+    try:
+        response = opener.open(req, timeout=30)
+    except urllib.error.HTTPError as error:
+        with error:
+            if error.code != 302:
+                raise
+            location = error.headers['Location']
+        url = urllib.parse.urlsplit(location)
+        if (url.scheme != 'https' or url.username or url.password or url.port not in (None, 443)
+                or not url.hostname or not url.hostname.endswith('.blob.core.windows.net')):
+            raise ValueError('PATCH_EXEC_ARTIFACT_REDIRECT')
+        response = opener.open(location, timeout=30)
+    with response:
+        if response.status != 200:
+            raise ValueError('PATCH_EXEC_ARTIFACT_HTTP')
+        raw = response.read(1048577)
+        if len(raw) > 1048576:
+            raise ValueError('PATCH_EXEC_ARTIFACT_SIZE')
+        return raw
+
+
+def read_patch_artifact(request, run_id, artifact_id, expected_digest, *, read_metadata, download):
+    """Acquire exact run artifact bytes; not proof of producing job or authority."""
+    import hashlib, io, zipfile
+    if type(run_id) is not int or run_id < 1 or type(artifact_id) is not int or artifact_id < 1:
+        raise ValueError('PATCH_EXEC_ARTIFACT_ID')
+    if not isinstance(expected_digest, str) or not re.fullmatch('sha256:[0-9a-f]{64}', expected_digest):
+        raise ValueError('PATCH_EXEC_ARTIFACT_DIGEST')
+    node = 'gattomarcomix/FloppyCert'
+    suffix = '/actions/artifacts/' + str(artifact_id)
+    def verify(meta):
+        run = meta['workflow_run']
+        if (meta.get('id') != artifact_id or meta.get('expired') is not False
+                or meta.get('digest') != expected_digest or run.get('id') != run_id
+                or meta.get('name') != 'fc011-patch-' + request['id'] + '-1'
+                or run.get('head_branch') != 'main'):
+            raise ValueError('PATCH_EXEC_ARTIFACT_METADATA')
+        if type(meta.get('size_in_bytes')) is not int or not 0 < meta['size_in_bytes'] <= 1048576:
+            raise ValueError('PATCH_EXEC_ARTIFACT_SIZE')
+        return meta
+    before = verify(read_metadata(node, suffix))
+    raw = download(node, suffix + '/zip')
+    if (type(raw) is not bytes or len(raw) != before['size_in_bytes']
+            or 'sha256:' + hashlib.sha256(raw).hexdigest() != expected_digest):
+        raise ValueError('PATCH_EXEC_ARTIFACT_BYTES')
+    if verify(read_metadata(node, suffix)) != before:
+        raise ValueError('PATCH_EXEC_ARTIFACT_DRIFT')
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        entries = archive.infolist()
+        if (len(entries) != 1 or entries[0].filename != 'patch-exec-receipt.json'
+                or entries[0].file_size > 65536 or entries[0].flag_bits & 1):
+            raise ValueError('PATCH_EXEC_ARTIFACT_LAYOUT')
+        def pairs(items):
+            result = {}
+            for key, value in items:
+                if key in result:
+                    raise ValueError('PATCH_EXEC_ARTIFACT_DUPLICATE_KEY')
+                result[key] = value
+            return result
+        receipt = json.loads(archive.read(entries[0]), object_pairs_hook=pairs)
+    if (type(receipt) is not dict or receipt.get('run_id') != run_id
+            or receipt.get('attempt') != 1 or receipt.get('repository') != node
+            or receipt.get('request_id') != request['id']):
+        raise ValueError('PATCH_EXEC_ARTIFACT_RECEIPT')
+    return receipt
+
+
+def download_patch_step_log(node, suffix):
+    """Selective GitHub step log only; no fallback to whole-job logs."""
+    import urllib.request, urllib.error, urllib.parse
+    from fc_federated_identity import resolve_worker
+    if resolve_worker(os.environ.get('GITHUB_REPOSITORY'), node) != node or not node or root != '/repos/' + node or not re.fullmatch(r'/actions/jobs/[1-9][0-9]*/steps/[1-9][0-9]*/logs', suffix):
+        raise ValueError('PATCH_EXEC_STEP_TARGET')
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args, **kwargs):
+            return None
+    opener = urllib.request.build_opener(NoRedirect())
+    req = urllib.request.Request('https://api.github.com/repos/' + node + suffix,
+        headers={'Authorization': 'Bearer ' + token, 'User-Agent': 'FloppyCert-FCE',
+                 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2026-03-10'})
+    try:
+        response = opener.open(req, timeout=30)
+    except urllib.error.HTTPError as error:
+        with error:
+            if error.code != 302:
+                raise
+            location = error.headers['Location']
+        url = urllib.parse.urlsplit(location)
+        if (url.scheme != 'https' or url.username or url.password or url.port not in (None, 443)
+                or not url.hostname or not url.hostname.endswith('.blob.core.windows.net')):
+            raise ValueError('PATCH_EXEC_STEP_REDIRECT')
+        response = opener.open(location, timeout=30)
+    with response:
+        if response.status != 200:
+            raise ValueError('PATCH_EXEC_STEP_HTTP')
+        raw = response.read(16777217)
+        if not raw or len(raw) > 16777216:
+            raise ValueError('PATCH_EXEC_STEP_SIZE')
+        return raw
+
+
+def patch_step_log_reader(revision, workflow_blob, *, read_metadata, download, final=False):
+    """Bind WESTA's original read_log interface to a selective step endpoint."""
+    def read_log(node, run_id, job_id, attempt):
+        if node != 'gattomarcomix/FloppyCert' or type(attempt) is not int or attempt != 1:
+            raise ValueError('PATCH_EXEC_STEP_SCOPE')
+        def observe():
+            binding = read_patch_run_job(run_id, job_id, revision, workflow_blob,
+                                         read_metadata=read_metadata)
+            job = read_metadata(node, '/actions/jobs/' + str(job_id))
+            if (job.get('id') != job_id or job.get('run_id') != run_id
+                    or job.get('run_attempt') != attempt or job.get('head_sha') != revision
+                    or job.get('name') != 'dev-test' or job.get('status') != 'completed'
+                    or job.get('conclusion') != 'success'):
+                raise ValueError('PATCH_EXEC_STEP_JOB_DRIFT')
+            steps = job.get('steps')
+            if type(steps) is not list or any(type(x) is not dict for x in steps):
+                raise ValueError('PATCH_EXEC_STEP_LIST')
+            numbers = [x.get('number') for x in steps]
+            if any(type(n) is not int or n < 1 for n in numbers) or len(set(numbers)) != len(numbers):
+                raise ValueError('PATCH_EXEC_STEP_NUMBER')
+            name = 'Validate PATCH_EXEC final evidence' if final else 'Validate PATCH_EXEC dispatch identity'
+            matches = [x for x in steps if x.get('name') == name]
+            if final:
+                uploads = [x for x in steps if x.get('name') == 'Upload PATCH_EXEC receipt (not WESTA attested)']
+                if (len(uploads) != 1 or len(matches) != 1 or uploads[0].get('conclusion') != 'success'
+                        or uploads[0].get('status') != 'completed' or matches[0]['number'] != uploads[0]['number'] + 1):
+                    raise ValueError('PATCH_EXEC_UPLOAD_STEP_ORDER')
+            if len(matches) != 1 or matches[0].get('status') != 'completed' or matches[0].get('conclusion') != 'success':
+                raise ValueError('PATCH_EXEC_STEP_IDENTITY')
+            return binding, matches[0]['number']
+        before = observe()
+        raw = download(node, '/actions/jobs/%d/steps/%d/logs' % (job_id, before[1]))
+        if type(raw) is not bytes or not raw or len(raw) > 16777216 or observe() != before:
+            raise ValueError('PATCH_EXEC_STEP_EVIDENCE_DRIFT')
+        return raw
+    return read_log
+
+
+def parse_patch_final(raw, request, work, revision, run_id, job_id):
+    """Final evidence from authenticated selective log, never from receipt."""
+    import hashlib
+    marker = 'FCE_PATCH_FINAL_V1 '
+    if type(raw) is not bytes or not raw or len(raw) > 16777216:
+        raise ValueError('PATCH_EXEC_FINAL_SIZE')
+    lines = raw.decode('utf-8', errors='strict').splitlines()
+    matches = []
+    for line in lines:
+        line = re.sub(r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z ', '', line)
+        if line.startswith(marker):
+            matches.append(line[len(marker):])
+    if len(matches) != 1:
+        raise ValueError('PATCH_EXEC_FINAL_COUNT')
+    def unique(pairs):
+        out = {}
+        for k, v in pairs:
+            if k in out:
+                raise ValueError('PATCH_EXEC_FINAL_DUPLICATE')
+            out[k] = v
+        return out
+    obj = json.loads(matches[0], object_pairs_hook=unique)
+    canonical = json.dumps(dict(request_id=request['id'], patch_exec=request['patch_exec']), sort_keys=True, separators=(',', ':')).encode('ascii')
+    digest = hashlib.sha256(canonical).hexdigest()
+    expected = dict(schema_version=1, repository='gattomarcomix/FloppyCert', workflow_sha=revision, request_id=request['id'], config_digest=digest, run_id=run_id, attempt=1, job_id=job_id, step='Validate PATCH_EXEC final evidence')
+    if work.get('config_digest') != digest or type(obj) is not dict or set(obj) != set(expected) | {'artifact_id', 'artifact_digest'}:
+        raise ValueError('PATCH_EXEC_FINAL_SCHEMA')
+    if any(type(obj[k]) is not type(v) or obj[k] != v for k,v in expected.items()):
+        raise ValueError('PATCH_EXEC_FINAL_BINDING')
+    if type(obj['artifact_id']) is not int or obj['artifact_id'] < 1 or not isinstance(obj['artifact_digest'], str) or not re.fullmatch('sha256:[0-9a-f]{64}', obj['artifact_digest']):
+        raise ValueError('PATCH_EXEC_FINAL_ARTIFACT')
+    return obj
+
+
+def read_patch_run_job(run_id, job_id, revision, workflow_blob, *, read_metadata):
+    """Independent REST metadata; not proof of step log or artifact origin."""
+    node = 'gattomarcomix/FloppyCert'
+    if any(type(x) is not int or x < 1 for x in (run_id, job_id)):
+        raise ValueError('PATCH_EXEC_RUN_JOB_ID')
+    if any(not isinstance(x, str) or not re.fullmatch('[0-9a-f]{40}', x)
+           for x in (revision, workflow_blob)):
+        raise ValueError('PATCH_EXEC_WORKFLOW_ID')
+    run = read_metadata(node, '/actions/runs/' + str(run_id))
+    job = read_metadata(node, '/actions/jobs/' + str(job_id))
+    workflow = read_metadata(node, '/contents/.github/workflows/fc011-devtest.yml?ref=' + revision)
+    if (run.get('id') != run_id or run.get('run_attempt') != 1
+            or run.get('repository', {}).get('full_name') != node
+            or run.get('head_repository', {}).get('full_name') != node
+            or run.get('head_sha') != revision or run.get('head_branch') != 'main'
+            or run.get('path') != '.github/workflows/fc011-devtest.yml'
+            or run.get('event') != 'workflow_dispatch'
+            or run.get('status') != 'completed' or run.get('conclusion') != 'success'
+            or workflow.get('sha') != workflow_blob):
+        raise ValueError('PATCH_EXEC_RUN_METADATA')
+    if (job.get('id') != job_id or job.get('run_id') != run_id
+            or job.get('run_attempt') != 1 or job.get('head_sha') != revision
+            or job.get('name') != 'dev-test' or job.get('status') != 'completed'
+            or job.get('conclusion') != 'success'):
+        raise ValueError('PATCH_EXEC_JOB_METADATA')
+    return (dict(run_id=run_id, attempt=1, repository=node, revision=revision,
+                 worker_workflow_sha=workflow_blob, status='completed', conclusion='success'),
+            dict(job_id=job_id, run_id=run_id, attempt=1, name='dev-test', conclusion='success'))
+
+
+def reconcile(r, *, patch_context=None):
+    if r.get('test') == 'patch_exec_alignment_fixture' or 'patch_exec' in r:
+        # A workflow conclusion alone cannot attest a patch transaction.
+        # Do not publish a normal FC011 receipt for this experimental selector.
+        if patch_context is None:
+            r['hold_reason'] = 'PATCH_EXEC_WESTA_REQUIRED'
+            return
+        from fc_dispatch_job_evidence import verify_preflight_job
+        from fc_work_lease import persist_attested_reconciliation
+        from fc011_patch_g3 import guarded_execute
+        from copy import deepcopy
+        try:
+            request = deepcopy(r)
+            from fc011_patch_g3 import revalidate
+            from fc011_patch_authenticated_read import bind_authenticated_readers, evidence_readers
+            from fc011_patch_context_provenance import acquire_authenticated_operation
+            from fc_remote_cas import graphql_execute
+            from fc_work_lease import validate_work
+            transport, check, prefix, credential = _patch_transport()
+            revalidate(request, patch_context, rebuild=patch_g3_context)
+            ctx = acquire_patch_authority(request, patch_context)
+            node = request['patch_exec']['repository']
+            repo = check(transport('GET', prefix, credential))
+            if (repo.get('full_name') != node or repo.get('private') is not False
+                    or repo.get('fork') is not False or not request.get('dispatched_at')):
+                raise ValueError('PATCH_EXEC_CONTEXT_PROVENANCE_HOLD')
+            read, read_blob = bind_authenticated_readers(api=transport, checked=check,
+                root=prefix, token=credential)
+            work = validate_work(dict(schema_version=1, gate='PATCH_EXEC', source=node,
+                source_sha=request['sha'], config_digest=ctx['approval_scope']['config_digest']))
+            now = int(time.time())
+            lease = acquire_authenticated_operation(request, work, expected_head=ctx['expected_head'],
+                read=read, now=now, allowed_states=('DISPATCH_UNKNOWN','RUN_BOUND'))
+            from fc011_patch_g3 import execution_revision
+            revision = execution_revision(request, ctx, lease, read, lambda base, tip:
+                check(transport('GET', prefix+'/compare/'+base+'...'+tip, credential)))
+            # The pinned execution revision must contain the same dispatch intent
+            # and the original lease, even after the live lease becomes RUN_BOUND.
+            from fc_blob_identity import git_blob_sha
+            if not re.fullmatch('[a-f0-9]{40}', revision):
+                raise ValueError('PATCH_EXEC_REVISION')
+            def pinned(path):
+                entry = read(node, '/contents/'+path+'?ref='+revision)
+                data = read_blob(node, entry['sha'])
+                if entry.get('type') != 'file' or entry.get('path') != path or git_blob_sha(data) != entry['sha']:
+                    raise ValueError('PATCH_EXEC_PINNED_FILE')
+                return data
+            if git_blob_sha(pinned(REGISTRY)) != ctx['observed_request_blob']:
+                raise ValueError('PATCH_EXEC_PINNED_QUEUE')
+            original = dict(lease, state='DISPATCH_UNKNOWN', run_id=None)
+            if pinned('registry/work_leases/'+lease['work_id']+'.json') != (
+                    json.dumps(original, sort_keys=True, separators=(',', ':'))+'\n').encode():
+                raise ValueError('PATCH_EXEC_PINNED_LEASE')
+            def execute(query, variables):
+                if (variables['input']['expectedHeadOid'] != ctx['expected_head']
+                        or int(time.time()) >= min(ctx['approval_expiry'], lease['expires_at'])):
+                    raise ValueError('PATCH_EXEC_STALE_RECONCILIATION')
+                return graphql_execute(credential, query, variables)
+            page, jobs = evidence_readers(read, revision)
+            ctx.update(now=now, read=read, read_blob=read_blob, execute=execute,
+                       read_page=page, read_jobs=jobs)
+            expected_post = request['patch_exec'].get('expected_postimage')
+            if not isinstance(expected_post, str) or not re.fullmatch('[0-9a-f]{40}', expected_post):
+                r['hold_reason'] = 'PATCH_EXEC_EXPECTED_POSTIMAGE_REQUIRED'
+                return
+            def validate_final(work, current, evidence, att):
+                rid = evidence['run_id']
+                preflight_job = verify_preflight_job(work, current, rid,
+                    read_jobs=ctx['read_jobs'], authority_verified=ctx['authority_verified'])
+                def read_metadata(node, suffix):
+                    if node != 'gattomarcomix/FloppyCert' or root != '/repos/' + node:
+                        raise ValueError('PATCH_EXEC_METADATA_TARGET')
+                    return checked(api('GET', root + suffix, token))
+                run, job = read_patch_run_job(rid, preflight_job['job_id'], revision,
+                    ctx['authorized_workflow_blob'], read_metadata=read_metadata)
+                final_reader = patch_step_log_reader(revision, ctx['authorized_workflow_blob'],
+                    read_metadata=read_metadata, download=download_patch_step_log, final=True)
+                final = parse_patch_final(final_reader(current['worker'], rid, job['job_id'], 1),
+                    request, work, revision, rid, job['job_id'])
+                receipt = read_patch_artifact(request, rid, final['artifact_id'],
+                    final['artifact_digest'], read_metadata=read_metadata,
+                    download=download_patch_artifact)
+                # Only the selective final step binds upload outputs to this job.
+                if (final['job_id'] != preflight_job['job_id'] or
+                        final['run_id'] != rid or final['attempt'] != preflight_job['run_attempt']):
+                    raise ValueError('PATCH_EXEC_ARTIFACT_JOB_PROVENANCE_HOLD')
+                from fc_dispatch_evidence import correlation_title
+                metadata = read_metadata(node, '/actions/runs/' + str(rid))
+                if metadata.get('display_title') != correlation_title(work, current):
+                    raise ValueError('PATCH_EXEC_TITLE_DRIFT')
+                if (run['run_id'] != rid or run['revision'] != revision
+                        or job['job_id'] != preflight_job['job_id']):
+                    raise ValueError('PATCH_EXEC_FINAL_PROVENANCE')
+                binding = validate_patch_receipt(request, run, job, receipt, att, work, current)
+                if binding['postimage'] != expected_post:
+                    raise ValueError('PATCH_EXEC_EXPECTED_POSTIMAGE')
+                binding['final_evidence'] = final
+                return (binding, run, job, receipt)
+            # WESTA re-reads both evidence sets before submitting the CAS.
+            status, oid = persist_attested_reconciliation(work, lease,
+                now=ctx['now'], expected_head=ctx['expected_head'], read=ctx['read'],
+                read_blob=ctx['read_blob'], execute=guarded_execute(request, patch_context,
+                    rebuild=patch_g3_context, execute=ctx['execute']), read_page=ctx['read_page'],
+                read_jobs=ctx['read_jobs'], read_log=patch_step_log_reader(
+                    revision, ctx['authorized_workflow_blob'],
+                    read_metadata=lambda node, suffix: checked(api('GET', '/repos/' + node + suffix, token)),
+                    download=download_patch_step_log),
+                authorized_workflow_sha=revision, authority_verified=ctx['authority_verified'],
+                validate_final=validate_final, patch_request=request)
+            r['hold_reason'] = 'PATCH_EXEC_' + status
+            return (status, oid)
+        except Exception:
+            r['hold_reason'] = 'PATCH_EXEC_EVIDENCE_UNVERIFIED'
+        return
     rows = evidence(r)
     if not rows:
         r["classification"] = "DISPATCHED_UNCONFIRMED"
@@ -203,7 +751,118 @@ def reconcile(r):
     r.update(state=state, classification="RECEIPT_VERIFIED")
 
 
-def dispatch(r):
+def dispatch(r, *, patch_context=None):
+    if r.get('test') == 'patch_exec_alignment_fixture' or 'patch_exec' in r:
+        from fc011_patch_authenticated_read import bind_authenticated_readers
+        from fc011_patch_context_provenance import acquire_authenticated_operation
+        from fc011_patch_g3 import guarded_execute, revalidate
+        from fc_remote_cas import observe_remote_file, graphql_execute
+        from fc_blob_identity import git_blob_sha
+        transport, check, prefix, credential = _patch_transport()
+        if not patch_context or r.get('state') != 'PENDING' or r.get('dispatched_at'):
+            raise RuntimeError('PATCH_EXEC_BOOTSTRAP_HOLD')
+        revalidate(r, patch_context, rebuild=patch_g3_context)
+        ctx = acquire_patch_authority(r, patch_context)
+        read, read_blob = bind_authenticated_readers(
+            api=transport, checked=check, root=prefix, token=credential)
+        node = 'gattomarcomix/FloppyCert'
+        expected = ctx['expected_head']
+        # Public hub only. Fail closed on missing visibility metadata.
+        repository = check(transport('GET', prefix, credential))
+        if repository.get('full_name') != node:
+            raise ValueError('PATCH_EXEC_REPOSITORY_IDENTITY')
+        if repository.get('private') is not False or repository.get('fork') is not False:
+            raise RuntimeError('PATCH_EXEC_WORKFLOW_VISIBILITY_HOLD')
+        def pairs(items):
+            result = {}
+            for key, value in items:
+                if key in result:
+                    raise ValueError('PATCH_EXEC_DUPLICATE_KEY')
+                result[key] = value
+            return result
+        def snapshot(path, pinned=None):
+            head, blob = observe_remote_file(node, 'main', path, read)
+            if head != expected or blob is None or (pinned is not None and blob != pinned):
+                raise ValueError('PATCH_EXEC_SNAPSHOT_DRIFT')
+            raw = read_blob(node, blob)
+            if type(raw) is not bytes or git_blob_sha(raw) != blob:
+                raise ValueError('PATCH_EXEC_SNAPSHOT_BLOB')
+            return raw
+        queue = json.loads(snapshot('registry/fc011_requests.json'), object_pairs_hook=pairs)
+        rows = [row for row in queue['requests'] if row.get('id') == r['id']]
+        if len(rows) != 1 or rows[0] != r:
+            raise ValueError('PATCH_EXEC_REQUEST_SNAPSHOT')
+        m = rows[0]['patch_exec']
+        registry = json.loads(snapshot('registry/authorized_branches.json', m['registry_blob']), object_pairs_hook=pairs)
+        from fc011_patch_contract import PATH
+        if m['path'] != PATH or git_blob_sha(snapshot(PATH)) != m['preimage']:
+            raise ValueError('PATCH_EXEC_PREIMAGE')
+        workflow = '.github/workflows/fc011-devtest.yml'
+        snapshot(workflow, ctx['authorized_workflow_blob'])
+        if expected != ctx['authorized_workflow_sha']:
+            if not re.fullmatch('[a-f0-9]{40}', ctx['authorized_workflow_sha']):
+                raise ValueError('PATCH_EXEC_REVISION')
+            delta = check(transport('GET', prefix+'/compare/'+ctx['authorized_workflow_sha']+'...'+expected, credential))
+            changes = delta['files']
+            if (delta['status'] != 'ahead' or delta['merge_base_commit']['sha'] != ctx['authorized_workflow_sha']
+                    or not 1 <= len(changes) <= 3 or any(
+                        file['filename'] not in (REGISTRY, 'config/fc011_approval_index.json', ctx['approval_scope']['manifest_path'])
+                        or file['status'] not in ('added','modified') for file in changes)):
+                raise ValueError('PATCH_EXEC_APPROVED_BASE_DRIFT')
+        from fc011_patch_contract import public_fixture
+        public_fixture(m, snapshot(PATH))
+        expiry = ctx['approval_expiry']
+
+        def submit(query, variables):
+            if int(time.time()) >= expiry:
+                raise ValueError('PATCH_EXEC_AUTHORITY_EXPIRED')
+            return graphql_execute(credential, query, variables)
+
+        def execute(query, variables):
+            # Second CAS pins the commit confirmed by acquire_initial_lease.
+            pin = dict(patch_context, expected_head=variables['input']['expectedHeadOid'])
+            return guarded_execute(r, pin, rebuild=patch_g3_context,
+                                   execute=submit)(query, variables)
+
+        now = int(time.time())
+        pending = dict(r, classification='DISPATCHED_UNCONFIRMED', dispatched_at=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now)))
+        status, prepared = prepare_patch_dispatch(pending, expected_head=expected,
+            now=now, ttl=expiry-now, read=read, read_blob=read_blob,
+            execute=execute, registry=registry, authority_verified=ctx['authority_verified'])
+        if status != 'PREPARED_NOT_DISPATCHED':
+            return status, None
+        revalidate(r, dict(patch_context, expected_head=prepared['head']), rebuild=patch_g3_context)
+        current = acquire_authenticated_operation(r, prepared['work'],
+            expected_head=prepared['head'], read=read, now=int(time.time()),
+            allowed_states=('DISPATCH_UNKNOWN',))
+        if current != prepared['lease'] or int(time.time()) >= expiry:
+            raise ValueError('PATCH_EXEC_LEASE_CONTEXT_MISMATCH')
+        # Worker admission reads the persisted row. Fence it before the sole POST.
+        from fc_remote_cas import remote_file_transaction
+        rows[0].update(pending)
+        payload = (json.dumps(queue, indent=2, allow_nan=False)+'\n').encode()
+        status, oid = remote_file_transaction(node, 'main', REGISTRY, prepared['head'],
+            ctx['observed_request_blob'], payload, 'FC011 mark dispatch intent', read, execute)
+        if status != 'COMMITTED':
+            return status, None
+        revalidate(pending, dict(patch_context, expected_head=oid), rebuild=patch_g3_context)
+        if acquire_authenticated_operation(pending, prepared['work'], expected_head=oid,
+                read=read, now=int(time.time()), allowed_states=('DISPATCH_UNKNOWN',)) != current:
+            raise ValueError('PATCH_EXEC_LEASE_CONTEXT_MISMATCH')
+        if int(time.time()) >= min(expiry, current['expires_at']):
+            raise ValueError('PATCH_EXEC_EXPIRED')
+        from fc011_patch_g3 import execution_revision
+        if execution_revision(pending, dict(ctx, expected_head=oid, observed_request_blob=git_blob_sha(payload)),
+                current, read, lambda base, tip: check(transport('GET', prefix+'/compare/'+base+'...'+tip, credential))) != oid:
+            raise ValueError('PATCH_EXEC_CAS_LINEAGE')
+        revalidate(pending, dict(patch_context, expected_head=oid), rebuild=patch_g3_context)
+        if int(time.time()) >= min(expiry, current['expires_at']):
+            raise ValueError('PATCH_EXEC_EXPIRED')
+        try:
+            response = dispatch_dev(prepared['inputs'])
+        except (OSError, ValueError, RuntimeError):
+            return 'DISPATCH_UNKNOWN', None
+        return ('SUBMITTED' if response.get('_status') == 204 else 'DISPATCH_UNKNOWN'), oid
     if r["service"] == "CERT":
         if os.getenv("FC008_OWNER_APPROVED") != "true":
             raise RuntimeError("FC011 owner approval required")
@@ -217,9 +876,12 @@ def dispatch(r):
             accepted[gate] = response.get("_status", 0)
         complete = all(status == 204 for status in accepted.values())
         return {"_status": 204 if complete else 202, "gate_dispatches": accepted}
+    return dispatch_dev(dict(request_id=r["id"], source_sha=r["sha"], test=r.get("test", "")))
+
+
+def dispatch_dev(inputs):
     return api("POST", root + "/actions/workflows/" + DEV + "/dispatches", token,
-               {"ref": "main", "inputs": {"request_id": r["id"], "source_sha": r["sha"],
-                                          "test": r.get("test", "")}})
+               {"ref": "main", "inputs": inputs})
 
 
 def existing_cert_runs(request):
@@ -254,6 +916,10 @@ def valid_cert_manifest(request):
 
 
 def process():
+    # Routing only. Both invocations retain the existing admission checks.
+    scope = os.environ.get('FC011_QUEUE_SCOPE', 'all')
+    if scope not in ('patch', 'ordinary', 'all'):
+        raise ValueError('FC011_QUEUE_SCOPE')
     data, version = remote(REGISTRY)
     queue = data["requests"]
     ids = Counter(r["id"] for r in queue)
@@ -263,7 +929,29 @@ def process():
     for r in queue:
         if r["state"] not in ("PENDING", "RUNNING", "DISPATCHED_UNCONFIRMED", "SUSPENDED"):
             continue
+        is_patch = r.get('test') == 'patch_exec_alignment_fixture' or 'patch_exec' in r
+        if scope != 'all' and is_patch != (scope == 'patch'):
+            continue
         before = dict(r)
+        if is_patch:
+            # Admission is read-only until G3 returns a verified context.
+            # Never convert an incomplete context into write or dispatch authority.
+            try:
+                from fc011_patch_g3 import pertinent
+                if not pertinent(r):
+                    continue
+                ctx = patch_g3_context(r)
+                if (type(ctx) is not dict or not isinstance(ctx.get('expected_head'), str)
+                        or not isinstance(ctx.get('authorized_workflow_sha'), str)
+                        or not isinstance(ctx.get('authorized_workflow_blob'), str)):
+                    raise ValueError('PATCH_EXEC_G3_CONTEXT_INCOMPLETE')
+                if r.get('dispatched_at'):
+                    reconcile(r, patch_context=ctx)
+                else:
+                    dispatch(r, patch_context=ctx)
+            except Exception:
+                print('PATCH_EXEC_G3_AUTHORITY_UNVERIFIED_HOLD')
+            continue
         cert = r["service"] == "CERT"
         sha = r.get("sha", "")
         if not re.fullmatch("[0-9a-f]{40}", sha or ""):

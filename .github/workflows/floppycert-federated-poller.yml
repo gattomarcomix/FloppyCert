@@ -37,8 +37,17 @@ jobs:
 
       - name: Validate FC011 request worker contract
         run: python3 -m unittest discover -s tools -p 'test_fc011_*.py' -v
+      - name: FC011 process public PATCH_EXEC requests
+        if: ${{ false }} # R4 infrastructure only; G3 suspended
+        env:
+          FC011_QUEUE_SCOPE: patch
+          GITHUB_TOKEN: ${{ github.token }}
+          FC011_PIN_READ_TOKEN: ${{ secrets.FC011_PIN_READ_TOKEN }}
+          FC011_APPROVAL_INDEX_SHA256: ${{ vars.FC011_APPROVAL_INDEX_SHA256 }}
+        run: python3 tools/fc011_remote_exec.py process
       - name: FC011 process pending remote execution requests
         env:
+          FC011_QUEUE_SCOPE: ordinary
           GITHUB_TOKEN: ${{ github.token }}
           FC008_OWNER_APPROVED: ${{ github.event_name == 'issue_comment' && github.event.issue.number == 1 && !github.event.issue.pull_request && github.event.action == 'created' && github.event.comment.body == '/fc008 poll' && github.event.comment.user.id == 94183109 && github.actor == github.repository_owner }}
           FLOPPYC_REPO_TOKEN: ${{ secrets.FLOPPYC_REPO_TOKEN }}
