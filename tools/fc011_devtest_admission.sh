@@ -11,9 +11,13 @@ from fc011_profiles import load_profile
 from fc011_devtest_queue import validate_queue
 from fc011_devtest_contract import resolve_contract
 node, test = os.environ["GITHUB_REPOSITORY"], os.environ["TEST"]
-if test not in load_profile(node)[0]:
+if test == "patch_exec_alignment_fixture":
+    if node != "gattomarcomix/FloppyCert":
+        raise SystemExit("PATCH_EXEC_NODE_DENIED")
+elif test not in load_profile(node)[0]:
     raise SystemExit("unsupported_test_selector")
 row = validate_queue(json.loads(Path("registry/fc011_requests.json").read_text()), os.environ["RID"], os.environ["SHA"], test)
 output = os.environ["GITHUB_OUTPUT"]
-resolve_contract(test, row, output, os.environ.get("GITHUB_ENV"))
+resolve_contract(test, row, output, os.environ.get("GITHUB_ENV"),
+                 repository=node)
 PY

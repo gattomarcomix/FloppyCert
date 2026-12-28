@@ -1,7 +1,21 @@
 """Selector-specific DEV_TEST contract resolver, independent of node identity."""
 import math
 
-def resolve_contract(test, r, output, env_output=None):
+def resolve_contract(test, r, output, env_output=None, repository=None):
+    if test == "patch_exec_alignment_fixture":
+        import json
+        from pathlib import Path
+        from fc011_patch_contract import resolve
+        if repository != "gattomarcomix/FloppyCert":
+            raise SystemExit("PATCH_EXEC_NODE_DENIED")
+        registry = json.loads(Path("registry/authorized_branches.json").read_text())
+        resolve(r, test, repository, registry)
+        with open(output, "a") as out:
+            out.write("mode=PATCH_EXEC\naccels=\nsan=0\ntimeout=60\ntest_id=\nstatic=0\n")
+            out.write("expected_postimage=%s\n" % r["patch_exec"]["expected_postimage"])
+        return
+    if "patch_exec" in r:
+        raise SystemExit("PATCH_EXEC_SELECTOR_MISMATCH")
     if test not in {"", "smoke", "build", "1770_vm_cfg_proof_reuse",
                     "2358_vm_mono_wide_fibonacci", "2387_expr_relational",
                     "2522_ini_get_bytecopy_source", "2601_vm_recursive_profile",
