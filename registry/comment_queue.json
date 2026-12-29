@@ -47400,6 +47400,246 @@
       "conclusion": null,
       "created_at": "2026-12-29T09:44:13Z",
       "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: ab825ce48f23d798de5829ae6e1ff002b90e123f\napplicability: RECEIVED\naffected_lines: line/1-core\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181743645": {
+      "type": "SAN_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "021fc6f3054b61f8c2571bc7f950732301335eed",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:00:35Z",
+      "body": "SAN_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 021fc6f3054b61f8c2571bc7f950732301335eed\napplicability: RECEIVED\naffected_lines: line/0-bo143-selective-pick-20261225, line/0-ci001-b054-gate-hold-20261222, line/0-ci001-fcpi-intake, line/0-ci001-pre-wshmem, line/0-ci001-selective-intake-20261221, line/3-runtime, line/4-linear\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181747483": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "c0d259481a07a5d46932b97e8e3fc03af31366e1",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:00:44Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: c0d259481a07a5d46932b97e8e3fc03af31366e1\napplicability: RECEIVED\naffected_lines: line/0-bo143-selective-pick-20261225\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181751200": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "2ee5fafa0315503229f9956cc025954412853a21",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:00:53Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 2ee5fafa0315503229f9956cc025954412853a21\napplicability: RECEIVED\naffected_lines: line/0-bo143-selective-pick-20261225\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181754871": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "976d487a35112807b6092105ff50cf33512b382b",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:01:02Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 976d487a35112807b6092105ff50cf33512b382b\napplicability: RECEIVED\naffected_lines: line/0-bo143-selective-pick-20261225\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181758636": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "b4ab2da31a5b72b6c52ba8e27111c1a1145530b0",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:01:11Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: b4ab2da31a5b72b6c52ba8e27111c1a1145530b0\napplicability: RECEIVED\naffected_lines: line/0-ci001-b054-gate-hold-20261222\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181762224": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "3e972c9bb14ac729b4b13d91552734e0c7ec0a57",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:01:19Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 3e972c9bb14ac729b4b13d91552734e0c7ec0a57\napplicability: RECEIVED\naffected_lines: line/0-ci001-b054-gate-hold-20261222\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181766079": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "3f8e4c06417bdc94e585963a3720914ae8e1aaac",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:01:29Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 3f8e4c06417bdc94e585963a3720914ae8e1aaac\napplicability: RECEIVED\naffected_lines: line/0-ci001-b054-gate-hold-20261222\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181769903": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "1a6bc02bc9d931032deed47c7b2a9136931e6582",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:01:38Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 1a6bc02bc9d931032deed47c7b2a9136931e6582\napplicability: RECEIVED\naffected_lines: line/0-ci001-b054-gate-hold-20261222\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181773531": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "adcda9fc9163e9ee458a98fbcd033a0bc8e0fd97",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:01:46Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: adcda9fc9163e9ee458a98fbcd033a0bc8e0fd97\napplicability: RECEIVED\naffected_lines: line/0-ci001-b054-gate-hold-20261222\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181777119": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "ae6929ccad6b75aa5774f42eb6e65f818ad5ba8b",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:01:55Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: ae6929ccad6b75aa5774f42eb6e65f818ad5ba8b\napplicability: RECEIVED\naffected_lines: line/0-ci001-b054-gate-hold-20261222\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181780721": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "6b0d931bb0347659e69b0d9b190fa65a74e9dac9",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:02:04Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 6b0d931bb0347659e69b0d9b190fa65a74e9dac9\napplicability: RECEIVED\naffected_lines: line/0-ci001-selective-intake-20261221\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181784606": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "4a8078706bde559263cdb367e2fd9ecd47e01931",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:02:13Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 4a8078706bde559263cdb367e2fd9ecd47e01931\napplicability: RECEIVED\naffected_lines: line/0-ci001-selective-intake-20261221\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181788594": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "5d8e89ab53b0e313883199e95585e04957d695df",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:02:22Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 5d8e89ab53b0e313883199e95585e04957d695df\napplicability: RECEIVED\naffected_lines: line/0-b011-selective-intake\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181792371": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "196ca5199e5e126a10dc25540191d826059954a9",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:02:31Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 196ca5199e5e126a10dc25540191d826059954a9\napplicability: RECEIVED\naffected_lines: line/0-b011-selective-intake\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181796239": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "63d7070ef4fecabe8543ae98628bca92b7ae83bb",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:02:40Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 63d7070ef4fecabe8543ae98628bca92b7ae83bb\napplicability: RECEIVED\naffected_lines: line/0-b011-selective-intake\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181799770": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "1d9bd6d896730b720fa80d7a4c2ea5c287ec945b",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:02:49Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 1d9bd6d896730b720fa80d7a4c2ea5c287ec945b\napplicability: RECEIVED\naffected_lines: line/0-ci001-fcpi-intake, line/0-ci001-pre-wshmem\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181806965": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "a4ec248d6af98d2120ab588935e24190f18dd83c",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:03:05Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: a4ec248d6af98d2120ab588935e24190f18dd83c\napplicability: RECEIVED\naffected_lines: line/2-bytecode\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181831252": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "d3919df7aad0dc349d6940552260e5498dbfff98",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:04:03Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: d3919df7aad0dc349d6940552260e5498dbfff98\napplicability: RECEIVED\naffected_lines: line/2-bytecode\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181845048": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "42f874237405e8575b60311cdca77a39cf42506a",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:04:36Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 42f874237405e8575b60311cdca77a39cf42506a\napplicability: RECEIVED\naffected_lines: line/2-bytecode, line/4-linear\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181856577": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "285c465b05a10b7d7779ef0c03322f846d29a682",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:05:03Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 285c465b05a10b7d7779ef0c03322f846d29a682\napplicability: RECEIVED\naffected_lines: line/7-docs\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181860230": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "afddfc76eaf1bbc1397a71adf44a1ce1ea181d19",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:05:12Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: afddfc76eaf1bbc1397a71adf44a1ce1ea181d19\napplicability: RECEIVED\naffected_lines: line/4-linear\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181864035": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "83ac1fdbb98c679adf529d21e2027d84115fc1f1",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:05:20Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 83ac1fdbb98c679adf529d21e2027d84115fc1f1\napplicability: RECEIVED\naffected_lines: line/3-runtime\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181867692": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "d467b78203a53ab775bd7d8d1aca787f456c879d",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:05:29Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: d467b78203a53ab775bd7d8d1aca787f456c879d\napplicability: RECEIVED\naffected_lines: line/2-bytecode\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8181871512": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "ab825ce48f23d798de5829ae6e1ff002b90e123f",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-29T10:05:38Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: ab825ce48f23d798de5829ae6e1ff002b90e123f\napplicability: RECEIVED\naffected_lines: line/1-core\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
     }
   },
   "consumed_ids": [
@@ -52157,7 +52397,31 @@
     "8181329015",
     "8181332625",
     "8181336198",
-    "8181339809"
+    "8181339809",
+    "8181743645",
+    "8181747483",
+    "8181751200",
+    "8181754871",
+    "8181758636",
+    "8181762224",
+    "8181766079",
+    "8181769903",
+    "8181773531",
+    "8181777119",
+    "8181780721",
+    "8181784606",
+    "8181788594",
+    "8181792371",
+    "8181796239",
+    "8181799770",
+    "8181806965",
+    "8181831252",
+    "8181845048",
+    "8181856577",
+    "8181860230",
+    "8181864035",
+    "8181867692",
+    "8181871512"
   ],
-  "updated_at": "2026-12-29T09:45:17Z"
+  "updated_at": "2026-12-29T10:06:26Z"
 }
