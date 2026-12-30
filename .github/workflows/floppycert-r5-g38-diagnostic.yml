@@ -1,6 +1,12 @@
 name: FloppyCert R5 G38 CAS diagnostic
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/floppycert-r5-g38-diagnostic.yml'
+      - 'tools/fc_r5_github_cas.py'
+      - 'tools/test_g38_cas.py'
 permissions:
   contents: read
 concurrency:
