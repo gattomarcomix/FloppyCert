@@ -327,11 +327,11 @@ class LocalRemoteAdapterTests(unittest.TestCase):
         repo, other = guard.REPOS[1:3]
         with self.assertRaises(ValueError):
             guard.local_remote_adapters(repo, "token")
-        reader, writer = guard.local_remote_adapters(repo, "token",
-                                                     checkout_verified=True)
         args = ("tools/shared.py", "a"*40, "b"*40, b"approved")
         with patch("fc_remote_cas.observe_remote_file") as observe, patch(
                 "fc_remote_cas.remote_file_transaction") as transact:
+            reader, writer = guard.local_remote_adapters(repo, "token",
+                                                         checkout_verified=True)
             with self.assertRaisesRegex(ValueError, "NONLOCAL_TARGET"):
                 reader(other, args[0])
             with self.assertRaisesRegex(ValueError, "NONLOCAL_TARGET"):
@@ -832,7 +832,7 @@ class BootstrapConcurrencyTests(unittest.TestCase):
                            return_value=(current_head, oid)), \
                      patch.object(guard, "api", return_value={}), \
                      patch.object(guard, "decode_verified_blob",
-                                  side_effect=[raw, policy_raw]), \
+                                  side_effect=[raw, policy_raw, raw, policy_raw]), \
                      patch.object(guard, "inventory",
                                   side_effect=lambda r,t: (live_heads[r], live[r])), \
                      patch.object(guard, "inventory_at_head",
