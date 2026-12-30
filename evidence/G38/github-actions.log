@@ -1,0 +1,154 @@
+cas-diagnostic	Set up job	﻿2026-12-30T21:45:01.3048744Z Current runner version: '2.338.2'
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3069534Z ##[group]Runner Image Provisioner
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3070271Z Hosted Compute Agent
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3071036Z Version: 20261207.648
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3071571Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3072100Z Build Date: 2026-12-07T12:11:09Z
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3072596Z Worker ID: {1fa8bc91-c2b6-49f1-b656-57605db4df68}
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3073119Z Region: eastus
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3073506Z Cloud: Azure
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3073926Z ##[endgroup]
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3075432Z ##[group]Operating System
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3075958Z Ubuntu
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3076382Z 26.04.1
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3076805Z LTS
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3077184Z ##[endgroup]
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3077577Z ##[group]Runner Image
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3077991Z Image: ubuntu-26.04
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3078427Z Version: 20261214.36.1
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3079169Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3080461Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3081425Z ##[endgroup]
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3082287Z ##[group]GITHUB_TOKEN Permissions
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3084123Z Contents: read
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3084621Z Metadata: read
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3085013Z ##[endgroup]
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3086679Z Secret source: Actions
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3087390Z Cache mode: write
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3088322Z Prepare workflow directory
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3336595Z Prepare all required actions
+cas-diagnostic	Set up job	2026-12-30T21:45:01.3392060Z Getting action download info
+cas-diagnostic	Set up job	2026-12-30T21:45:01.6291545Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+cas-diagnostic	Set up job	2026-12-30T21:45:01.8684842Z Complete job name: cas-diagnostic
+cas-diagnostic	Run actions/checkout@v4	﻿2026-12-30T21:45:01.9306363Z ##[group]Run actions/checkout@v4
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:01.9307074Z with:
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:01.9307556Z   persist-credentials: false
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:01.9308065Z   repository: gattomarcomix/FloppyCert
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:01.9311461Z   token: ***
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:01.9311895Z   ssh-strict: true
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:01.9312279Z   ssh-user: git
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:01.9312662Z   clean: true
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:01.9313380Z   sparse-checkout-cone-mode: true
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:01.9313853Z   fetch-depth: 1
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:01.9314256Z   fetch-tags: false
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:01.9314645Z   show-progress: true
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:01.9315036Z   lfs: false
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:01.9315516Z   submodules: false
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:01.9315992Z   set-safe-directory: true
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:01.9316454Z   allow-unsafe-pr-checkout: false
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:01.9317228Z ##[endgroup]
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0127565Z Syncing repository: gattomarcomix/FloppyCert
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0129678Z ##[group]Getting Git version info
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0130710Z Working directory is '/home/runner/work/FloppyCert/FloppyCert'
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0131955Z [command]/usr/bin/git version
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0132535Z git version 2.56.1
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0151980Z ##[endgroup]
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0164110Z Temporarily overriding HOME='/home/runner/work/_temp/6dffaa2c-f1b5-4b28-b12e-3708f991a83f' before making global git config changes
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0165664Z Adding repository directory to the temporary git global config as a safe directory
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0168944Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/FloppyCert/FloppyCert
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0224965Z Deleting the contents of '/home/runner/work/FloppyCert/FloppyCert'
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0228456Z ##[group]Initializing the repository
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0233029Z [command]/usr/bin/git init /home/runner/work/FloppyCert/FloppyCert
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0320243Z hint: Using 'master' as the name for the initial branch. This default branch name
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0321498Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0322372Z hint: to use in all of your new repositories, which will suppress this warning,
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0323635Z hint: call:
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0324039Z hint:
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0324555Z hint: 	git config --global init.defaultBranch <name>
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0325104Z hint:
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0325754Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0326784Z hint: 'development'. The just-created branch can be renamed via this command:
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0327647Z hint:
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0328150Z hint: 	git branch -m <name>
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0328689Z hint:
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0329417Z hint: Disable this message with "git config set advice.defaultBranchName false"
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0338132Z Initialized empty Git repository in /home/runner/work/FloppyCert/FloppyCert/.git/
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0347232Z [command]/usr/bin/git remote add origin https://github.com/gattomarcomix/FloppyCert
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0395937Z ##[endgroup]
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0397169Z ##[group]Disabling automatic garbage collection
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0398181Z [command]/usr/bin/git config --local gc.auto 0
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0424158Z ##[endgroup]
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0425280Z ##[group]Setting up auth
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0429305Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0467845Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0833590Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.0869975Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.1061286Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.1086274Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.1268444Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.1301774Z ##[endgroup]
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.1302781Z ##[group]Fetching the repository
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.1309525Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +3341e021d879be6d84ca1fcd31338bf07524c9c3:refs/remotes/pull/2/merge
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4596390Z From https://github.com/gattomarcomix/FloppyCert
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4597758Z  * [new ref]         3341e021d879be6d84ca1fcd31338bf07524c9c3 -> pull/2/merge
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4600542Z ##[endgroup]
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4602079Z ##[group]Determining the checkout info
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4603427Z ##[endgroup]
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4609209Z [command]/usr/bin/git sparse-checkout disable
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4660029Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4683398Z ##[group]Checking out the ref
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4687568Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/2/merge
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4884572Z Note: switching to 'refs/remotes/pull/2/merge'.
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4885730Z 
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4886265Z You are in 'detached HEAD' state. You can look around, make experimental
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4887429Z changes and commit them, and you can discard any commits you make in this
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4888599Z state without impacting any branches by switching back to a branch.
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4889102Z 
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4889511Z If you want to create a new branch to retain commits you create, you may
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4890281Z do so (now or later) by using -c with the switch command. Example:
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4891037Z 
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4891262Z   git switch -c <new-branch-name>
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4891748Z 
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4892040Z Or undo this operation with:
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4892432Z 
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4893008Z   git switch -
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4893286Z 
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4893696Z Turn off this advice by setting config variable advice.detachedHead to false
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4894236Z 
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4894870Z HEAD is now at 3341e02 Merge 468b522a0387824017ec72dfb7961107d58d7dd0 into 0e4d55077f9789234c533b6f402e74d0ea68e369
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4897252Z ##[endgroup]
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4933931Z [command]/usr/bin/git log -1 --format=%H
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4952521Z 3341e021d879be6d84ca1fcd31338bf07524c9c3
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4960165Z ##[group]Removing auth
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4963366Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.4986337Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.5196208Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.5214351Z http.https://github.com/.extraheader
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.5219679Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.5245382Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.5442851Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.5467511Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+cas-diagnostic	Run actions/checkout@v4	2026-12-30T21:45:02.5657643Z ##[endgroup]
+cas-diagnostic	Run isolated CAS regression	﻿2026-12-30T21:45:02.5854814Z ##[group]Run python3 -IB tools/test_g38_cas.py
+cas-diagnostic	Run isolated CAS regression	2026-12-30T21:45:02.5855587Z ^[[36;1mpython3 -IB tools/test_g38_cas.py^[[0m
+cas-diagnostic	Run isolated CAS regression	2026-12-30T21:45:02.5880414Z shell: /usr/bin/bash -e {0}
+cas-diagnostic	Run isolated CAS regression	2026-12-30T21:45:02.5881204Z env:
+cas-diagnostic	Run isolated CAS regression	2026-12-30T21:45:02.5881757Z   GH_TOKEN: 
+cas-diagnostic	Run isolated CAS regression	2026-12-30T21:45:02.5882202Z   GITHUB_TOKEN: 
+cas-diagnostic	Run isolated CAS regression	2026-12-30T21:45:02.5882612Z ##[endgroup]
+cas-diagnostic	Run isolated CAS regression	2026-12-30T21:45:02.7324500Z G38_CAS_SELFTEST PASS (transition + stale rejection)
+cas-diagnostic	Run isolated CAS regression	2026-12-30T21:45:02.7325591Z G38_ACTIONS_DIAGNOSTIC PASS
+cas-diagnostic	Post Run actions/checkout@v4	﻿2026-12-30T21:45:02.7558300Z Post job cleanup.
+cas-diagnostic	Post Run actions/checkout@v4	2026-12-30T21:45:02.8288540Z [command]/usr/bin/git version
+cas-diagnostic	Post Run actions/checkout@v4	2026-12-30T21:45:02.8325940Z git version 2.56.1
+cas-diagnostic	Post Run actions/checkout@v4	2026-12-30T21:45:02.8355747Z Temporarily overriding HOME='/home/runner/work/_temp/2d41b82d-793c-4355-8621-12e08d92b048' before making global git config changes
+cas-diagnostic	Post Run actions/checkout@v4	2026-12-30T21:45:02.8357990Z Adding repository directory to the temporary git global config as a safe directory
+cas-diagnostic	Post Run actions/checkout@v4	2026-12-30T21:45:02.8361170Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/FloppyCert/FloppyCert
+cas-diagnostic	Post Run actions/checkout@v4	2026-12-30T21:45:02.8396879Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+cas-diagnostic	Post Run actions/checkout@v4	2026-12-30T21:45:02.8426955Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+cas-diagnostic	Post Run actions/checkout@v4	2026-12-30T21:45:02.8664434Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+cas-diagnostic	Post Run actions/checkout@v4	2026-12-30T21:45:02.8707511Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+cas-diagnostic	Post Run actions/checkout@v4	2026-12-30T21:45:02.8924981Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+cas-diagnostic	Post Run actions/checkout@v4	2026-12-30T21:45:02.8959039Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+cas-diagnostic	Complete job	﻿2026-12-30T21:45:02.9310253Z Cleaning up orphan processes
+cas-diagnostic	Complete job	2026-12-30T21:45:02.9640006Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

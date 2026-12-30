@@ -1,0 +1,27 @@
+name: FloppyCert R5 G38 CAS diagnostic
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/floppycert-r5-g38-diagnostic.yml'
+      - 'tools/fc_r5_github_cas.py'
+      - 'tools/test_g38_cas.py'
+permissions:
+  contents: read
+concurrency:
+  group: floppycert-r5-g38-diagnostic
+  cancel-in-progress: false
+jobs:
+  cas-diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run isolated CAS regression
+        env:
+          GH_TOKEN: ''
+          GITHUB_TOKEN: ''
+        run: python3 -IB tools/test_g38_cas.py
