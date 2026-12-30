@@ -61600,6 +61600,16 @@
       "conclusion": null,
       "created_at": "2026-12-30T18:05:52Z",
       "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: afddfc76eaf1bbc1397a71adf44a1ce1ea181d19\napplicability: RECEIVED\naffected_lines: line/4-linear\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
+    },
+    "8230085253": {
+      "type": "BUILD_FAIL",
+      "gate": null,
+      "branch": null,
+      "sha": "1d9bd6d896730b720fa80d7a4c2ea5c287ec945b",
+      "run_id": null,
+      "conclusion": null,
+      "created_at": "2026-12-30T18:08:43Z",
+      "body": "BUILD_FAIL\nowner: gattomarcomix/FloppyCert\nsha: 1d9bd6d896730b720fa80d7a4c2ea5c287ec945b\napplicability: RECEIVED\naffected_lines: line/0-ci001-pre-wshmem\nreason: code-following applicability check\npromotion: BLOCKED\nFCP \u2014 blocks follow the code, not the hierarchy."
     }
   },
   "consumed_ids": [
@@ -67777,7 +67787,8 @@
     "8229984101",
     "8229995769",
     "8230005649",
-    "8230008864"
+    "8230008864",
+    "8230085253"
   ],
-  "updated_at": "2026-12-30T18:06:20Z"
+  "updated_at": "2026-12-30T18:09:21Z"
 }
