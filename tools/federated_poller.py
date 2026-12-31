@@ -529,6 +529,7 @@ def main():
                 print(f"R5_SUPERVISOR={DEST} epoch={leader.epoch} target={target}")
                 results = schedule_target(target, authority_token, branches, canon,
                                           plan_baseline, source_token, leader, cache)
+                fc010_scan(authority_token, branches, target=target, leader=leader)
                 if target == DEST:
                     history_r3, history_san, history_perf = results
         else:
@@ -543,7 +544,8 @@ def main():
     # Covers BUILD/SAN/PERF, all failure conclusions, plan/ and ci/ branches, unknown SHAs.
     # Raises on notification failure so the poller does not silently succeed.
     try:
-        fc010_scan(dest_token, branches)
+        if mode != 'active':
+            fc010_scan(dest_token, branches)
     except Exception as exc:
         print(f"FC010_FAILED {exc}", file=sys.stderr)
         raise
@@ -571,7 +573,11 @@ def main():
             # Optional: post only when there are affected lines (avoid noise)
             if affected:
                 try:
-                    api("POST", f"/repos/{DEST}/issues/1/comments", dest_token, {"body": notice})
+                    if mode != "active":
+                        api("POST", f"/repos/{DEST}/issues/1/comments", dest_token, {"body": notice})
+                    elif leader:
+                        key = json.dumps(["applicability", DEST, notice], sort_keys=True)
+                        leader.dispatch(key, lambda: api("POST", f"/repos/{DEST}/issues/1/comments", authority_token, {"body": notice}))
                 except Exception as exc:
                     print(f"APPLICABILITY_NOTIFY_ERROR {type(exc).__name__}")
 
