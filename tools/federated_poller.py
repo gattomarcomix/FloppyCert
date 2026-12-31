@@ -245,9 +245,14 @@ def report_r5():
         print(f"R5_OBSERVATION=UNAVAILABLE error={type(exc).__name__} worker={DEST} grant=NONE")
 
 
-def refresh_hub(target, branches, canon, history_r3, dest_token):
+def refresh_hub(target, branches, canon, history_r3, dest_token, leader=None):
     # Auto-update canonical registry on hub when a PLAN tip has successful R3
-    if target == HUB and DEST == HUB:
+    if target == HUB and (DEST == HUB or leader is not None):
+        if leader is not None:
+            from fc_r5_registry import read_registry, write_registry
+            old_sha, fresh = read_registry(api, dest_token, 'registry/qualified_baselines.json')
+            canon.clear()
+            canon.update(fresh)
         updated = False
         for b in branches:
             n = b["name"]
@@ -269,8 +274,11 @@ def refresh_hub(target, branches, canon, history_r3, dest_token):
                     print(f"REGISTRY_UPDATE plan={key} sha={s}")
                     updated = True
         if updated:
-            save_registry_local(canon)
-            print("REGISTRY_SAVED_LOCAL")
+            if leader is None:
+                save_registry_local(canon)
+            else:
+                write_registry(api, dest_token, leader, "registry/qualified_baselines.json", old_sha, canon)
+            print("REGISTRY_SAVED")
 
 
 def histories(target, dest_token, cache, include_peers):
@@ -322,7 +330,7 @@ def schedule_target(target, dest_token, branches, canon, plan_baseline, source_t
     by_sha = {candidate["sha"]: candidate for candidate in summary["candidates"]}
     print(f"FC002_CANDIDATES={len(by_sha)}")
 
-    refresh_hub(target, branches, canon, history_r3, dest_token)
+    refresh_hub(target, branches, canon, history_r3, dest_token, leader)
 
     reservations = explicit_reservations(dest_token, target)
     seen = set()
@@ -472,14 +480,18 @@ def main():
 
     # Load canonical registry (single source of truth for qualified baselines)
     try:
-        canon = load_registry(dest_token)
+        if mode == 'active':
+            from fc_r5_registry import read_registry, write_registry
+            _, canon = read_registry(api, authority_token, 'registry/qualified_baselines.json')
+        else:
+            canon = load_registry(dest_token)
         print(f"CANONICAL_REGISTRY generation={canon.get('generation')} plans={list(canon.get('plans', {}).keys())}")
     except Exception as exc:
         print(f"REGISTRY_ERROR {exc}", file=sys.stderr)
         raise
 
     # Auto-resolve policy-aligned administrative blocks (hub only)
-    if DEST == HUB:
+    if DEST == HUB and mode != 'active':
         try:
             blocks = load_blocks(dest_token)
             if auto_resolve_policy_blocks(blocks, canon):
@@ -523,6 +535,9 @@ def main():
         from fc_r5_leader import acquire
         leader = acquire(authority_token, DEST)
         if leader:
+            old_sha, blocks = read_registry(api, authority_token, 'registry/blocks.json')
+            if auto_resolve_policy_blocks(blocks, canon):
+                write_registry(api, authority_token, leader, 'registry/blocks.json', old_sha, blocks)
             for target in FLEET:
                 if not leader.tick():
                     raise RuntimeError("R5 leadership lost before target")
@@ -535,7 +550,7 @@ def main():
         else:
             print("R5_FOLLOWER")
             history_r3, history_san, history_perf, _ = histories(DEST, dest_token, cache, False)
-            refresh_hub(DEST, branches, canon, history_r3, dest_token)
+            # Followers must not update canonical registries.
     else:
         history_r3, history_san, history_perf = schedule_target(
             DEST, dest_token, branches, canon, plan_baseline, source_token, None, cache)
