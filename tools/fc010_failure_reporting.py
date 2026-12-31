@@ -233,7 +233,9 @@ def scan_and_report(token, branches, already_notified=None, *, target=None, lead
                     notify(token, body)
                 else:
                     effect = json.dumps(['FC010', target, *key], separators=(',', ':'))
-                    leader.dispatch(effect, lambda: api('POST', f'/repos/{target}/issues/1/comments', token, {'body': body}))
+                    if not leader.notify_once(effect, lambda: api('POST', f'/repos/{target}/issues/1/comments', token, {'body': body})):
+                        already.add(key)
+                        continue
                 print(f"FC010_NOTIFIED {code} gate={gate} sha={sha} branch={branch} run={run_id}")
                 issued += 1
                 already.add(key)
