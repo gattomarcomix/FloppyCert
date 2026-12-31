@@ -3,6 +3,11 @@ on:
   push:
     branches: [main]
     paths:
+      - 'registry/fc011_requests.json'
+      - 'inbox/LINE-0/*.json'
+      - 'tools/fc011_routine.py'
+      - 'tools/fc_alignment_*.py'
+      - 'tools/test_fc_alignment_*.py'
       - 'tools/fc011_profiles.py'
       - 'tools/fc011_source_policy.py'
       - 'tools/fc011_manifest_acquisition.py'
@@ -89,3 +94,22 @@ jobs:
           else:
               print("G3 live pin verified")
           PY
+
+  routine:
+    if: github.repository == 'gattomarcomix/FloppyCert' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Run trusted alignment diagnostics
+        run: python3 -B tools/fc011_routine.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: routine-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/routine.json
+          if-no-files-found: error
