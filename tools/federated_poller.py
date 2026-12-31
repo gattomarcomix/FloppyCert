@@ -322,6 +322,8 @@ def schedule_target(target, dest_token, branches, canon, plan_baseline, source_t
         if leader is None:
             return api(method, url, token, body)
         key = json.dumps([url, body], sort_keys=True, separators=(",", ":"))
+        if url.endswith("/comments"):
+            return leader.notify_once(key, lambda: api(method, url, token, body))
         return leader.dispatch(key, lambda: api(method, url, token, body))
 
     history_r3, history_san, history_perf, foreign = histories(target, dest_token, cache, True)
@@ -592,7 +594,7 @@ def main():
                         api("POST", f"/repos/{DEST}/issues/1/comments", dest_token, {"body": notice})
                     elif leader:
                         key = json.dumps(["applicability", DEST, notice], sort_keys=True)
-                        leader.dispatch(key, lambda: api("POST", f"/repos/{DEST}/issues/1/comments", authority_token, {"body": notice}))
+                        leader.notify_once(key, lambda: api("POST", f"/repos/{DEST}/issues/1/comments", authority_token, {"body": notice}))
                 except Exception as exc:
                     print(f"APPLICABILITY_NOTIFY_ERROR {type(exc).__name__}")
 
@@ -605,4 +607,3 @@ if __name__ == "__main__":
     except Exception as exc:
         print(f"FEDERATED_POLL_FAILED: {exc}", file=sys.stderr)
         sys.exit(1)
-
