@@ -1,0 +1,23 @@
+name: R5 integration regression
+on:
+  push:
+    branches: [r5/authority-validation]
+    paths: [.github/workflows/r5-integration-regression.yml]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: [FloppyCert, FloppyCert-A, FloppyCert-B, FloppyCert-C]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run authority regression
+        run: |
+          cd tools
+          python3 -m py_compile fc_r5_registry.py fc_r5_leader.py federated_poller.py fc010_failure_reporting.py
+          python3 -m unittest -v test_fc_r5_registry test_fc_r5_leader
+        env:
+          FC_WORKER: gattomarcomix/${{ matrix.worker }}
