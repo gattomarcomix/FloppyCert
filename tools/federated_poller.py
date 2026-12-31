@@ -413,7 +413,7 @@ def schedule_target(target, dest_token, branches, canon, plan_baseline, source_t
                     f"FCP v1.9 — hierarchical alignment is mandatory."
                 )
                 try:
-                    api("POST", f"/repos/{target}/issues/1/comments", dest_token, {"body": fail_body})
+                    submit("POST", f"/repos/{target}/issues/1/comments", dest_token, {"body": fail_body})
                     print(f"ALIGNMENT_FAIL_NOTIFIED branch={name}")
                 except Exception as exc:
                     print(f"ALIGNMENT_FAIL_NOTIFY_ERROR {type(exc).__name__}")
@@ -452,7 +452,7 @@ def main():
             "/.github/workflows/floppycert-federated-poller.yml@" in os.getenv("GITHUB_WORKFLOW_REF", "")):
         if os.getenv("GITHUB_REF") != "refs/heads/main":
             raise RuntimeError("R5 requires main")
-        control = api("GET", f"/repos/{HUB}/contents/control.json?ref=r5-poller", dest_token)
+        control = api("GET", f"/repos/{HUB}/contents/control.json?ref=r5-poller", authority_token)
         config = json.loads(base64.b64decode(control["content"]))
         mode = config["mode"]
         if config["version"] != 1 or mode not in ("legacy", "active", "drain"):
@@ -524,6 +524,8 @@ def main():
         leader = acquire(authority_token, DEST)
         if leader:
             for target in FLEET:
+                if not leader.tick():
+                    raise RuntimeError("R5 leadership lost before target")
                 print(f"R5_SUPERVISOR={DEST} epoch={leader.epoch} target={target}")
                 results = schedule_target(target, authority_token, branches, canon,
                                           plan_baseline, source_token, leader, cache)
