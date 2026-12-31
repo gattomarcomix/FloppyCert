@@ -53,38 +53,26 @@ jobs:
           FLOPPYC_REPO_TOKEN: ${{ secrets.FLOPPYC_REPO_TOKEN }}
         run: python3 tools/fc011_remote_exec.py process
       - name: Discover FloppyC branches and request SHA-pinned R3
+        id: r5_tick
         env:
+          FLOPPYCERT_DISPATCH_TOKEN: ${{ secrets.FLOPPYCERT_DISPATCH_TOKEN }}
           FLOPPYC_REPO_TOKEN: ${{ secrets.FLOPPYC_REPO_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 tools/federated_poller.py
       - name: Commit registry updates if any
         if: always()
+        env:
+          R5_MODE: ${{ steps.r5_tick.outputs.mode }}
         run: |
-          changed=false
-          if ! git diff --quiet registry/qualified_baselines.json; then
-            git add registry/qualified_baselines.json
-            changed=true
+          paths=(registry/comment_queue.json registry/retention_receipts.json registry/fc011_requests.json)
+          if [[ "$R5_MODE" == legacy ]]; then
+            paths+=(registry/qualified_baselines.json registry/blocks.json)
           fi
-          if ! git diff --quiet registry/blocks.json; then
-            git add registry/blocks.json
-            changed=true
-          fi
-          if ! git diff --quiet registry/comment_queue.json; then
-            git add registry/comment_queue.json
-            changed=true
-          fi
-          if ! git diff --quiet registry/retention_receipts.json; then
-            git add registry/retention_receipts.json
-            changed=true
-          fi
-          if ! git diff --quiet registry/fc011_requests.json; then
-            git add registry/fc011_requests.json
-            changed=true
-          fi
-          if [ "$changed" = true ]; then
+          mapfile -t paths < <(git diff --name-only HEAD -- "${paths[@]}")
+          if (( ${#paths[@]} )); then
             git config user.name "FloppyCert poller"
             git config user.email "poller@floppycert.local"
-            git commit -m "chore: auto-update registries [skip ci]"
+            git commit --only -m "chore: auto-update registries [skip ci]" -- "${paths[@]}"
             git push
           else
             echo "No registry changes"
