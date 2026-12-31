@@ -47,7 +47,7 @@ jobs:
           MARKER: ${{ secrets.FLOPPYC }}
         run: |
           bash tools/fc011_devtest_admission.sh
-      - name: Verify live PATCH_EXEC approval and dispatch revision
+      - name: Validate live PATCH_EXEC approval and dispatch revision
         if: inputs.test == 'patch_exec_alignment_fixture'
         env:
           GITHUB_TOKEN: ${{ github.token }}
