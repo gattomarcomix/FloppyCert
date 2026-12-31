@@ -915,11 +915,44 @@ def valid_cert_manifest(request):
     return True
 
 
+def patch_poll_filter(checkout, env):
+    """Negative filter only. An eligible row must still pass live G3 and CAS."""
+    from fc011_approval_provider import deployment_approval_lookup
+    from fc011_patch_g3 import INDEX, PIN, pertinent
+    document = json.loads((checkout / REGISTRY).read_bytes())
+    pending = {r['id'] for r in document['requests'] if pertinent(r)}
+    if not pending:
+        return set(), 'IDLE'
+    index = json.loads((checkout / INDEX).read_bytes())
+    if index == {'schema_version': 1, 'approvals': []}:
+        return set(), 'WAIT_APPROVAL'
+    if not env.get(PIN) or not env.get('FC011_PIN_READ_TOKEN'):
+        return set(), 'WAIT_LIVE_PIN'
+    lookup = deployment_approval_lookup(checkout, env)
+    ready = set()
+    for rid in pending:
+        entry = lookup(rid)
+        if (entry and entry.get('authority') == 'LINE 0'
+                and entry.get('decision') == 'APPROVED' and entry.get('revoked') is False):
+            ready.add(rid)
+    return ready, 'VERIFY_LIVE' if ready else 'WAIT_APPROVAL'
+
+
 def process():
     # Routing only. Both invocations retain the existing admission checks.
     scope = os.environ.get('FC011_QUEUE_SCOPE', 'all')
     if scope not in ('patch', 'ordinary', 'all'):
         raise ValueError('FC011_QUEUE_SCOPE')
+    eligible = None
+    if scope == 'patch':
+        try:
+            eligible, phase = patch_poll_filter(Path(__file__).resolve().parents[1], os.environ)
+        except (ValueError, KeyError, TypeError, OSError, AttributeError):
+            print('::warning::PATCH_EXEC invalid local snapshot or approval pin')
+            return
+        print('PATCH_EXEC', phase)
+        if not eligible:
+            return
     data, version = remote(REGISTRY)
     queue = data["requests"]
     ids = Counter(r["id"] for r in queue)
@@ -934,6 +967,8 @@ def process():
             continue
         before = dict(r)
         if is_patch:
+            if eligible is not None and r['id'] not in eligible:
+                continue
             # Admission is read-only until G3 returns a verified context.
             # Never convert an incomplete context into write or dispatch authority.
             try:
