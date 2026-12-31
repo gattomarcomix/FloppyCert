@@ -1,4 +1,4 @@
-# FloppyCert — Federated Certification Protocol (FCP) v1.21 — owner amendment to §11
+# FloppyCert — Federated Certification Protocol (FCP) v1.22 — R5 operational restart
 
 **Status:** Normative operating contract; implementation coverage is explicitly recorded below.  
 **Base version:** 2026-12-25. Amendment effective on authorized publication.
@@ -468,3 +468,13 @@ Normative permanent architectural constraint, applicable to every FloppyCert nod
 - Acceptance requires offline regression evidence for equivalent capabilities, peer outage and recovery, and safe handling of unavailable coordination. A matching inventory alone is insufficient.
 - Current implementation status: independent audit invocation delivered; distributed coordination, variant reconciliation and runtime acceptance remain pending.
 
+## 17. R5 operational restart (v1.22, 2026-12-31)
+
+Owner-authorized resumption of LINE 0–7 and PLAN 001/002 development. The ordinary federated poller is active on the four main branches. This supersedes the pending distributed-coordination implementation status in §16 only for the deployed poller scope; §16 remains the architectural target.
+
+- GitHub Actions exclusively; no dedicated server. Each node may acquire the shared lease, renew it and take over after expiry subject to fencing and unresolved-effect checks. The shared ledger is on FloppyCert's r5-poller branch; it remains a repository availability dependency, not a persistent supervisor process.
+- Ordinary poller dispatch, canonical registry updates and integrated notifications use the shared dispatch authority. Source access remains separate. Never disclose credentials or private source in public repositories.
+- Resume existing assignments from verified branch HEADs and reconcile outstanding requests before resubmission. Prefer minimal deltas and existing evidence; do not duplicate dispatches or introduce redundant approvals. Ambiguous effects require reconciliation, not blind retry.
+- Exact-SHA R3, SAN, PERF, DEV_TEST and promotion semantics remain unchanged. No gate waiver, no automatic promotion. PATCH_EXEC public activation remains suspended; this notice does not qualify PICK/PACK or other unverified paths.
+- Deployment evidence reported at cutover: four nodes updated, 116/116 regression tests, 30 branches discovered, epoch 2 observed, 13 accepted ledger operations. Production run: https://github.com/gattomarcomix/FloppyCert-B/actions/runs/52992725216 . Accepted operations are not certification PASS. No new R3 certification was demonstrated in the first cycle; line/1-core alignment remains blocked. Infrastructure alignment and real API outage qualification remain open. Other workflow entry points are not asserted to be globally fenced.
+- LINE 7 disseminates this revision; all units acquire the canonical protocol and resume their assigned work. FloppyChat publication does not awaken sessions automatically. Report actual blockers and continue independent eligible work.
