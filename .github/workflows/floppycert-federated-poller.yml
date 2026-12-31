@@ -38,7 +38,7 @@ jobs:
       - name: Validate FC011 request worker contract
         run: python3 -m unittest discover -s tools -p 'test_fc011_*.py' -v
       - name: FC011 process public PATCH_EXEC requests
-        if: ${{ false }} # R4 infrastructure only; G3 suspended
+        if: github.repository == 'gattomarcomix/FloppyCert' && github.ref == 'refs/heads/main' && github.run_attempt == 1
         env:
           FC011_QUEUE_SCOPE: patch
           GITHUB_TOKEN: ${{ github.token }}
