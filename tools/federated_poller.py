@@ -467,6 +467,9 @@ def main():
         mode = config["mode"]
         if config["version"] != 1 or mode not in ("legacy", "active", "drain"):
             raise RuntimeError("Invalid R5 configuration")
+        if os.getenv("GITHUB_OUTPUT"):
+            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                print(f"mode={mode}", file=output)
         print(f"R5_MODE={mode}")
         if mode == "drain":
             return
