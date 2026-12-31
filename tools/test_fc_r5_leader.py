@@ -1,3 +1,4 @@
+import hashlib
 import base64
 import copy
 import os
@@ -51,6 +52,39 @@ class Tests(unittest.TestCase):
         with patch.object(self.db, "read", snapshot), ThreadPoolExecutor(4) as pool:
             self.assertEqual(sum(pool.map(compete, (self.a,self.b,self.c,self.d))), 1)
         self.assertEqual(self.db.rev, 1)
+
+    def test_no_reentry(self):
+        self.assertTrue(self.a.tick())
+        self.db.now += TTL
+        self.assertTrue(self.b.tick())
+        self.db.now += TTL
+        self.assertFalse(self.a.tick())
+        self.assertTrue(self.c.tick())
+
+    def test_fc010_replay_and_fencing(self):
+        import fc010_failure_reporting as report
+        import re
+        self.assertTrue(self.a.tick())
+        runs = [dict(id=11, run_attempt=1, status="completed", conclusion="failure",
+                     display_title="a"*40)]
+        with patch.object(report, "WORKFLOWS", {"R3": ("wf", re.compile("(.+)"))}), \
+                patch.object(report, "notified_keys", return_value=set()), \
+                patch.object(report, "pages", return_value=runs), \
+                patch.object(report, "classify_failure", return_value=("error", {})), \
+                patch.object(report, "format_notification", return_value="notice"), \
+                patch.object(report, "api") as post, patch("builtins.print"):
+            def scan(leader):
+                return report.scan_and_report("test", [], target=HUB+"-C", leader=leader)
+            self.assertEqual(scan(self.a), 1)
+            self.db.now += TTL
+            self.assertTrue(self.b.tick())
+            runs.append(dict(runs[0], id=12))
+            with self.assertRaises(RuntimeError) as err:
+                scan(self.a)
+            self.assertIsInstance(err.exception.__cause__, Hold)
+            self.assertEqual(scan(self.b), 1)
+            self.assertEqual(scan(self.b), 0)
+            self.assertEqual(post.call_count, 2)
 
     def test_renew(self):
         self.assertTrue(self.a.tick())
@@ -128,11 +162,15 @@ class Tests(unittest.TestCase):
                 sent.append((url,token,body))
                 return {}
             raw = b'{"mode":"active","version":1}' if "control.json" in url else b'{"requests":[]}'
+            if "qualified_baselines.json" in url or "blocks.json" in url:
+                raw = b'{"plans":{},"blocks":[],"generation":1}'
+                return {"content":base64.b64encode(raw).decode(),
+                        "sha":hashlib.sha1(b"blob %d\0" % len(raw) + raw).hexdigest()}
             return {"content":base64.b64encode(raw).decode()}
         def pages(url,*args):
             return branches if url.endswith("/branches") else []
         env = dict(GITHUB_TOKEN="local", FLOPPYC_REPO_TOKEN="source",
-                   FC_R5_CONTROL="1",
+                   FC_R5_CONTROL="1", FLOPPYCERT_DISPATCH_TOKEN="authority",
                    GITHUB_REF="refs/heads/main", GITHUB_RUN_ID="101", GITHUB_RUN_ATTEMPT="1",
                    GITHUB_REPOSITORY=p.DEST, GITHUB_ACTIONS="false",
                    GITHUB_WORKFLOW_REF=p.DEST+"/.github/workflows/floppycert-federated-poller.yml@refs/heads/main")
@@ -144,7 +182,7 @@ class Tests(unittest.TestCase):
             p.main()
         self.assertEqual(len(sent),1)
         self.assertEqual(sent[0],("/repos/"+HUB+"-A/actions/workflows/"+p.WORKFLOW_R3+"/dispatches",
-                                  "source",{"ref":"main","inputs":{"source_sha":"a"*40}}))
+                                  "authority",{"ref":"main","inputs":{"source_sha":"a"*40}}))
         self.assertEqual(list(self.db.data["receipts"].values()), ["accepted"])
 
     def test_missing_authority(self):
