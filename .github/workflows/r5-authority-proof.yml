@@ -1,0 +1,44 @@
+name: R5 isolated authority validation
+on:
+  push:
+    branches: [r5/authority-validation]
+    paths: [.github/workflows/r5-authority-proof.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+jobs:
+  proof:
+    if: github.repository == 'gattomarcomix/FloppyCert' && github.ref == 'refs/heads/r5/authority-validation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Verify live CAS and submit a harmless diagnostic
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PYTHONPATH=tools python3 - <<'PY'
+          import os, subprocess
+          from fc_r5_leader import HUB, GitHub, Leader, Hold
+          db = GitHub(os.environ["GH_TOKEN"], "r5-poller-proof")
+          run = os.environ["GITHUB_RUN_ID"] + ":" + os.environ["GITHUB_RUN_ATTEMPT"]
+          old = Leader(db, HUB, run)
+          assert old.tick() and old.tick()
+          rev, state, now = old.load()
+          state["until"] = now - 1
+          old.save(rev, state)
+          new = Leader(db, HUB + "-A", run)
+          assert new.tick() and new.epoch > old.epoch
+          try:
+              old.dispatch("stale", lambda: exit(1))
+          except Hold:
+              print("STALE_FENCED")
+          else:
+              exit(1)
+          new.dispatch("diagnostic:" + run, lambda: subprocess.run(
+              ["gh","workflow","run","floppycert-public-diagnostic.yml","--ref","main"],check=True))
+          print("DIAGNOSTIC_ACCEPTED", new.epoch)
+          PY
