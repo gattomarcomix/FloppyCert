@@ -446,7 +446,7 @@ def main():
     if not source_token or not dest_token:
         raise RuntimeError("BLOCKED_AUTH: FLOPPYC_REPO_TOKEN or GITHUB_TOKEN absent")
 
-    authority_token = source_token
+    authority_token = os.environ.get("FLOPPYCERT_DISPATCH_TOKEN", "")
     mode = "legacy"
     if (os.getenv("FC_R5_CONTROL") == "1" or
             "/.github/workflows/floppycert-federated-poller.yml@" in os.getenv("GITHUB_WORKFLOW_REF", "")):
