@@ -11,8 +11,8 @@ class CurrentPatchFixture(unittest.TestCase):
     def test_apply_test_receipt_restore(self):
         self.exercise(False)
 
-    @unittest.skipUnless(os.environ.get("GITHUB_EVENT_NAME") == "push" and shutil.which("docker"),
-                         "Docker integration on push only")
+    @unittest.skipUnless(os.environ.get("GITHUB_EVENT_NAME") in ("push", "workflow_dispatch") and shutil.which("docker"),
+                         "Docker integration on push and manual regression")
     def test_isolated_public_delta(self):
         self.exercise(True)
 
