@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Check pollers preflight
+      - name: Check pollers start fleet
         env:
           GH_TOKEN: ${{ secrets.FLOPPYCERT_DISPATCH_TOKEN }}
         run: |
@@ -21,4 +21,8 @@ jobs:
             echo "$repo"
             gh run list -R "$repo" -w floppycert-federated-poller.yml -L 5 --json databaseId,status,headSha,conclusion --jq '.[] | [.databaseId,.status,.headSha,.conclusion] | @tsv'
           done
-
+          test "$(gh api 'repos/gattomarcomix/FloppyCert/contents/control.json?ref=r5-poller' --jq .content | base64 -d | jq -r .mode)" = active
+          for suffix in '' -A -B -C; do
+            gh workflow run floppycert-federated-poller.yml --ref main -R "gattomarcomix/FloppyCert$suffix"
+            sleep 4
+          done
