@@ -41,6 +41,10 @@ def validate(s):
         raise Hold("malformed authority")
 
 
+class AlreadyAccepted(Hold):
+    pass
+
+
 class GitHub:
     def __init__(self, token, ref=REF):
         if not token or ref not in (REF, "r5-poller-proof"):
@@ -102,6 +106,8 @@ class Leader:
         if not expired and s["owner"] != self.node:
             return False
         same = (s["owner"], s["run"]) == (self.node, self.run)
+        if self.epoch is not None and (expired or not same or self.epoch != s["epoch"]):
+            return False
         if s["pending"] or (not expired and not same):
             if not self.db.stopped(s["owner"], s["run"]):
                 return False
@@ -114,12 +120,21 @@ class Leader:
         self.epoch = s["epoch"]
         return True
 
+    def notify_once(self, key, send):
+        try:
+            self.dispatch(key, send)
+        except AlreadyAccepted:
+            return False
+        return True
+
     def dispatch(self, key, send):
         digest = hashlib.sha256(key.encode()).hexdigest()
         rev, s, now = self.load()
         if ((s["owner"], s["run"], s["epoch"]) != (self.node, self.run, self.epoch)
                 or now >= s["until"] or s["pending"] is not None):
             raise Hold("fenced or busy")
+        if s["receipts"].get(digest) == "accepted":
+            raise AlreadyAccepted(digest)
         if digest in s["receipts"]:
             raise Hold("already submitted or unresolved " + digest)
         s["pending"] = digest
