@@ -28,8 +28,9 @@ jobs:
   dev-test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    if: inputs.test != 'patch_exec_alignment_fixture' && github.ref == 'refs/heads/main' && (github.repository == 'gattomarcomix/FloppyCert' || github.repository == 'gattomarcomix/FloppyCert-A' || github.repository == 'gattomarcomix/FloppyCert-B' || github.repository == 'gattomarcomix/FloppyCert-C')
+    if: (inputs.test != 'patch_exec_alignment_fixture' || (github.repository == 'gattomarcomix/FloppyCert' && github.actor == 'github-actions[bot]' && github.run_attempt == 1)) && github.ref == 'refs/heads/main' && (github.repository == 'gattomarcomix/FloppyCert' || github.repository == 'gattomarcomix/FloppyCert-A' || github.repository == 'gattomarcomix/FloppyCert-B' || github.repository == 'gattomarcomix/FloppyCert-C')
     env:
+      PYTHONDONTWRITEBYTECODE: "1"
       RID: ${{ inputs.request_id }}
       SHA: ${{ inputs.source_sha }}
       TEST: ${{ inputs.test }}
@@ -46,6 +47,23 @@ jobs:
           MARKER: ${{ secrets.FLOPPYC }}
         run: |
           bash tools/fc011_devtest_admission.sh
+      - name: Verify live PATCH_EXEC approval and dispatch revision
+        if: inputs.test == 'patch_exec_alignment_fixture'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FC011_PIN_READ_TOKEN: ${{ secrets.FC011_PIN_READ_TOKEN }}
+          FC011_APPROVAL_INDEX_SHA256: ${{ vars.FC011_APPROVAL_INDEX_SHA256 }}
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tools python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          from fc011_devtest_queue import validate_queue
+          from fc011_remote_exec import patch_g3_context
+          row = validate_queue(json.loads(Path('registry/fc011_requests.json').read_text()),
+                               os.environ['RID'], os.environ['SHA'], os.environ['TEST'])
+          if patch_g3_context(row)['expected_head'] != os.environ['GITHUB_SHA']:
+              raise ValueError('PATCH_EXEC_APPROVAL_DRIFT')
+          PY
       - name: Validate PATCH_EXEC dispatch identity
         if: inputs.test == 'patch_exec_alignment_fixture'
         env:
