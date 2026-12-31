@@ -1,0 +1,24 @@
+name: R5 rollout check
+on:
+  push:
+    branches: [r5/authority-validation]
+    paths: [.github/workflows/r5-rollout-check.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check pollers preflight
+        env:
+          GH_TOKEN: ${{ secrets.FLOPPYCERT_DISPATCH_TOKEN }}
+        run: |
+          set -euo pipefail
+          for suffix in '' -A -B -C; do
+            repo=gattomarcomix/FloppyCert$suffix
+            echo "$repo"
+            gh run list -R "$repo" -w floppycert-federated-poller.yml -L 5 --json databaseId,status,headSha,conclusion --jq '.[] | [.databaseId,.status,.headSha,.conclusion] | @tsv'
+          done
+
