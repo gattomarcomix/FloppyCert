@@ -946,11 +946,20 @@ def process():
                         or not isinstance(ctx.get('authorized_workflow_blob'), str)):
                     raise ValueError('PATCH_EXEC_G3_CONTEXT_INCOMPLETE')
                 if r.get('dispatched_at'):
-                    reconcile(r, patch_context=ctx)
+                    outcome = reconcile(r, patch_context=ctx)
                 else:
-                    dispatch(r, patch_context=ctx)
-            except Exception:
-                print('PATCH_EXEC_G3_AUTHORITY_UNVERIFIED_HOLD')
+                    outcome = dispatch(r, patch_context=ctx)
+                status = outcome[0] if isinstance(outcome, tuple) and outcome else 'HOLD'
+                if not isinstance(status, str) or not re.fullmatch('[A-Z_]{1,64}', status):
+                    status = 'HOLD'
+                print('PATCH_EXEC', r['id'], status)
+            except Exception as exc:
+                reason = str(exc) if isinstance(exc, ValueError) else ''
+                if reason not in {'G3_PIN_TOKEN_ABSENT', 'G3_PIN_UNAVAILABLE', 'G3_PIN_INVALID',
+                                  'G3_PIN_DRIFT', 'G3_APPROVAL_ABSENT', 'G3_INDEX_DRIFT',
+                                  'PATCH_EXEC_AUTHORITY_EXPIRED', 'PATCH_EXEC_AUTHORITY_BINDING'}:
+                    reason = 'PATCH_EXEC_G3_AUTHORITY_UNVERIFIED_HOLD'
+                print('::warning::PATCH_EXEC', r['id'], reason)
             continue
         cert = r["service"] == "CERT"
         sha = r.get("sha", "")
