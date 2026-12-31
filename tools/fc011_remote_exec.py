@@ -794,8 +794,9 @@ def dispatch(r, *, patch_context=None):
             raise ValueError('PATCH_EXEC_REQUEST_SNAPSHOT')
         m = rows[0]['patch_exec']
         registry = json.loads(snapshot('registry/authorized_branches.json', m['registry_blob']), object_pairs_hook=pairs)
-        from fc011_patch_contract import PATH
-        if m['path'] != PATH or git_blob_sha(snapshot(PATH)) != m['preimage']:
+        from fc011_patch_contract import verified_image
+        original = snapshot(m['path'])
+        if git_blob_sha(original) != m['preimage']:
             raise ValueError('PATCH_EXEC_PREIMAGE')
         workflow = '.github/workflows/fc011-devtest.yml'
         snapshot(workflow, ctx['authorized_workflow_blob'])
@@ -809,8 +810,7 @@ def dispatch(r, *, patch_context=None):
                         file['filename'] not in (REGISTRY, 'config/fc011_approval_index.json', ctx['approval_scope']['manifest_path'])
                         or file['status'] not in ('added','modified') for file in changes)):
                 raise ValueError('PATCH_EXEC_APPROVED_BASE_DRIFT')
-        from fc011_patch_contract import public_fixture
-        public_fixture(m, snapshot(PATH))
+        verified_image(m, original)
         expiry = ctx['approval_expiry']
 
         def submit(query, variables):

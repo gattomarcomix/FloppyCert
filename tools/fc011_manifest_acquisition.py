@@ -62,17 +62,19 @@ def _public_repository(api, token, node):
 
 
 def _payload(row, node, head, read):
-    """Allow only the deterministic public alignment edit, never arbitrary source."""
-    from fc011_patch_contract import PATH, SELECTOR, public_fixture, resolve
+    """Validate public alignment deltas against live and candidate blobs."""
+    from fc011_patch_contract import SELECTOR, general, verified_image, resolve
     from fc_remote_cas import observe_remote_file
     from fc_blob_identity import git_blob_sha
     m = row['patch_exec']
     fields = set('repository branch actor request_id expected_head registry_blob path preimage '
                  'expected_postimage patch_size patch_base64 patch_sha256 publication_authorized'.split())
+    if type(m) is dict and general(m):
+        fields.add('patch_version')
     if (type(m) is not dict or set(m) != fields or type(m['patch_size']) is not int
             or m['request_id'] != row['id'] or row['requester'] != 'FLOPPYCERT-ALIGNMENT'
             or row['service'] != 'DEV_TEST' or row['test'] != SELECTOR
-            or m['repository'] != node or m['path'] != PATH or m['publication_authorized'] is not False):
+            or m['repository'] != node or m['publication_authorized'] is not False):
         raise ValueError('PATCH_EXEC_PUBLIC_FIELDS')
     def snapshot(path, expected):
         if observe_remote_file(node, 'main', path, read) != (head, expected):
@@ -84,7 +86,8 @@ def _payload(row, node, head, read):
         return raw
     registry = json.loads(snapshot('registry/authorized_branches.json', m['registry_blob']))
     resolve(row, SELECTOR, node, registry)
-    public_fixture(m, snapshot(PATH, m['preimage']))
+    PATH = m['path']
+    verified_image(m, snapshot(PATH, m['preimage']))
     # A SHA from the request must actually resolve to this public fixture on the node.
     candidate = read(node, '/contents/'+PATH+'?ref='+m['expected_head'])
     if (candidate.get('type') != 'file' or candidate.get('path') != PATH

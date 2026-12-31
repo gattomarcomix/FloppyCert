@@ -87,7 +87,7 @@ jobs:
           import hashlib, json, os
           from pathlib import Path
           from fc011_devtest_queue import validate_queue
-          from fc011_patch_contract import resolve, public_fixture, PATH
+          from fc011_patch_contract import resolve, verified_image
           from fc_work_lease import work_id, validate_lease
           from fc_dispatch_evidence import correlation_title
           from fc_dispatch_attestation import preflight_attestation
@@ -95,7 +95,7 @@ jobs:
                                os.environ['RID'], os.environ['SHA'], os.environ['TEST'])
           registry = json.loads(Path('registry/authorized_branches.json').read_text())
           resolve(row, os.environ['TEST'], os.environ['GITHUB_REPOSITORY'], registry)
-          public_fixture(row['patch_exec'], Path(PATH).read_bytes())
+          verified_image(row['patch_exec'], Path(row['patch_exec']['path']).read_bytes())
           canonical = json.dumps(dict(request_id=row['id'], patch_exec=row['patch_exec']), sort_keys=True, separators=(',', ':')).encode('ascii')
           work = dict(schema_version=1, source=os.environ['GITHUB_REPOSITORY'], source_sha=row['sha'], gate='PATCH_EXEC', config_digest=hashlib.sha256(canonical).hexdigest())
           lease = validate_lease(json.loads(Path('registry/work_leases', work_id(work)+'.json').read_text()), work)
