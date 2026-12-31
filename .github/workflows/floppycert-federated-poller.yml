@@ -17,7 +17,7 @@ jobs:
       group: floppycert-federated-poller
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
         with:
@@ -58,7 +58,7 @@ jobs:
           FLOPPYCERT_DISPATCH_TOKEN: ${{ secrets.FLOPPYCERT_DISPATCH_TOKEN }}
           FLOPPYC_REPO_TOKEN: ${{ secrets.FLOPPYC_REPO_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
-        run: python3 tools/federated_poller.py
+        run: python3 -u tools/federated_poller.py
       - name: Commit registry updates if any
         if: always()
         env:
