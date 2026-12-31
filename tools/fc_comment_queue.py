@@ -209,9 +209,11 @@ def process(token):
                 archived.pop(did, None)
                 kept += 1
 
-    reg["consumed_ids"] = sorted(consumed)
-    reg["updated_at"] = now()
-    registry_sha = save_registry(token, reg, registry_sha)
+    # Persist only corrections after the last batch. Idle polls never write.
+    if consumed != set(reg["consumed_ids"]):
+        reg["consumed_ids"] = sorted(consumed)
+        reg["updated_at"] = now()
+        save_registry(token, reg, registry_sha)
     print(f"FC012_PURGED={purged}")
     print(f"FC012_KEPT={kept}")
     return purged
