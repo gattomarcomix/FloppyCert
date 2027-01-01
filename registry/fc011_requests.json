@@ -109,7 +109,9 @@
         "request_id": "FC011-PATCH-V2-73de02343342",
         "expected_head": "73de02343342f14cab6271e15d1e8b71c602e7f7",
         "registry_blob": "56a8ab82f97c61cb785014e12e13543466822710"
-      }
+      },
+      "classification": "DISPATCHED_UNCONFIRMED",
+      "dispatched_at": "2027-01-01T08:52:19Z"
     }
   ]
 }
