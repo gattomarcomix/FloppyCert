@@ -37,6 +37,7 @@ jobs:
         env:
           RID: ${{ inputs.request_id }}
           GH_TOKEN: ${{ github.token }}
+          DELTA_READ: ${{ secrets.FLOPPYCHAT_TOKEN }}
           SOURCE_READ: ${{ secrets.FLOPPYC_REPO_TOKEN }}
           PIN_READ: ${{ secrets.FC011_PIN_READ_TOKEN || secrets.FLOPPYCERT_DISPATCH_TOKEN }}
           FC011_APPROVAL_INDEX_SHA256: ${{ vars.FC011_APPROVAL_INDEX_SHA256 }}
