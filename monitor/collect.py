@@ -97,6 +97,46 @@ except (OSError,ValueError,KeyError,TypeError):
     registry["patch_exec"]={"status":"UNAVAILABLE"}
 # No canonical public PICK/PACK registry identified: never infer a zero from absence.
 registry["pick_pack"]={"status":"UNAVAILABLE"}
+# Federated owner receipts: public evidence, not proof of patch application.
+owner_receipts={}
+owner_coverage={}
+for node,suffix in (("HUB",""),("A","-A"),("B","-B"),("C","-C")):
+    repo="gattomarcomix/FloppyCert"+suffix
+    try:
+        root=json.loads(gh(f"repos/{repo}/contents/registry/fc011-owner-receipts"))
+        if not isinstance(root,list): raise ValueError("directory")
+        dirs=[x for x in root if x.get("type")=="dir" and re.fullmatch(r"(LINE-[0-7]|PLAN-00[12]-[A-D])",x.get("name",""))]
+        partial=len(root)>=1000 or len(dirs)!=len(root) or len(dirs)>15
+        observed=0
+        for directory in dirs[:15]:
+            files=json.loads(gh(f"repos/{repo}/contents/registry/fc011-owner-receipts/{directory['name']}"))
+            if not isinstance(files,list): raise ValueError("directory")
+            partial|=len(files)>=1000
+            for file in files:
+                name=file.get("name","")
+                if file.get("type")!="file" or not re.fullmatch(r"[A-Za-z0-9_-]+\.json",name):
+                    partial=True
+                    continue
+                if observed>=20:
+                    partial=True
+                    break
+                observed+=1
+                try:
+                    blob=json.loads(gh(f"repos/{repo}/git/blobs/{file['sha']}"))
+                    import base64
+                    receipt=json.loads(base64.b64decode(blob["content"]))
+                    if receipt.get("service")!="DEV_TEST" or type(receipt.get("run_id")) is not int or not isinstance(receipt.get("request_id"),str) or not re.fullmatch(r"[0-9a-f]{64}",receipt.get("request_sha256","")): raise ValueError("receipt")
+                    key=(node,receipt["run_id"],receipt["request_sha256"])
+                    owner_receipts[key]={"node":node,"run_id":receipt["run_id"],"build":receipt.get("build") if receipt.get("build") in ("PASS","FAIL") else "OTHER"}
+                except (ValueError,KeyError,TypeError,subprocess.SubprocessError):
+                    partial=True
+            if observed>=20:
+                partial=True
+                break
+        owner_coverage[node]="PARTIAL" if partial else "COMPLETE"
+    except (ValueError,KeyError,TypeError,subprocess.SubprocessError):
+        owner_coverage[node]="UNAVAILABLE"
+registry["owner_devtest"]={"receipts":list(owner_receipts.values()),"coverage":owner_coverage}
 d["registries"]=registry
 # FloppyChat is private. Never probe or export private report metadata from this public workflow.
 streams=["LINE-"+str(i) for i in range(8)]+["PLAN-001-"+x for x in "ABCD"]+["PLAN-002-"+x for x in "ABC"]
