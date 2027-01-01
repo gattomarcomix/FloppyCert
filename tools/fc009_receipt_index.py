@@ -100,3 +100,19 @@ def load_snapshot(path, scope):
             or not isinstance(data.get("runs"), list)):
         raise ValueError("FC009_INVALID_SNAPSHOT")
     return index_receipts(data["runs"]), data["cursor"]
+
+
+def refresh_index(previous, cursor, *, changes=None, authoritative=False, full_scan):
+    """Use a proven change stream or recover from a complete authoritative scan.
+
+    R5 source-tip events alone are not a certification receipt change stream.
+    The full_scan callback must raise on incomplete acquisition.
+    """
+    if authoritative and changes is not None:
+        try:
+            return (*apply_changes(previous, changes, cursor, complete=True), "incremental")
+        except (ValueError, KeyError, TypeError, AttributeError):
+            pass
+    fresh = index_receipts(full_scan())
+    # No receipt-stream cursor can be inferred from a GitHub list snapshot.
+    return fresh, None, "full_scan"
