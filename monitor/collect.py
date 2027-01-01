@@ -91,6 +91,28 @@ streams=["LINE-"+str(i) for i in range(8)]+["PLAN-001-"+x for x in "ABCD"]+["PLA
 activity=[{"stream":stream,"status":"PRIVATE_SOURCE"} for stream in streams]
 d["activity"]=activity
 print("FloppyMonitor activity reports:",sum(a["status"]=="REPORT_FOUND" for a in activity),"/",len(streams))
+
+# Bounded public Actions census: workflow runs, not individual compiler invocations.
+# Four requests per refresh; pagination limits are explicitly reported.
+now=datetime.datetime.now(datetime.timezone.utc)
+cutoff=now-datetime.timedelta(days=7)
+census=[]
+coverage={}
+for node,suffix in (("HUB",""),("A","-A"),("B","-B"),("C","-C")):
+    repo="gattomarcomix/FloppyCert"+suffix
+    try:
+        page=json.loads(gh(f"repos/{repo}/actions/runs?per_page=100&created=%3E%3D{cutoff.strftime('%Y-%m-%dT%H:%M:%SZ')}"))
+        runs=page["workflow_runs"]
+        coverage[node]={"status":"COMPLETE" if page["total_count"]<=len(runs) else "PARTIAL","observed":len(runs)}
+        for run in runs:
+            path=run.get("path","").split("@")[0].rsplit("/",1)[-1]
+            kind={"fc011-private-build-check.yml":"build","floppyc-perf-gate-experimental.yml":"perf","floppyc-san-gate-experimental.yml":"san","fc014-full-regression.yml":"functional","b011-functional-exact-sha.yml":"functional","line4-r101-functional.yml":"functional"}.get(path)
+            if kind is None: continue
+            census.append({"node":node,"id":run["id"],"kind":kind,"time":run["created_at"],"state":run.get("conclusion") if run.get("status")=="completed" else "pending"})
+    except (ValueError,KeyError,TypeError,subprocess.SubprocessError):
+        coverage[node]={"status":"UNAVAILABLE"}
+d["execution_census"]={"as_of":now.isoformat(),"coverage":coverage,"runs":list({(x["node"],x["id"]):x for x in census}.values())}
+
 p.write_text(json.dumps(d,indent=2))
 print("FloppyMonitor telemetry samples:",len(samples),"new:",new_count)
 for node in ("HUB","A","B","C"):
