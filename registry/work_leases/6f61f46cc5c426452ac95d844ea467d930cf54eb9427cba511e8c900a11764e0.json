@@ -1,1 +1,1 @@
-{"attempt":1,"epoch":1,"expires_at":1798963200,"run_id":null,"schema_version":1,"state":"CLAIMED","work_id":"6f61f46cc5c426452ac95d844ea467d930cf54eb9427cba511e8c900a11764e0","worker":"gattomarcomix/FloppyCert"}
+{"attempt":1,"epoch":1,"expires_at":1798963200,"run_id":null,"schema_version":1,"state":"DISPATCH_UNKNOWN","work_id":"6f61f46cc5c426452ac95d844ea467d930cf54eb9427cba511e8c900a11764e0","worker":"gattomarcomix/FloppyCert"}
