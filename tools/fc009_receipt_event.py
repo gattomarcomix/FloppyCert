@@ -27,3 +27,21 @@ def normalize(event):
             "run_id": identity, "attempt": attempt, "action": action,
             "source_sha": match.group(1) if match else None,
             "authoritative": False, "requires_reconciliation": True}
+
+
+def coalesce(events):
+    """Deduplicate refresh hints within one batch, never certify from hints."""
+    hints = {}
+    for event in events:
+        hint = normalize(event)
+        key = (hint["repository"], hint["workflow"], hint["run_id"])
+        old = hints.get(key)
+        if old is None or hint["attempt"] > old["attempt"]:
+            hints[key] = hint
+        elif hint["attempt"] == old["attempt"]:
+            # Arrival order is not authoritative. Refresh the run regardless.
+            if hint["action"] != old["action"]:
+                old["action"] = "reconcile"
+            if hint["source_sha"] != old["source_sha"]:
+                old["source_sha"] = None
+    return [hints[key] for key in sorted(hints)]
