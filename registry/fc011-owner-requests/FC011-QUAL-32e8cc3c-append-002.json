@@ -1,0 +1,25 @@
+{
+  "id": "FC011-QUAL-32e8cc3c-append-002",
+  "worker_parent": "f90f1bac76ae05934bc9fdd91e17c3bdcdbd5b8d",
+  "service": "DEV_TEST",
+  "test": "patch_exec_private_build",
+  "requester": "LINE-1",
+  "repository": "gattomarcomix/FloppyC",
+  "branch": "line/1-core",
+  "sha": "32e8cc3c2aae4f86db5d3bf210839ec2d76727af",
+  "patch_exec": {
+    "patch_version": 2,
+    "publication_authorized": false,
+    "preimage": "0058d6da30db8f851248b39464a5ea92c8123925",
+    "expected_postimage": "cfaa58ebcc544b169c2d559a9da525522587b134",
+    "patch_sha256": "56d214828dedc28b7db87225ebcbb34b5674b1e7ea11bf86e8fd1814c85ed071",
+    "patch_size": 323,
+    "branch": "line/1-core",
+    "repository": "gattomarcomix/FloppyC",
+    "expected_head": "32e8cc3c2aae4f86db5d3bf210839ec2d76727af",
+    "patch_repository": "gattomarcomix/FloppyC",
+    "patch_blob": "1d848cc4b7878eae44c53a8ae91ea87c4dd2f546",
+    "request_id": "FC011-QUAL-32e8cc3c-append-002",
+    "actor": "LINE-1"
+  }
+}
