@@ -22,3 +22,30 @@ class ReceiptIndexTest(unittest.TestCase):
         row = {"id": 1, "display_title": "SAN SHA " + "b" * 40}
         with self.assertRaises(ValueError):
             index_receipts([row, row])
+
+
+    def test_persistence_and_changes(self):
+        import tempfile
+        from pathlib import Path
+        from fc009_receipt_index import apply_changes, save_snapshot, load_snapshot
+        sha = "a" * 40
+        row = {"id": 1, "display_title": "R3 SHA " + sha, "status": "completed", "conclusion": "success"}
+        index = index_receipts([row])
+        changes = [{"sequence": 8, "id": 1, "action": "upsert",
+                    "run": dict(row, status="queued", conclusion=None)},
+                   {"sequence": 9, "id": 1, "action": "delete"}]
+        with self.assertRaises(ValueError):
+            apply_changes(index, changes, 7)
+        with self.assertRaises(ValueError):
+            apply_changes(index, changes[1:], 7, complete=True)
+        updated, cursor = apply_changes(index, changes[:1], 7, complete=True)
+        self.assertEqual(exact_receipts(updated, "R3", sha)[0]["status"], "queued")
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "index.json"
+            save_snapshot(path, "A/R3", updated, cursor)
+            restored, cursor = load_snapshot(path, "A/R3")
+            self.assertEqual(restored, updated)
+            with self.assertRaises(ValueError):
+                load_snapshot(path, "B/R3")
+            final, cursor = apply_changes(restored, changes[1:], cursor, complete=True)
+            self.assertEqual((final, cursor), ({}, 9))
