@@ -1,0 +1,52 @@
+name: FloppyMonitor Pages
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'monitor/**'
+      - '.github/workflows/floppymonitor-pages.yml'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: floppymonitor-pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Prepare isolated public site
+        run: |
+          mkdir -p _site/monitor
+          cp monitor/index.html monitor/data.json monitor/manifest.json monitor/sw.js monitor/icon.svg _site/monitor/
+          python3 -m json.tool _site/monitor/data.json >/dev/null
+          python3 -m json.tool _site/monitor/manifest.json >/dev/null
+          python3 - <<'PY'
+          import struct,zlib
+          def chunk(t,d):
+              return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
+          for n in (192,512):
+              rows=[]
+              for y in range(n):
+                  row=bytearray([0])
+                  for x in range(n):
+                      xx=x/n; yy=y/n
+                      target=0.5 if xx<0.3 or xx>0.75 else (0.5-(xx-0.3)*2.5 if xx<0.4 else (0.25+(xx-0.4)*2.5 if xx<0.6 else 0.75-(xx-0.6)*1.6667))
+                      row.extend((134,239,172) if 0.1<xx<0.9 and abs(yy-target)<0.025 else (16,23,34))
+                  rows.append(row)
+              with open(f'_site/monitor/icon-{n}.png','wb') as f:
+                  f.write(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',n,n,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(b''.join(rows)))+chunk(b'IEND',b''))
+          PY
+          printf '%s\n' '<!doctype html><meta charset="utf-8"><title>FloppyMonitor</title><a href="monitor/">Apri FloppyMonitor</a>' > _site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v4
+        id: deployment
