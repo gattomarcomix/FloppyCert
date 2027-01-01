@@ -61,6 +61,24 @@ public class MainActivity extends Activity {
    String link=conn.getHeaderField("Link");return new StatsPage(new org.json.JSONArray(out.toString("UTF-8")),link!=null&&link.contains("rel=\"next\""));
   }finally{conn.disconnect();}
  }
+ private String declaredBlock(String group,String sha,String token)throws Exception{
+  if(!sha.matches("[0-9a-f]{40}"))return null;
+  org.json.JSONArray files=new org.json.JSONObject(PrivateReports.get("commits/"+sha,token)).getJSONArray("files");
+  String prefix="outbox/"+group+"/";int inspected=0;boolean incomplete=false;String found=null;
+  for(int i=0;i<files.length();i++){
+   org.json.JSONObject file=files.getJSONObject(i);String name=file.optString("filename");
+   if(!name.startsWith(prefix)||!name.endsWith(".json")||!name.matches("[A-Za-z0-9_./-]+")||name.contains("..")||"removed".equals(file.optString("status")))continue;
+   if(inspected>=3){incomplete=true;break;}inspected++;
+   org.json.JSONObject data=new org.json.JSONObject(PrivateReports.get("contents/"+name+"?ref="+sha,token));
+   if(!"base64".equals(data.optString("encoding"))||data.optLong("size",Long.MAX_VALUE)>262144){incomplete=true;continue;}
+   org.json.JSONObject report=new org.json.JSONObject(new String(android.util.Base64.decode(data.getString("content"),android.util.Base64.DEFAULT),java.nio.charset.StandardCharsets.UTF_8));
+   String status=report.optString("status","").toUpperCase(java.util.Locale.ROOT);
+   if("BLOCKED".equals(status)||Boolean.TRUE.equals(report.opt("blocked"))){
+    String reason=report.optString("blocker",report.optString("reason","Blocco esplicito nel report"));found=reason.substring(0,Math.min(reason.length(),500));
+   }else if(!Boolean.FALSE.equals(report.opt("blocked"))){incomplete=true;}
+  }
+  return found!=null?found:inspected==0||incomplete?null:"";
+ }
  private boolean chatRunning;
  private void chatStatistics(){
   if(chatRunning)return;
@@ -70,21 +88,23 @@ public class MainActivity extends Activity {
   chatRunning=true;chatStatsView.setText("Attività chat · verifica…");
   new Thread(()->{
    String[] groups={"LINE-0","LINE-1","LINE-2","LINE-3","LINE-4","LINE-5","LINE-6","LINE-7","PLAN-001-A","PLAN-001-B","PLAN-001-C","PLAN-001-D","PLAN-002-A","PLAN-002-B","PLAN-002-C"};
-   int recent=0,late=0,unknown=0;StringBuilder detail=new StringBuilder();
+   int recent=0,late=0,unknown=0,blocked=0,unclassified=0;StringBuilder detail=new StringBuilder();
    java.time.Instant cutoff=java.time.Instant.now().minus(90,java.time.temporal.ChronoUnit.MINUTES);
    for(String group:groups){
     if(!sessions.isCurrent(session)||Thread.currentThread().isInterrupted())break;
     detail.append(group).append(": ");
     try{
      org.json.JSONArray rows=new org.json.JSONArray(PrivateReports.get("commits?sha=main&path=outbox/"+group+"/&per_page=1",token));
-     if(rows.length()==0){unknown++;detail.append("nessun aggiornamento trovato");}
-     else{String date=rows.getJSONObject(0).getJSONObject("commit").getJSONObject("committer").getString("date");java.time.Instant time=java.time.Instant.parse(date);if(time.isBefore(cutoff)){late++;detail.append("report non aggiornato da oltre 90 min");}else{recent++;detail.append("aggiornamento recente");}detail.append(" · ").append(date);}
-    }catch(Exception e){unknown++;detail.append("non verificabile");}
+     if(rows.length()==0){unknown++;unclassified++;detail.append("nessun aggiornamento trovato");}
+     else{String date=rows.getJSONObject(0).getJSONObject("commit").getJSONObject("committer").getString("date");java.time.Instant time=java.time.Instant.parse(date);if(time.isBefore(cutoff)){late++;detail.append("report non aggiornato da oltre 90 min");}else{recent++;detail.append("aggiornamento recente");}detail.append(" · ").append(date);
+      try{String sha=rows.getJSONObject(0).getString("sha");String declaration=declaredBlock(group,sha,token);if(declaration==null){unclassified++;detail.append(" · blocco non classificabile");}else if(!declaration.isEmpty()){blocked++;detail.append(" · BLOCCO DICHIARATO: ").append(declaration);}else detail.append(" · nessun blocco esplicito nel report esaminato");}catch(Exception e){unclassified++;detail.append(" · report non classificabile");}
+     }
+    }catch(Exception e){unknown++;unclassified++;detail.append("non verificabile");}
     detail.append("\n");
    }
-   final String summary="Chat · "+recent+" recenti · "+late+" in ritardo · "+unknown+" non verificabili";
+   final String summary="Chat · "+recent+" recenti · "+late+" in ritardo · "+unknown+" non verificabili · "+blocked+" blocchi dichiarati · "+unclassified+" non classificati";
    final String body=detail.toString();
-   runOnUiThread(()->{chatRunning=false;if(destroyed||epoch!=accessEpoch||!sessions.isCurrent(session))return;chatStatsView.setText(summary);privateDialog=new android.app.AlertDialog.Builder(this).setTitle("Attività delle 15 chat").setMessage(body+"\nIl ritardo del report non dimostra un blocco della chat. Blocchi dichiarati: non ancora classificati.").setPositiveButton("Chiudi",null).show();});
+   runOnUiThread(()->{chatRunning=false;if(destroyed||epoch!=accessEpoch||!sessions.isCurrent(session))return;chatStatsView.setText(summary);privateDialog=new android.app.AlertDialog.Builder(this).setTitle("Attività delle 15 chat").setMessage(body+"\nIl ritardo del report non dimostra un blocco della chat. La classificazione riguarda soltanto dichiarazioni esplicite nei JSON dell’ultimo aggiornamento.").setPositiveButton("Chiudi",null).show();});
   }).start();
  }
  private boolean statisticsRunning;
