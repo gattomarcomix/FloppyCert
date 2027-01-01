@@ -1,0 +1,11 @@
+# PATCH_EXEC on the Hub — owner DEV_TEST
+
+The repository owner can request one isolated build with one authenticated push to Hub main. This service is independent of LINE 0 certification. It does not grant LINE or PLAN identities the owner's authority. It never updates a FloppyC branch.
+
+1. Prepare one LF-terminated UTF-8 unified diff changing a tracked C source or header. Include the two file headers and context. Omit Git metadata. The limit is 65,536 bytes for the diff and 524,288 bytes per image.
+2. Store the raw diff as a Git blob in the private FloppyC repository. Use GitHub's create-blob operation with the existing authorized producer account. Do not create a commit or update a ref. Unreferenced blobs are temporary. Keep the original in private storage and submit promptly.
+3. Read the current Hub main SHA and the registered development branch HEAD. Update only registry/fc011-owner-build.json using the current file blob SHA for compare-and-swap. Use the existing JSON as the schema. Set worker_parent to Hub main, expected_head to the source commit, branch_owner to the registry association, and requester to the actual owner. Use patch_repository gattomarcomix/FloppyC, patch_blob from step 2, patch_size in bytes, patch_sha256 over the raw diff and preimage and expected_postimage as Git blob IDs. Omit append_comment for raw patches. Keep publication_authorized false. Never include a path, diff, private source or logs in the public request.
+4. Commit with a subject starting with `FC011 owner DEV_TEST ` and an opaque identifier. The push must be a single non-forced owner commit on main. If the parent drifted, review the new revision before submitting. Reruns are rejected.
+5. Check the owner-build job of fc011-private-build-check.yml at the exact request SHA. Require its success and the fc011-owner-receipt artifact. Match revision, run_id, request_sha256, source_sha, patch_sha256, stage completed and build PASS. A skipped job is not evidence. The synthetic job alone is insufficient.
+
+The container receives a temporary checkout without Git metadata or credentials, with networking disabled. It runs make WITH_SQLITE=0 WITH_INIH=1 GCC_OPT=-O2. The result covers compilation only. No test suite, WESTA qualification, promotion, or production source change is implied. Other nodes retain the existing approved dispatch path.
