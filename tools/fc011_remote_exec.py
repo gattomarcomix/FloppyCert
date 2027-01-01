@@ -43,11 +43,14 @@ def api(method, path, token, payload=None):
         opener = (urllib.request.build_opener(_NoRedirect()).open
                   if '/contents/inbox/LINE-0/' in path or (method == 'POST' and path.endswith('/fc011-devtest.yml/dispatches')) or path.startswith('/repos/gattomarcomix/FloppyChat/') or '/actions/variables/' in path
                   else urllib.request.urlopen)
-        with opener(req, timeout=60) as resp:
-            body = resp.read()
-            if resp.status == 204 or not body:
-                return {"_status": resp.status}
-            return json.loads(body.decode())
+        from fc_api_budget import observe
+        with observe("fc011_remote_exec", req, token) as record:
+            with opener(req, timeout=60) as resp:
+                record(resp)
+                body = resp.read()
+                if resp.status == 204 or not body:
+                    return {"_status": resp.status}
+                return json.loads(body.decode())
     except urllib.error.HTTPError as e:
         body = e.read().decode() if e.fp else ""
         return {"_error": True, "_status": e.code, "_body": body}
