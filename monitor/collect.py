@@ -2,16 +2,19 @@ import json, os, subprocess, re, datetime, pathlib
 p=pathlib.Path("_site/monitor/data.json")
 d=json.loads(p.read_text())
 def gh(path):
-    return subprocess.check_output(["gh","api",path],text=True,timeout=45,stderr=subprocess.DEVNULL)
+    return subprocess.check_output(["gh","api",path],text=True,timeout=45,stderr=subprocess.PIPE)
 samples=[]
 try:
     runs=json.loads(gh("repos/gattomarcomix/FloppyCert/actions/workflows/floppycert-federated-poller.yml/runs?status=completed&per_page=12"))["workflow_runs"]
     for run in runs:
         try:
             jobs=json.loads(gh(f"repos/gattomarcomix/FloppyCert/actions/runs/{run['id']}/jobs"))["jobs"]
-            job=next(j for j in jobs if j["name"]=="discover-and-dispatch")
+            job=next(j for j in jobs if j["name"].split(" / ")[-1]=="discover-and-dispatch")
             logs=gh(f"repos/gattomarcomix/FloppyCert/actions/jobs/{job['id']}/logs")
             matches=re.findall(r"FC_API_BUDGET_SUMMARY (\{[^\n]+\})",logs)
+            if not matches:
+                print("No telemetry marker in run",run["id"])
+                continue
             s=json.loads(matches[-1])
             if s.get("coverage")!="instrumented_transport_only": continue
             count=s["requests_attempted"]
@@ -22,8 +25,11 @@ try:
                     if name in ("GITHUB_TOKEN","FLOPPYCERT_DISPATCH_TOKEN","FLOPPYC_REPO_TOKEN") and type(q.get("remaining")) is int and type(q.get("limit")) is int:
                         quotas[name]={"name":name,"remaining":q["remaining"],"limit":q["limit"]}
             samples.append({"time":job["completed_at"],"node":"HUB","requests":count,"quotas":list(quotas.values()),"run_id":run["id"]})
-        except (ValueError,KeyError,StopIteration,IndexError,subprocess.SubprocessError): continue
-except (ValueError,KeyError,subprocess.SubprocessError): pass
+        except (ValueError,KeyError,StopIteration,IndexError,subprocess.SubprocessError) as e:
+            print("Run skipped",run["id"],type(e).__name__,getattr(e,"returncode",""))
+            continue
+except (ValueError,KeyError,subprocess.SubprocessError) as e:
+    print("Collector discovery failed",type(e).__name__,getattr(e,"returncode",""))
 if samples:
     d["telemetry"]=sorted(samples,key=lambda s:s["time"],reverse=True)
     d["mode"]="Telemetria HUB da ricevute Actions; nodi e PATCH_EXEC storici"
