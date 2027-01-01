@@ -29,7 +29,7 @@ def validate(event, env, request, registry):
     check(request['service'] == 'DEV_TEST' and request['test'] == 'patch_exec_private_build'
           and request['requester'] == OWNER and request['publication_authorized'] is False
           and re.fullmatch('[a-f0-9]{40}', request['expected_head'])
-          and request['patch_repository'] == 'gattomarcomix/FloppyChat'
+          and request['patch_repository'] in (SOURCE, 'gattomarcomix/FloppyChat')
           and validate_scope(request['branch_owner'], SOURCE, request['branch'], registry)
           and request['repository'] == SOURCE and re.fullmatch('[a-f0-9]{64}', request['patch_sha256']))
     return True
