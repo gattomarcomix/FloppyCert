@@ -79,6 +79,24 @@ public class MainActivity extends Activity {
   }
   return found!=null?found:inspected==0||incomplete?null:"";
  }
+ private static final class BlockCacheEntry {
+  final String sha,declaration;
+  BlockCacheEntry(String s,String d){sha=s;declaration=d;}
+ }
+ private final java.util.Map<String,BlockCacheEntry> blockCache=new java.util.HashMap<>();
+ private String cachedBlock(String group,String sha,String token,long session)throws Exception{
+  synchronized(blockCache){
+   if(!sessions.isCurrent(session))throw new InterruptedException();
+   BlockCacheEntry entry=blockCache.get(group);
+   if(entry!=null&&entry.sha.equals(sha))return entry.declaration;
+  }
+  String declaration=declaredBlock(group,sha,token);
+  synchronized(blockCache){
+   if(!sessions.isCurrent(session))throw new InterruptedException();
+   if(declaration!=null)blockCache.put(group,new BlockCacheEntry(sha,declaration));
+  }
+  return declaration;
+ }
  private boolean chatRunning;
  private void chatStatistics(){
   if(chatRunning)return;
@@ -97,7 +115,7 @@ public class MainActivity extends Activity {
      org.json.JSONArray rows=new org.json.JSONArray(PrivateReports.get("commits?sha=main&path=outbox/"+group+"/&per_page=1",token));
      if(rows.length()==0){unknown++;unclassified++;detail.append("nessun aggiornamento trovato");}
      else{String date=rows.getJSONObject(0).getJSONObject("commit").getJSONObject("committer").getString("date");java.time.Instant time=java.time.Instant.parse(date);if(time.isBefore(cutoff)){late++;detail.append("report non aggiornato da oltre 90 min");}else{recent++;detail.append("aggiornamento recente");}detail.append(" · ").append(date);
-      try{String sha=rows.getJSONObject(0).getString("sha");String declaration=declaredBlock(group,sha,token);if(declaration==null){unclassified++;detail.append(" · blocco non classificabile");}else if(!declaration.isEmpty()){blocked++;detail.append(" · BLOCCO DICHIARATO: ").append(declaration);}else detail.append(" · nessun blocco esplicito nel report esaminato");}catch(Exception e){unclassified++;detail.append(" · report non classificabile");}
+      try{String sha=rows.getJSONObject(0).getString("sha");String declaration=cachedBlock(group,sha,token,session);if(declaration==null){unclassified++;detail.append(" · blocco non classificabile");}else if(!declaration.isEmpty()){blocked++;detail.append(" · BLOCCO DICHIARATO: ").append(declaration);}else detail.append(" · nessun blocco esplicito nel report esaminato");}catch(Exception e){unclassified++;detail.append(" · report non classificabile");}
      }
     }catch(Exception e){unknown++;unclassified++;detail.append("non verificabile");}
     detail.append("\n");
@@ -155,6 +173,6 @@ public class MainActivity extends Activity {
  private void chooseReport(){String[] groups={"LINE-0","LINE-1","LINE-2","LINE-3","LINE-4","LINE-5","LINE-6","LINE-7","PLAN-001-A","PLAN-001-B","PLAN-001-C","PLAN-001-D","PLAN-002-A","PLAN-002-B","PLAN-002-C"};new android.app.AlertDialog.Builder(this).setTitle("Report privati").setItems(groups,(d,i)->readReport(groups[i])).setNegativeButton("Chiudi",null).setNeutralButton("Disconnetti",(d,w)->cancelAuth()).show();}
  private void readReport(String group){if(reportThread!=null&&reportThread.isAlive())return;final long reportSession=sessions.currentSession();final String token=sessions.tokenFor(reportSession);if(token==null)return;reportThread=new Thread(()->{String result;try{result=PrivateReports.latest(group,token);}catch(PrivateReports.AccessException e){result=e.status==401||e.status==403||e.status==404?"Accesso non verificabile (HTTP "+e.status+"). Non significa report assente.":"GitHub HTTP "+e.status;}catch(Exception e){result="Lettura non completata";}final String body=result;runOnUiThread(()->{if(destroyed||!sessions.isCurrent(reportSession)||sessions.tokenFor(reportSession)!=token)return;TextView text=new TextView(this);text.setText(body);text.setTextIsSelectable(true);text.setPadding(24,16,24,16);ScrollView scroll=new ScrollView(this);scroll.addView(text);privateDialog=new android.app.AlertDialog.Builder(this).setTitle(group).setView(scroll).setPositiveButton("Chiudi",null).show();});});reportThread.start();}
  private void cancelAuth(){forgetSession();invalidateMemory();}
- private void invalidateMemory(){accessEpoch++;if(chatStatsView!=null)chatStatsView.setText("Attività chat · tocca per verificare");if(privateStatsView!=null)privateStatsView.setText("Statistiche private · tocca per aggiornare");uiAttempt=-1;sessions.logout();if(privateDialog!=null){privateDialog.dismiss();privateDialog=null;}updateConnection();if(reportThread!=null)reportThread.interrupt();if(authThread!=null)authThread.interrupt();}
+ private void invalidateMemory(){synchronized(blockCache){sessions.logout();blockCache.clear();}accessEpoch++;if(chatStatsView!=null)chatStatsView.setText("Attività chat · tocca per verificare");if(privateStatsView!=null)privateStatsView.setText("Statistiche private · tocca per aggiornare");uiAttempt=-1;if(privateDialog!=null){privateDialog.dismiss();privateDialog=null;}updateConnection();if(reportThread!=null)reportThread.interrupt();if(authThread!=null)authThread.interrupt();}
  @Override protected void onDestroy(){destroyed=true;invalidateMemory();if(web!=null){web.destroy();web=null;}super.onDestroy();}
 }
