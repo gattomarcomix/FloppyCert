@@ -26,5 +26,21 @@ class BudgetTest(unittest.TestCase):
                 with open(path) as f:
                     self.assertNotIn('secret', f.read())
 
+    def test_quota_windows(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = root + '/budget.jsonl'
+            with patch.dict(os.environ, {'FC_API_BUDGET_FILE': path, 'GITHUB_TOKEN': 'secret'}):
+                req = urllib.request.Request('https://api.github.com/repos/a/b')
+                for reset, used in [(100, 10), (100, 15), (200, 1)]:
+                    with observe('test', req, 'secret') as record:
+                        record(SimpleNamespace(code=200, headers={
+                            'X-RateLimit-Resource': 'core', 'X-RateLimit-Limit': '5000',
+                            'X-RateLimit-Reset': str(reset), 'X-RateLimit-Used': str(used),
+                            'X-RateLimit-Remaining': str(5000-used)}))
+                result = summarize(path)
+                self.assertEqual(result['requests_attempted'], 3)
+                self.assertEqual(result['missing_quota'], 0)
+                self.assertEqual([q['observed_used_delta'] for q in result['quota_observations']], [5, None])
+
 if __name__ == '__main__':
     unittest.main()
