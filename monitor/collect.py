@@ -86,6 +86,26 @@ try:
 except (OSError,ValueError,KeyError,TypeError):
     registry["baselines"]={"status":"UNAVAILABLE"}
 d["registries"]=registry
+# Public FloppyChat reports: publish only report commit identity and timestamp.
+# Do not read report bodies or infer runtime outcomes from report activity.
+streams=["LINE-"+str(i) for i in range(8)]+["PLAN-001-"+x for x in "ABCD"]+["PLAN-002-"+x for x in "ABC"]
+activity=[]
+for stream in streams:
+    try:
+        commits=json.loads(gh("repos/gattomarcomix/FloppyChat/commits?sha=main&path=outbox/"+stream+"/&per_page=1"))
+        if not commits:
+            activity.append({"stream":stream,"status":"NO_REPORT"})
+            continue
+        item=commits[0]
+        sha=item["sha"]
+        stamp=item["commit"]["committer"]["date"]
+        if not re.fullmatch(r"[0-9a-f]{40}",sha): raise ValueError("sha")
+        datetime.datetime.fromisoformat(stamp.replace("Z","+00:00"))
+        activity.append({"stream":stream,"status":"REPORT_FOUND","sha":sha,"time":stamp})
+    except (ValueError,KeyError,IndexError,TypeError,subprocess.SubprocessError):
+        activity.append({"stream":stream,"status":"UNAVAILABLE"})
+d["activity"]=activity
+print("FloppyMonitor activity reports:",sum(a["status"]=="REPORT_FOUND" for a in activity),"/",len(streams))
 p.write_text(json.dumps(d,indent=2))
 print("FloppyMonitor telemetry samples:",len(samples),"new:",new_count)
 for node in ("HUB","A","B","C"):
