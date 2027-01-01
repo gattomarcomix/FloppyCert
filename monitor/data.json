@@ -1,0 +1,49 @@
+{
+  "generated_at": "2027-01-01T18:51:41+01:00",
+  "mode": "Snapshot storico, non live",
+  "nodes": {
+    "HUB": {
+      "status": "Build privata PASS (storico)",
+      "url": "https://github.com/gattomarcomix/FloppyCert/actions/runs/53154287270"
+    },
+    "A": {
+      "status": "Build privata PASS (storico)",
+      "url": "https://github.com/gattomarcomix/FloppyCert-A/actions/runs/53175719179"
+    },
+    "B": {
+      "status": "Build privata PASS (storico)",
+      "url": "https://github.com/gattomarcomix/FloppyCert-B/actions/runs/53175715693"
+    },
+    "C": {
+      "status": "Build privata PASS (storico)",
+      "url": "https://github.com/gattomarcomix/FloppyCert-C/actions/runs/53175713099"
+    }
+  },
+  "telemetry": [
+    {
+      "time": "2027-01-01T17:30:45+01:00",
+      "node": "HUB",
+      "requests": 210,
+      "quotas": [
+        {
+          "name": "DISPATCH_TOKEN",
+          "remaining": 4912,
+          "limit": 5000
+        },
+        {
+          "name": "REPO_TOKEN",
+          "remaining": 4947,
+          "limit": 5000
+        },
+        {
+          "name": "GITHUB_TOKEN",
+          "remaining": 4991,
+          "limit": 5000
+        }
+      ]
+    }
+  ],
+  "patch_exec": "4/4 build private PASS; failover non verificato",
+  "pick_pack": "Non rilevato",
+  "lines": "Non rilevato"
+}
