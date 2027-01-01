@@ -2,15 +2,25 @@ import json, os, subprocess, re, datetime, pathlib
 p=pathlib.Path("_site/monitor/data.json")
 d=json.loads(p.read_text())
 def gh(path):
-    return subprocess.check_output(["gh","api",path],text=True,timeout=45,stderr=subprocess.PIPE)
+    try:
+        return subprocess.check_output(["gh","api",path],text=True,timeout=45,stderr=subprocess.PIPE)
+    except subprocess.CalledProcessError as e:
+        status=re.search(r"HTTP (\d{3})",e.stderr or "")
+        print("API failure", "logs" if path.endswith("/logs") else "jobs" if path.endswith("/jobs") else "runs", status.group(1) if status else "unknown")
+        raise
 samples=[]
 try:
     runs=json.loads(gh("repos/gattomarcomix/FloppyCert/actions/workflows/floppycert-federated-poller.yml/runs?status=completed&per_page=12"))["workflow_runs"]
+    if not any(r["id"]==53165944782 for r in runs):
+        runs.append({"id":53165944782})
     for run in runs:
         try:
             jobs=json.loads(gh(f"repos/gattomarcomix/FloppyCert/actions/runs/{run['id']}/jobs"))["jobs"]
             job=next(j for j in jobs if j["name"].split(" / ")[-1]=="discover-and-dispatch")
-            logs=gh(f"repos/gattomarcomix/FloppyCert/actions/jobs/{job['id']}/logs")
+            try:
+                logs=gh(f"repos/gattomarcomix/FloppyCert/actions/jobs/{job['id']}/logs")
+            except subprocess.CalledProcessError:
+                logs=subprocess.check_output(["gh","run","view",str(run["id"]),"--repo","gattomarcomix/FloppyCert","--job",str(job["id"]),"--log"],text=True,timeout=45,stderr=subprocess.PIPE)
             matches=re.findall(r"FC_API_BUDGET_SUMMARY (\{[^\n]+\})",logs)
             if not matches:
                 print("No telemetry marker in run",run["id"])
