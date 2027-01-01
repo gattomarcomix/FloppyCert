@@ -11,6 +11,7 @@ from urllib.parse import quote
 from fc011_private_dispatch import api, checkout, delta_object, SOURCE
 from fc011_private_build import check, git, isolated_build
 from fc011_production_scope import validate_scope
+from fc011_production_admission import admit_owner_ingress
 
 OWNER = 'gattomarcomix'
 HUB = OWNER + '/FloppyCert'
@@ -65,11 +66,20 @@ def main():
         raw = Path(REQUEST).read_bytes()
         m = json.loads(raw)
         registry = json.loads(Path('registry/authorized_branches.json').read_bytes())
-        def authorized():
-            return validate(event, env, m, registry)
-        check(authorized())
         check(git('.', 'rev-parse', 'HEAD^').strip().decode() == event['before'])
         check(git('.', 'diff', '--name-only', '-z', 'HEAD^', 'HEAD') == REQUEST.encode()+b'\0')
+        if 'patch_exec' in m:
+            row = m
+            check(row['worker_parent'] == event['before'])
+            check(git('.', 'diff', '--diff-filter=A', '--name-only', '-z', 'HEAD^', 'HEAD') == REQUEST.encode()+b'\0')
+            def authorized():
+                return admit_owner_ingress(row, registry, event, env)
+            m = row['patch_exec']
+            check('append_comment' not in m and 'patch_base64' not in m and 'path' not in m)
+        else:
+            def authorized():
+                return validate(event, env, m, registry)
+        check(authorized())
         result.update(request_sha256=hashlib.sha256(raw).hexdigest(),
                       patch_sha256=m['patch_sha256'], source_sha=m['expected_head'])
         stage = 'source'
