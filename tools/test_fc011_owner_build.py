@@ -17,6 +17,10 @@ class Owner(unittest.TestCase):
         registry = dict(schema_version=1,reserved=[],associations=[dict(actor='LINE-1',
                         repository=SOURCE,authorized_branches=['line/1-core'])])
         self.assertTrue(validate(event,env,row,registry))
+        with patch.dict(row, patch_repository=SOURCE):
+            self.assertTrue(validate(event,env,row,registry))
+        with patch.dict(row, patch_repository='other'), self.assertRaises(ValueError):
+            validate(event,env,row,registry)
         for obj,key,bad in [(event,'forced',True),(env,'GITHUB_ACTOR','bot'),(event,'before','wrong'),
                             (row,'branch','main'),(row,'publication_authorized',True),
                             (env,'GITHUB_RUN_ATTEMPT','2'),(env,'GITHUB_WORKFLOW_SHA','bad')]:
