@@ -29,7 +29,7 @@ class Owner(unittest.TestCase):
 
     def test_permanent_ingress(self):
         from fc011_production_admission import admit_owner_ingress
-        env = dict(GITHUB_ACTOR=OWNER, GITHUB_REPOSITORY=HUB,
+        env = dict(GITHUB_ACTOR=OWNER, GITHUB_REPOSITORY=HUB, GITHUB_RUN_ATTEMPT='1',
                    GITHUB_EVENT_NAME='push', GITHUB_SHA='a'*40, GITHUB_WORKFLOW_SHA='a'*40')
         event = dict(sender=dict(id=42,login=OWNER),repository=dict(owner=dict(id=42),
                      full_name=HUB,private=False,fork=False),after='a'*40,
