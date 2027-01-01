@@ -25,8 +25,8 @@ function authority(node,epoch,ttl=900){return {anchor:'b8c0d400aa8190ac8376ee0c1
  now+=120000;fail=true;await refresh();assert.deepEqual(active(),[]);
  now+=120000;ctx.document.hidden=true;let before=calls;await refresh();assert.equal(calls,before);
  ctx.document.hidden=false;fail=false;reply=authority('B',5);await refresh();assert.deepEqual(active(),['B']);
- vm.runInContext(\"leadershipHistory=[];recordLeadership({node:'A',epoch:10,observed_at:new Date().toISOString()});recordLeadership({node:'A',epoch:10,observed_at:new Date().toISOString()});recordLeadership({node:'C',epoch:13,observed_at:new Date().toISOString()})\",ctx);
+ vm.runInContext("leadershipHistory=[];recordLeadership({node:'A',epoch:10,observed_at:new Date().toISOString()});recordLeadership({node:'A',epoch:10,observed_at:new Date().toISOString()});recordLeadership({node:'C',epoch:13,observed_at:new Date().toISOString()})",ctx);
  const history=vm.runInContext('leadershipHistory',ctx);assert.equal(history.length,2);assert.equal(history[0].node,'C');assert.equal(history[0].gap,2);assert.equal(history[0].previous,'A');
- vm.runInContext(\"recordLeadership({node:'HUB',epoch:13,observed_at:new Date().toISOString()})\",ctx);assert.equal(vm.runInContext('leadershipHistory.length',ctx),2);
+ vm.runInContext("recordLeadership({node:'HUB',epoch:13,observed_at:new Date().toISOString()})",ctx);assert.equal(vm.runInContext('leadershipHistory.length',ctx),2);
  console.log('Leadership regression: 14 assertions PASS');
 })().catch(e=>{console.error(e);process.exitCode=1});
