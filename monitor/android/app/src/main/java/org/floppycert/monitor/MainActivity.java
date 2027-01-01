@@ -52,6 +52,14 @@ public class MainActivity extends Activity {
   android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("Token esistente").setMessage("Preferisci un token con sola lettura. Il token viene conservato cifrato sul dispositivo, mai inviato alla dashboard pubblica. L'app non effettua scritture.").setView(field).setNegativeButton("Annulla",null).setPositiveButton("Usa token",(d,w)->{String value=field.getText().toString().trim();field.setText("");if(value.isEmpty()||value.length()>512||!value.matches("[A-Za-z0-9_]+")){Toast.makeText(this,"Token non valido",Toast.LENGTH_LONG).show();return;}if(slot.equals("chat")){invalidateMemory();vault().edit().remove("iv").remove("data").commit();long attempt=sessions.beginAuthentication();sessions.completeAuthentication(attempt,value);updateConnection();}accessEpoch++;if(privateStatsView!=null)privateStatsView.setText("Statistiche private · tocca per aggiornare");rememberCredential(slot,value);Toast.makeText(this,"Credenziale acquisita; accesso da verificare",Toast.LENGTH_LONG).show();}).create();
   dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
  }
+ private static final class StatsPage {final org.json.JSONArray rows;final boolean more;StatsPage(org.json.JSONArray r,boolean m){rows=r;more=m;}}
+ private StatsPage statsGet(String path,String token)throws Exception{
+  javax.net.ssl.HttpsURLConnection conn=(javax.net.ssl.HttpsURLConnection)new java.net.URL("https://api.github.com/repos/gattomarcomix/FloppyC/"+path).openConnection();
+  try{conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(10000);conn.setReadTimeout(10000);conn.setRequestProperty("Authorization","Bearer "+token);conn.setRequestProperty("Accept","application/vnd.github+json");if(conn.getResponseCode()!=200)throw new java.io.IOException();
+   java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();try(java.io.InputStream in=conn.getInputStream()){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1){if(Thread.currentThread().isInterrupted())throw new InterruptedException();if(out.size()+n>4000000)throw new java.io.IOException();out.write(b,0,n);}}
+   String link=conn.getHeaderField("Link");return new StatsPage(new org.json.JSONArray(out.toString("UTF-8")),link!=null&&link.contains("rel=\"next\""));
+  }finally{conn.disconnect();}
+ }
  private boolean statisticsRunning;
  private long accessEpoch;
  private void privateStatistics(TextView target){
@@ -63,21 +71,26 @@ public class MainActivity extends Activity {
    String result;
    try{
     String since=java.time.Instant.now().minus(24,java.time.temporal.ChronoUnit.HOURS).toString();
-    java.net.URL url=new java.net.URL("https://api.github.com/repos/gattomarcomix/FloppyC/commits?sha=main&since="+since+"&per_page=100");
-    javax.net.ssl.HttpsURLConnection conn=(javax.net.ssl.HttpsURLConnection)url.openConnection();
-    try{
-     conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(15000);conn.setReadTimeout(15000);conn.setRequestProperty("Authorization","Bearer "+token);conn.setRequestProperty("Accept","application/vnd.github+json");
-     int status=conn.getResponseCode();
-     if(status!=200)result="Commit FloppyC · non verificabili (HTTP "+status+")";
-     else{
-      java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
-      try(java.io.InputStream in=conn.getInputStream()){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1){if(out.size()+n>4000000)throw new java.io.IOException();out.write(b,0,n);}}
-      org.json.JSONArray commits=new org.json.JSONArray(out.toString("UTF-8"));
-      java.util.HashSet<String> ids=new java.util.HashSet<>();for(int i=0;i<commits.length();i++)ids.add(commits.getJSONObject(i).getString("sha"));
-      String link=conn.getHeaderField("Link");boolean partial=link!=null&&link.contains("rel=\"next\"");
-      result="Commit FloppyC main · 24h: "+(partial?"≥":"")+ids.size()+(partial?" (parziale)":"");
-     }
-    }finally{conn.disconnect();}
+    java.util.HashSet<String> ids=new java.util.HashSet<>();
+    java.util.LinkedHashSet<String> branches=new java.util.LinkedHashSet<>();branches.add("main");
+    boolean partial=false;int verified=0,failed=0;
+    for(int page=1;page<=3;page++){
+     StatsPage response=statsGet("branches?per_page=100&page="+page,token);
+     for(int i=0;i<response.rows.length();i++){String name=response.rows.getJSONObject(i).getString("name");if(name.startsWith("line/")||name.startsWith("plan/")||name.startsWith("ci/group-"))branches.add(name);}
+     if(!response.more)break;if(page==3)partial=true;
+    }
+    int attempted=0;
+    for(String branch:branches){
+     if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+     if(attempted++>=32){partial=true;break;}
+     try{
+      StatsPage response=statsGet("commits?sha="+java.net.URLEncoder.encode(branch,"UTF-8")+"&since="+java.net.URLEncoder.encode(since,"UTF-8")+"&per_page=100",token);
+      for(int i=0;i<response.rows.length();i++)ids.add(response.rows.getJSONObject(i).getString("sha"));
+      verified++;partial|=response.more;
+     }catch(Exception e){failed++;partial=true;}
+    }
+    result=verified==0?"Commit FloppyC · non verificabili":"Commit FloppyC · 24h: "+(partial?"≥":"")+ids.size()+" · "+verified+"/"+branches.size()+" rami"+(partial?" (parziale)":"");
+
    }catch(Exception e){result="Commit FloppyC · lettura non riuscita";}
    final String label=result;runOnUiThread(()->{statisticsRunning=false;if(!destroyed&&epoch==accessEpoch)target.setText(label);else if(!destroyed)target.setText("Statistiche private · tocca per aggiornare");});
   }).start();
