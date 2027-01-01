@@ -1,6 +1,8 @@
 name: FloppyMonitor Pages
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
   push:
     branches: [main]
     paths:
@@ -8,6 +10,7 @@ on:
       - '.github/workflows/floppymonitor-pages.yml'
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 concurrency:
@@ -45,6 +48,10 @@ jobs:
                   f.write(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',n,n,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(b''.join(rows)))+chunk(b'IEND',b''))
           PY
           printf '%s\n' '<!doctype html><meta charset="utf-8"><title>FloppyMonitor</title><a href="monitor/">Apri FloppyMonitor</a>' > _site/index.html
+      - name: Collect sanitized telemetry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 monitor/collect.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
