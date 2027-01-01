@@ -1,5 +1,5 @@
 {
-  "generation": 8,
+  "generation": 9,
   "line_alignment_policy": {
     "1": {
       "acquire_when_qualified": [
@@ -20,12 +20,12 @@
   },
   "plans": {
     "001.A": {
-      "branch": "plan/001-a-linear",
-      "candidate_sha": "cdcd45bb9e28751afe2edde6952460b285188a28",
+      "branch": "plan/001-b-jsonb100",
+      "candidate_sha": "211bf341fe1a0f2abd24cf484148b705b7a4dfa0",
       "note": "Override obsolete f903f6ab; set by LINE 0 certified baseline",
       "perf": "UNKNOWN",
       "qualification": "QUALIFIED",
-      "qualified_sha": "cdcd45bb9e28751afe2edde6952460b285188a28",
+      "qualified_sha": "211bf341fe1a0f2abd24cf484148b705b7a4dfa0",
       "r3": "PASS",
       "san": "UNKNOWN"
     },
@@ -58,5 +58,5 @@
     }
   },
   "schema_version": 1,
-  "updated_at": "2027-01-01T17:53:49Z"
+  "updated_at": "2027-01-01T20:04:47Z"
 }
