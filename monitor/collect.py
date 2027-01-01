@@ -82,7 +82,7 @@ for name,filename,field,key,allowed in (
         registry[name]={"status":"UNAVAILABLE"}
 try:
     raw=json.loads(pathlib.Path("registry/qualified_baselines.json").read_text())
-    registry["baselines"]={"total":len(raw["plans"]),"generation":raw.get("generation")}
+    registry["baselines"]={"total":len(raw["plans"]),"generation":raw.get("generation"),"plans":[{"plan":k,**{field:(v.get(field) if v.get(field) in ("PASS","FAIL","UNKNOWN","HOLD","QUALIFIED","PENDING","NOT_RUN","NOT_VERIFIED") else "OTHER") for field in ("r3","san","perf","qualification")}} for k,v in sorted(raw["plans"].items()) if re.fullmatch(r"[0-9]{3}\.[A-Z]",k) and isinstance(v,dict)]}
 except (OSError,ValueError,KeyError,TypeError):
     registry["baselines"]={"status":"UNAVAILABLE"}
 d["registries"]=registry
