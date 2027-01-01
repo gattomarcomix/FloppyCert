@@ -33,9 +33,9 @@ def api(repo, suffix, token):
             return json.load(response)
 
 
-def inventory(repo, token):
+def inventory(repo, token, tree_cache=None):
     head = api(repo, "/git/ref/heads/main", token)["object"]["sha"]
-    return inventory_at_head(repo, head, token)
+    return inventory_at_head(repo, head, token, tree_cache=tree_cache)
 
 
 def inventory_at_head(repo, head, token, tree_cache=None):
@@ -1011,7 +1011,14 @@ def main():
         raise ValueError("ALIGNMENT_INVALID_ARGUMENTS")
     policy = json.loads(POLICY.read_text(encoding="utf-8"))
     token = os.environ.get("GITHUB_TOKEN", "")
-    snapshots = {repo: inventory(repo, token) for repo in REPOS}
+    cache_root = os.environ.get("FC_ALIGNMENT_TREE_CACHE", "")
+    if cache_root:
+        from fc_alignment_tree_cache import PersistentTreeCache
+        cache = PersistentTreeCache(api, cache_root)
+        snapshots = {repo: inventory(repo, token, tree_cache=cache) for repo in REPOS}
+        print("FC_ALIGNMENT_CACHE " + json.dumps({"hits": cache.hits, "misses": cache.misses}))
+    else:
+        snapshots = {repo: inventory(repo, token) for repo in REPOS}
     issues = audit(policy, {repo: value[1] for repo, value in snapshots.items()})
     print(json.dumps({"status": "DRIFT" if issues else "BASELINE_MATCH",
                       "heads": {repo: value[0] for repo, value in snapshots.items()},
