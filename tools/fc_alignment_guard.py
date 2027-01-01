@@ -38,7 +38,7 @@ def inventory(repo, token):
     return inventory_at_head(repo, head, token)
 
 
-def inventory_at_head(repo, head, token):
+def inventory_at_head(repo, head, token, tree_cache=None):
     import re
     if repo not in REPOS or type(head) is not str or not re.fullmatch(r"[0-9a-f]{40}", head):
         raise ValueError("ALIGNMENT_INVALID_SNAPSHOT")
@@ -50,7 +50,8 @@ def inventory_at_head(repo, head, token):
     pending = [("", root)]
     while pending:
         prefix, sha = pending.pop()
-        result = api(repo, "/git/trees/" + sha, token)
+        result = (api(repo, "/git/trees/" + sha, token) if tree_cache is None
+                  else tree_cache.get(repo, sha, token))
         if result.get("sha") != sha or result.get("truncated") is not False:
             raise ValueError("ALIGNMENT_INCOMPLETE_TREE:" + repo)
         for item in result["tree"]:
