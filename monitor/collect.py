@@ -70,14 +70,14 @@ def counts(items,key,allowed):
 registry={}
 for name,filename,field,key,allowed in (
     ("blocks","blocks.json","blocks","status",("OPEN","ACTIVE","RESOLVED","CLOSED","HOLD")),
-    ("fc011","fc011_requests.json","requests","state",("PASS","FAIL","PENDING","RUNNING","DISPATCHED","RECEIVED","HOLD","REJECTED","BUILD_VERIFIED","BUILD_FAIL_VERIFIED")),
+    ("fc011","fc011_requests.json","requests","state",("PASS","FAIL","PENDING","RUNNING","DISPATCHED","RECEIVED","HOLD","REJECTED","BUILD_VERIFIED","BUILD_FAIL_VERIFIED","CANCELLED")),
 ):
     try:
         raw=json.loads(pathlib.Path("registry",filename).read_text())
         items=raw[field]
         if isinstance(items,dict): items=list(items.values())
         if not isinstance(items,list): raise ValueError("registry shape")
-        registry[name]={"total":len(items),"states":counts(items,key,allowed),"entries":[{"id":str(x.get("block_id" if name=="blocks" else "request_id",""))[:100],"state":x.get(key) if x.get(key) in allowed else "OTHER"} for x in items if isinstance(x,dict)]}
+        registry[name]={"total":len(items),"states":counts(items,key,allowed),"entries":[{"id":str(x.get("block_id" if name=="blocks" else "request_id",""))[:100],"state":x.get(key) if x.get(key) in allowed else "OTHER",**({"description":str(x.get("description",""))[:2000],"owner":str(x.get("owner",""))[:160],"release_condition":{str(k)[:80]:str(v)[:200] for k,v in x.get("release_condition",{}).items() if isinstance(v,(str,int,float,bool))}} if name=="blocks" else {"service":str(x.get("service",""))[:80],"test":str(x.get("test",""))[:120],"classification":str(x.get("classification",""))[:100]})} for x in items if isinstance(x,dict)]}
     except (OSError,ValueError,KeyError,TypeError):
         registry[name]={"status":"UNAVAILABLE"}
 try:
