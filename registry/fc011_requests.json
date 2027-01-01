@@ -93,7 +93,7 @@
       "service": "DEV_TEST",
       "test": "patch_exec_alignment_fixture",
       "requester": "FLOPPYCERT-ALIGNMENT",
-      "state": "PENDING",
+      "state": "PASS",
       "patch_exec": {
         "patch_version": 2,
         "path": "tools/test_fc_alignment_guard.py",
@@ -110,8 +110,9 @@
         "expected_head": "73de02343342f14cab6271e15d1e8b71c602e7f7",
         "registry_blob": "56a8ab82f97c61cb785014e12e13543466822710"
       },
-      "classification": "DISPATCHED_UNCONFIRMED",
-      "dispatched_at": "2027-01-01T08:52:19Z"
+      "classification": "RECEIPT_VERIFIED",
+      "dispatched_at": "2027-01-01T08:52:19Z",
+      "run_id": 53115746519
     }
   ]
 }
