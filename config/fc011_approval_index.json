@@ -1,1 +1,24 @@
-{"schema_version":1,"approvals":[]}
+{
+  "approvals": [
+    {
+      "authority": "OWNER_PIN",
+      "decision": "REQUIRE_LIVE_PIN",
+      "expires_at": "2027-01-03T08:00:00Z",
+      "revoked": false,
+      "schema_version": 1,
+      "scope": {
+        "branch": "main",
+        "candidate": "73de02343342f14cab6271e15d1e8b71c602e7f7",
+        "config_digest": "c7df70523673f4289fbfb2457153e764ecb3a9f1c035168628b3d4601725511e",
+        "manifest_path": "inbox/LINE-0/FC011-PATCH-V2-73de02343342.json",
+        "manifest_revision": "3552ea64866a2ac8cb11879c486640441196728c",
+        "repository": "gattomarcomix/FloppyCert",
+        "request_digest": "68d5c85e4f352d6715491932eceb2bb0f7e64f90295ba4c4a8039e80a75832d0",
+        "request_id": "FC011-PATCH-V2-73de02343342",
+        "workflow_blob": "9676bed364ea625315ec0192536b24c6fee7b064",
+        "workflow_sha": "3552ea64866a2ac8cb11879c486640441196728c"
+      }
+    }
+  ],
+  "schema_version": 1
+}
