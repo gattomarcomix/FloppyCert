@@ -85,6 +85,18 @@ try:
     registry["baselines"]={"total":len(raw["plans"]),"generation":raw.get("generation"),"plans":[{"plan":k,**{field:(v.get(field) if v.get(field) in ("PASS","FAIL","UNKNOWN","HOLD","QUALIFIED","PENDING","NOT_RUN","NOT_VERIFIED") else "OTHER") for field in ("r3","san","perf","qualification")}} for k,v in sorted(raw["plans"].items()) if re.fullmatch(r"[0-9]{3}\.[A-Z]",k) and isinstance(v,dict)]}
 except (OSError,ValueError,KeyError,TypeError):
     registry["baselines"]={"status":"UNAVAILABLE"}
+# Count only explicitly identified PATCH_EXEC requests in the public HUB registry.
+try:
+    raw=json.loads(pathlib.Path("registry/fc011_requests.json").read_text())
+    requests=raw["requests"]
+    if not isinstance(requests,list) or any(not isinstance(x,dict) for x in requests): raise ValueError("request shape")
+    patches=[x for x in requests if isinstance(x.get("patch_exec"),dict)]
+    states=dict(Counter(x.get("state") if x.get("state") in ("PASS","FAIL","INFRA_FAIL","CANCELLED","PENDING","RUNNING","HOLD","DISPATCHED","RECEIVED") else "OTHER" for x in patches))
+    registry["patch_exec"]={"total":len(patches),"states":states,"verified_pass":sum(x.get("state")=="PASS" and x.get("classification")=="RECEIPT_VERIFIED" for x in patches),"scope":"HUB_REGISTRY"}
+except (OSError,ValueError,KeyError,TypeError):
+    registry["patch_exec"]={"status":"UNAVAILABLE"}
+# No canonical public PICK/PACK registry identified: never infer a zero from absence.
+registry["pick_pack"]={"status":"UNAVAILABLE"}
 d["registries"]=registry
 # FloppyChat is private. Never probe or export private report metadata from this public workflow.
 streams=["LINE-"+str(i) for i in range(8)]+["PLAN-001-"+x for x in "ABCD"]+["PLAN-002-"+x for x in "ABC"]
