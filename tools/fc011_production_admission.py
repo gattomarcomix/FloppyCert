@@ -54,6 +54,8 @@ def admit_owner_ingress(request, registry, event, env):
                 and sender["id"] == repository["owner"]["id"]
                 and repository["full_name"] == env["GITHUB_REPOSITORY"] == "gattomarcomix/FloppyCert"
                 and repository["fork"] is False
+                and env["GITHUB_RUN_ATTEMPT"] == "1"
+                and repository["private"] is False
                 and env["GITHUB_EVENT_NAME"] == "push"
                 and event["ref"] == "refs/heads/main"
                 and event["forced"] is False
