@@ -63,13 +63,18 @@ def main():
                   service='DEV_TEST', build='NOT_RUN')
     try:
         event = json.loads(Path(env['GITHUB_EVENT_PATH']).read_bytes())
-        raw = Path(REQUEST).read_bytes()
+        changed = git('.', 'diff', '--name-only', '-z', 'HEAD^', 'HEAD').split(b'\0')
+        check(len(changed) == 2 and changed[1] == b'')
+        request_path = changed[0].decode('ascii')
+        check(request_path == REQUEST or re.fullmatch(r'registry/fc011-owner-requests/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\.json', request_path))
+        raw = Path(request_path).read_bytes()
         m = json.loads(raw)
         registry = json.loads(Path('registry/authorized_branches.json').read_bytes())
         check(git('.', 'rev-parse', 'HEAD^').strip().decode() == event['before'])
-        check(git('.', 'diff', '--name-only', '-z', 'HEAD^', 'HEAD') == REQUEST.encode()+b'\0')
+        check(git('.', 'diff', '--name-only', '-z', 'HEAD^', 'HEAD') == request_path.encode()+b'\0')
         if 'patch_exec' in m:
             row = m
+            check(request_path == 'registry/fc011-owner-requests/' + row['id'] + '.json')
             check(row['worker_parent'] == event['before'])
             check(git('.', 'diff', '--diff-filter=A', '--name-only', '-z', 'HEAD^', 'HEAD') == REQUEST.encode()+b'\0')
             def authorized():
@@ -77,6 +82,7 @@ def main():
             m = row['patch_exec']
             check('append_comment' not in m and 'patch_base64' not in m and 'path' not in m)
         else:
+            check(request_path == REQUEST)
             def authorized():
                 return validate(event, env, m, registry)
         check(authorized())
