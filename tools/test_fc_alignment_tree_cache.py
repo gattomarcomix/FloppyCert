@@ -79,3 +79,22 @@ class InventoryParityTest(unittest.TestCase):
                 self.assertEqual(len(calls), 1)
                 self.assertEqual(baseline, first)
                 self.assertEqual(first, second)
+
+
+    def test_unverifiable_fresh_tree_bypasses_cache(self):
+        import tempfile
+        from pathlib import Path
+        from fc_alignment_tree_cache import PersistentTreeCache
+        sha = "a" * 40
+        result = {"sha": sha, "truncated": False, "tree": []}
+        calls = []
+        def fetch(*args):
+            calls.append(args)
+            return result
+        with tempfile.TemporaryDirectory() as root:
+            cache = PersistentTreeCache(fetch, root)
+            self.assertEqual(cache.get("A", sha, "token"), result)
+            self.assertEqual(cache.get("A", sha, "token"), result)
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(cache.hits, 0)
+            self.assertEqual(list(Path(root).rglob("*.json")), [])
