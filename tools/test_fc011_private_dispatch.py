@@ -122,3 +122,12 @@ class Dispatch(unittest.TestCase):
                             (record,'request_digest','bad'), (record,'publication_authorized',True)]:
             with patch.dict(obj,{key:bad}), self.assertRaises(ValueError):
                 verify()
+
+        with patch.dict(record, {'build': 'FAIL'}), patch.dict(run, {'conclusion': 'failure'}), patch.dict(jobs[1], {'conclusion': 'failure'}), patch.dict(jobs[1]['steps'][0], {'conclusion': 'failure'}):
+            self.assertEqual(verify()['state'], 'BUILD_FAIL_VERIFIED')
+            with patch.dict(run, {'conclusion': 'success'}), self.assertRaises(ValueError):
+                verify()
+            with patch.dict(jobs[0], {'conclusion': 'failure'}), self.assertRaises(ValueError):
+                verify()
+            with patch.dict(jobs[1]['steps'][0], {'conclusion': 'skipped'}), self.assertRaises(ValueError):
+                verify()
