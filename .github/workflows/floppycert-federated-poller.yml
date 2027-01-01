@@ -43,6 +43,8 @@ jobs:
         run: python3 tools/fc_alignment_guard.py --bootstrap-dry-run
 
       - name: Validate FC011 request worker contract
+        env:
+          FC_API_BUDGET_FILE: ""
         run: python3 -m unittest discover -s tools -p 'test_fc011_*.py' -v
       - name: FC011 process public PATCH_EXEC requests
         if: github.repository == 'gattomarcomix/FloppyCert' && github.ref == 'refs/heads/main' && github.run_attempt == 1
