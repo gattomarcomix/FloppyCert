@@ -63,6 +63,29 @@ if samples:
 else:
     d["mode"]="Snapshot storico; aggiornamento telemetria non disponibile"
 d["collector_checked_at"]=datetime.datetime.now(datetime.timezone.utc).isoformat()
+# Public registry aggregates only; no request payloads, notes or evidence.
+from collections import Counter
+def counts(items,key,allowed):
+    return dict(Counter(x.get(key) if x.get(key) in allowed else "OTHER" for x in items if isinstance(x,dict)))
+registry={}
+for name,filename,field,key,allowed in (
+    ("blocks","blocks.json","blocks","status",("OPEN","ACTIVE","RESOLVED","CLOSED","HOLD")),
+    ("fc011","fc011_requests.json","requests","state",("PASS","FAIL","PENDING","RUNNING","DISPATCHED","RECEIVED","HOLD","REJECTED","BUILD_VERIFIED","BUILD_FAIL_VERIFIED")),
+):
+    try:
+        raw=json.loads(pathlib.Path("registry",filename).read_text())
+        items=raw[field]
+        if isinstance(items,dict): items=list(items.values())
+        if not isinstance(items,list): raise ValueError("registry shape")
+        registry[name]={"total":len(items),"states":counts(items,key,allowed)}
+    except (OSError,ValueError,KeyError,TypeError):
+        registry[name]={"status":"UNAVAILABLE"}
+try:
+    raw=json.loads(pathlib.Path("registry/qualified_baselines.json").read_text())
+    registry["baselines"]={"total":len(raw["plans"]),"generation":raw.get("generation")}
+except (OSError,ValueError,KeyError,TypeError):
+    registry["baselines"]={"status":"UNAVAILABLE"}
+d["registries"]=registry
 p.write_text(json.dumps(d,indent=2))
 print("FloppyMonitor telemetry samples:",len(samples),"new:",new_count)
 for node in ("HUB","A","B","C"):
