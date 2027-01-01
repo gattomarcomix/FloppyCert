@@ -494,3 +494,9 @@ The owner delegates recurring read-only alignment regression to the Hub FC011 pr
 The trusted policy in `tools/fc011_routine.py` derives the exact NONLOCAL_TARGET assertion checks from the public alignment test at the checked-out revision. The queue cannot provide executable input. Matching request IDs in the receipt indicate byte equivalence and compatible suite history only. The receipt binds the policy blob, checkout, run, preimage and postimage. It is an Actions artifact, never a production queue transition.
 
 Do not request LINE 0 review for routine diagnostics. A diagnostic does not grant dispatch, publication, promotion or WESTA authority. Existing HOLD decisions remain in force for their original operations. Keep changes outside the fixed diagnostic policy under §17.1 and FC011 §8.1. Escalate only if an operation outside the delegated scope is actually needed.
+
+### 17.3 Single review for a public v2 request (2027-01-01)
+
+On the Hub, prepare a pending request and its canonical public manifest together. From a clean checkout of that commit, run `python3 tools/fc011_prepare_scope.py REQUEST_ID`. This offline Hub review tool emits one proposed scope for LINE 0 covering the candidate, request, manifest and workflow. Verify the proposed scope against the immutable commit. It carries no decision or deployment authority. Use the existing G3 approval and independent live pin once for that scope. Reuse it for verified metadata transitions under FC011 §8.1. Routine diagnostics remain covered by §17.2.
+
+The unstarted pilot FC011-PATCH-V2-1c791635fd48 is superseded by FC011-PATCH-V2-73de02343342. Its replacement keeps the same public delta and publication prohibition. Only the replacement is pending. Require a verified WESTA receipt before reporting execution success.

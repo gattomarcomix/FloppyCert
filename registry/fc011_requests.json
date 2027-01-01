@@ -64,7 +64,7 @@
       "service": "DEV_TEST",
       "test": "patch_exec_alignment_fixture",
       "requester": "FLOPPYCERT-ALIGNMENT",
-      "state": "PENDING",
+      "state": "CANCELLED",
       "patch_exec": {
         "patch_version": 2,
         "path": "tools/test_fc_alignment_guard.py",
@@ -79,6 +79,35 @@
         "actor": "FLOPPYCERT-ALIGNMENT",
         "request_id": "FC011-PATCH-V2-1c791635fd48",
         "expected_head": "1c791635fd48ed447b46e8ee7ce8e8d4b64530df",
+        "registry_blob": "56a8ab82f97c61cb785014e12e13543466822710"
+      },
+      "classification": "SUPERSEDED",
+      "superseded_by": "FC011-PATCH-V2-73de02343342"
+    },
+    {
+      "id": "FC011-PATCH-V2-73de02343342",
+      "request_id": "FC011-PATCH-V2-73de02343342",
+      "repository": "gattomarcomix/FloppyCert",
+      "branch": "main",
+      "sha": "73de02343342f14cab6271e15d1e8b71c602e7f7",
+      "service": "DEV_TEST",
+      "test": "patch_exec_alignment_fixture",
+      "requester": "FLOPPYCERT-ALIGNMENT",
+      "state": "PENDING",
+      "patch_exec": {
+        "patch_version": 2,
+        "path": "tools/test_fc_alignment_guard.py",
+        "publication_authorized": false,
+        "preimage": "1ef42c4c84898fff713f5386ccd1eaba04babcf4",
+        "expected_postimage": "0c88c5de134dc39281c75427ae2386dc5f19383a",
+        "patch_base64": "LS0tIGEvdG9vbHMvdGVzdF9mY19hbGlnbm1lbnRfZ3VhcmQucHkKKysrIGIvdG9vbHMvdGVzdF9mY19hbGlnbm1lbnRfZ3VhcmQucHkKQEAgLTMzMiw5ICszMzIsOSBAQAogICAgICAgICAgICAgICAgICJmY19yZW1vdGVfY2FzLnJlbW90ZV9maWxlX3RyYW5zYWN0aW9uIikgYXMgdHJhbnNhY3Q6CiAgICAgICAgICAgICByZWFkZXIsIHdyaXRlciA9IGd1YXJkLmxvY2FsX3JlbW90ZV9hZGFwdGVycyhyZXBvLCAidG9rZW4iLAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgY2hlY2tvdXRfdmVyaWZpZWQ9VHJ1ZSkKLSAgICAgICAgICAgIHdpdGggc2VsZi5hc3NlcnRSYWlzZXNSZWdleChWYWx1ZUVycm9yLCAiTk9OTE9DQUxfVEFSR0VUIik6CisgICAgICAgICAgICB3aXRoIHNlbGYuYXNzZXJ0UmFpc2VzUmVnZXgoVmFsdWVFcnJvciwgIl5BTElHTk1FTlRfTk9OTE9DQUxfVEFSR0VUJCIpOgogICAgICAgICAgICAgICAgIHJlYWRlcihvdGhlciwgYXJnc1swXSkKLSAgICAgICAgICAgIHdpdGggc2VsZi5hc3NlcnRSYWlzZXNSZWdleChWYWx1ZUVycm9yLCAiTk9OTE9DQUxfVEFSR0VUIik6CisgICAgICAgICAgICB3aXRoIHNlbGYuYXNzZXJ0UmFpc2VzUmVnZXgoVmFsdWVFcnJvciwgIl5BTElHTk1FTlRfTk9OTE9DQUxfVEFSR0VUJCIpOgogICAgICAgICAgICAgICAgIHdyaXRlcihvdGhlciwgKmFyZ3MpCiAgICAgICAgICAgICBvYnNlcnZlLmFzc2VydF9ub3RfY2FsbGVkKCkKICAgICAgICAgICAgIHRyYW5zYWN0LmFzc2VydF9ub3RfY2FsbGVkKCkK",
+        "patch_size": 801,
+        "patch_sha256": "ab165494f6073e55580d0e509768df29b2753ad6706cea9e0d3c7b6d0d386e48",
+        "repository": "gattomarcomix/FloppyCert",
+        "branch": "main",
+        "actor": "FLOPPYCERT-ALIGNMENT",
+        "request_id": "FC011-PATCH-V2-73de02343342",
+        "expected_head": "73de02343342f14cab6271e15d1e8b71c602e7f7",
         "registry_blob": "56a8ab82f97c61cb785014e12e13543466822710"
       }
     }
