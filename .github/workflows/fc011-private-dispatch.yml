@@ -9,7 +9,15 @@ on:
         description: Approved opaque ID only
   push:
     branches: [main]
-    paths: ['.github/workflows/fc011-private-dispatch.yml']
+    paths:
+      - '.github/workflows/fc011-private-dispatch.yml'
+      - '.github/workflows/fc011-private-receipt.yml'
+      - 'tools/fc011_private_receipt.py'
+      - 'tools/test_fc011_private_dispatch.py'
+      - 'tools/fc011_private_dispatch.py'
+      - 'tools/fc011_private_build.py'
+      - 'tools/fc011_production_admission.py'
+      - 'tools/fc011_production_scope.py'
 permissions: {}
 jobs:
   check:
