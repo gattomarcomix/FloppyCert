@@ -32,6 +32,23 @@ class Dispatch(unittest.TestCase):
             with self.subTest(key=key), patch.dict(self.entry, {key:bad}), self.assertRaises(ValueError):
                 bridge.approval(self.entry, self.node, bridge.deployment(), dt.datetime.now(dt.timezone.utc))
 
+    def test_chat_delta(self):
+        self.fixture.m['patch_repository'] = 'gattomarcomix/FloppyChat'
+        self.entry['scope']['request_digest'] = request_digest(self.fixture.row)
+        self.test_claim_and_replay()
+
+    def test_refuse_wrong_origin(self):
+        m = dict(self.fixture.m, patch_repository='gattomarcomix/FloppyChat')
+        with patch.object(bridge, 'api', return_value=dict(full_name=m['patch_repository'],
+                          private=False, fork=False)) as read:
+            with self.assertRaises(ValueError):
+                bridge.delta_object(m, {'DELTA_READ':'fake'}, self.node)
+            with self.assertRaises(ValueError):
+                bridge.delta_object(m, {}, self.node + '-A')
+            with self.assertRaises(ValueError):
+                bridge.delta_object(dict(m, patch_repository='other'), {}, self.node)
+            read.assert_called_once()
+
     def test_claim_and_replay(self):
         raw = json.dumps(dict(schema_version=1, approvals=[self.entry])).encode()
         digest = hashlib.sha256(raw).hexdigest()
@@ -42,6 +59,9 @@ class Dispatch(unittest.TestCase):
             if bridge.INDEX in path:
                 return dict(content=base64.b64encode(raw).decode())
             if '/git/blobs/' in path:
+                expected = self.fixture.m.get('patch_repository',bridge.SOURCE)
+                self.assertEqual(path, '/repos/'+expected+'/git/blobs/'+git_blob_sha(self.delta))
+                self.assertEqual(token, 'fake' if expected == bridge.SOURCE else 'chat')
                 return dict(encoding='base64', content=base64.b64encode(self.delta).decode(),
                             sha=git_blob_sha(self.delta), size=len(self.delta))
             if '/git/ref/' in path:
@@ -57,14 +77,14 @@ class Dispatch(unittest.TestCase):
                     raise ValueError('replay')
                 state.update(content=body['content'], sha=git_blob_sha(base64.b64decode(body['content'])))
                 return dict(content=state)
-            return dict(private=path.endswith('/FloppyC'), fork=False, full_name=path.split('/repos/')[1])
+            return dict(private=path.endswith(('/FloppyC','/FloppyChat')), fork=False, full_name=path.split('/repos/')[1])
         def checkout(tmp, sha, token):
             import shutil
             shutil.copytree(self.fixture.root, tmp, dirs_exist_ok=True)
         env = dict(GITHUB_REPOSITORY=self.node, RID='demo', GITHUB_REF='refs/heads/main',
                    GITHUB_EVENT_NAME='workflow_dispatch', GITHUB_RUN_ATTEMPT='1', GITHUB_RUN_ID='123',
                    GITHUB_SHA='b'*40, GH_TOKEN='fake', PIN_READ='fake', 
-                   SOURCE_READ='fake', FC011_APPROVAL_INDEX_SHA256=digest)
+                   DELTA_READ='chat', SOURCE_READ='fake', FC011_APPROVAL_INDEX_SHA256=digest)
         with patch.dict(os.environ, env), patch.object(bridge, 'api', fake), patch.object(
                 bridge, 'checkout', checkout), patch.object(bridge, 'INDEX', self.index(raw)), patch(
                 'fc011_private_build.build', return_value=True) as runner:
