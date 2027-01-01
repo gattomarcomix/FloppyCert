@@ -76,7 +76,7 @@ def main():
             row = m
             check(request_path == 'registry/fc011-owner-requests/' + row['id'] + '.json')
             check(row['worker_parent'] == event['before'])
-            check(git('.', 'diff', '--diff-filter=A', '--name-only', '-z', 'HEAD^', 'HEAD') == REQUEST.encode()+b'\0')
+            check(git('.', 'diff', '--diff-filter=A', '--name-only', '-z', 'HEAD^', 'HEAD') == request_path.encode()+b'\0')
             def authorized():
                 return admit_owner_ingress(row, registry, event, env)
             m = row['patch_exec']
