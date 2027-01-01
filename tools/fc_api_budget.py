@@ -34,6 +34,9 @@ def emit(event):
 @contextmanager
 def observe(component, request, token):
     """Wrap one existing transport attempt; caller supplies its response."""
+    if not os.getenv("FC_API_BUDGET_FILE"):
+        yield lambda resp: None
+        return
     parts = urlsplit(request.full_url).path.split('/')
     event = dict(component=component, credentials=aliases(token),
                  node=os.getenv('GITHUB_REPOSITORY'), run=os.getenv('GITHUB_RUN_ID'),
@@ -43,8 +46,12 @@ def observe(component, request, token):
     def response(resp):
         event['status'] = getattr(resp, 'code', getattr(resp, 'status', None))
         event['observed_ns'] = time.time_ns()
-        event['quota'] = {k.lower(): resp.headers.get('X-RateLimit-' + k)
-                          for k in ('Resource', 'Limit', 'Remaining', 'Used', 'Reset')}
+        try:
+            headers = getattr(resp, 'headers', None) or {}
+            event['quota'] = {k.lower(): headers.get('X-RateLimit-' + k)
+                              for k in ('Resource', 'Limit', 'Remaining', 'Used', 'Reset')}
+        except Exception:
+            event['telemetry_error'] = 'headers_unavailable'
     try:
         yield response
     except BaseException as exc:
@@ -97,7 +104,7 @@ def summarize(path):
                 errors=sum(c['errors'] for c in groups.values()),
                 groups=[dict(node=k[0], component=k[1], credentials=list(k[2]), **v)
                         for k,v in groups.items()], quota_observations=quotas,
-                coverage='instrumented_transport_only',
+                coverage='instrumented_transport_only' if groups else 'no_observations',
                 quota_note='observed deltas include concurrent activity; do not sum aliases')
 
 
