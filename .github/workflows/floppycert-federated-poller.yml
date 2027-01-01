@@ -61,6 +61,13 @@ jobs:
           FC008_OWNER_APPROVED: ${{ github.event_name == 'issue_comment' && github.event.issue.number == 1 && !github.event.issue.pull_request && github.event.action == 'created' && github.event.comment.body == '/fc008 poll' && github.event.comment.user.id == 94183109 && github.actor == github.repository_owner }}
           FLOPPYC_REPO_TOKEN: ${{ secrets.FLOPPYC_REPO_TOKEN }}
         run: python3 tools/fc011_remote_exec.py process
+      - name: Validate FC009 candidate components
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          FC_API_BUDGET_FILE: ""
+        run: |
+          python3 -m unittest discover -s tools -p 'test_fc009_receipt*.py' -v
       - name: Validate candidate alignment cache
         id: alignment_cache_test
         if: ${{ github.event_name == 'schedule' && vars.FC_ALIGNMENT_CACHE_CANDIDATE != '0' }}
