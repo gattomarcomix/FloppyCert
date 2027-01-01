@@ -24,3 +24,28 @@ class TreeCacheTest(unittest.TestCase):
                 cache.get("A", sha, "token")
         self.assertEqual(cache.misses, 2)
         self.assertEqual(cache.entries, {})
+
+
+class PersistentTreeCacheTest(unittest.TestCase):
+    def test_restart_and_corruption(self):
+        import tempfile
+        from pathlib import Path
+        from fc_alignment_tree_cache import PersistentTreeCache
+        sha = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+        calls = []
+        def fetch(*args):
+            calls.append(args)
+            return {"sha": sha, "truncated": False, "tree": []}
+        with tempfile.TemporaryDirectory() as root:
+            PersistentTreeCache(fetch, root).get("A", sha, "token")
+            PersistentTreeCache(fetch, root).get("A", sha, "token")
+            self.assertEqual(len(calls), 1)
+            (Path(root) / "A" / (sha + ".json")).write_text("corrupt")
+            PersistentTreeCache(fetch, root).get("A", sha, "token")
+            self.assertEqual(len(calls), 2)
+
+    def test_hash_mismatch(self):
+        from fc_alignment_tree_cache import verify_tree
+        sha = "a" * 40
+        with self.assertRaises(ValueError):
+            verify_tree({"sha": sha, "truncated": False, "tree": []}, sha)
