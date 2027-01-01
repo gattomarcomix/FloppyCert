@@ -1,5 +1,5 @@
 {
-  "generation": 5,
+  "generation": 6,
   "line_alignment_policy": {
     "1": {
       "acquire_when_qualified": [
@@ -40,10 +40,10 @@
     },
     "001.C": {
       "branch": "plan/001-d-certification",
-      "candidate_sha": "0579eee16d8897f7f1ea3875ec64589b9acc2184",
+      "candidate_sha": "d7bec8fe26cad446125007ba5d6df766b25b887f",
       "perf": "UNKNOWN",
       "qualification": "QUALIFIED",
-      "qualified_sha": "0579eee16d8897f7f1ea3875ec64589b9acc2184",
+      "qualified_sha": "d7bec8fe26cad446125007ba5d6df766b25b887f",
       "r3": "PASS",
       "san": "UNKNOWN"
     },
@@ -58,5 +58,5 @@
     }
   },
   "schema_version": 1,
-  "updated_at": "2027-01-01T08:11:10Z"
+  "updated_at": "2027-01-01T09:40:50Z"
 }
