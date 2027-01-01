@@ -1,0 +1,85 @@
+"""Owner-requested read-only DEV_TEST. An owner push binds exactly one delta and worker."""
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import tempfile
+from urllib.parse import quote
+
+from fc011_private_dispatch import api, checkout, delta_object, SOURCE
+from fc011_private_build import check, git, isolated_build
+from fc011_production_scope import validate_scope
+
+OWNER = 'gattomarcomix'
+HUB = OWNER + '/FloppyCert'
+REQUEST = 'registry/fc011-owner-build.json'
+
+
+def validate(event, env, request, registry):
+    check(env['GITHUB_ACTOR'] == event['sender']['login'] == OWNER
+          and env['GITHUB_REPOSITORY'] == event['repository']['full_name'] == HUB
+          and event['repository']['owner']['id'] == event['sender']['id']
+          and event['repository']['fork'] is False and event['repository']['private'] is False
+          and env['GITHUB_RUN_ATTEMPT'] == '1' and env['GITHUB_EVENT_NAME'] == 'push'
+          and event['ref'] == 'refs/heads/main' and event['forced'] is False
+          and event['after'] == env['GITHUB_SHA'] and env['GITHUB_WORKFLOW_SHA'] == event['after']
+          and request['worker_parent'] == event['before'])
+    check(request['service'] == 'DEV_TEST' and request['test'] == 'patch_exec_private_build'
+          and request['requester'] == OWNER and request['publication_authorized'] is False
+          and re.fullmatch('[a-f0-9]{40}', request['expected_head'])
+          and request['patch_repository'] == 'gattomarcomix/FloppyChat'
+          and validate_scope(request['branch_owner'], SOURCE, request['branch'], registry)
+          and request['repository'] == SOURCE and re.fullmatch('[a-f0-9]{64}', request['patch_sha256']))
+    return True
+
+
+def main():
+    env = os.environ
+    stage = 'identity'
+    result = dict(run_id=env['GITHUB_RUN_ID'], revision=env['GITHUB_SHA'], publication_authorized=False,
+                  service='DEV_TEST', build='NOT_RUN')
+    try:
+        event = json.loads(Path(env['GITHUB_EVENT_PATH']).read_bytes())
+        raw = Path(REQUEST).read_bytes()
+        m = json.loads(raw)
+        registry = json.loads(Path('registry/authorized_branches.json').read_bytes())
+        def authorized():
+            return validate(event, env, m, registry)
+        check(authorized())
+        check(git('.', 'rev-parse', 'HEAD^').strip().decode() == event['before'])
+        check(git('.', 'diff', '--name-only', '-z', 'HEAD^', 'HEAD') == REQUEST.encode()+b'\0')
+        result.update(request_sha256=hashlib.sha256(raw).hexdigest(),
+                      patch_sha256=m['patch_sha256'], source_sha=m['expected_head'])
+        stage = 'source'
+        def live(repo, branch):
+            check(repo == SOURCE)
+            return api('GET', '/repos/'+SOURCE+'/git/ref/heads/'+quote(branch, safe='/'),
+                       env['SOURCE_READ'])['object']['sha']
+        meta = api('GET', '/repos/'+SOURCE, env['SOURCE_READ'])
+        check(meta['private'] is True and meta['full_name'] == SOURCE and meta['fork'] is False)
+        check(live(SOURCE, m['branch']) == m['expected_head'])
+        stage = 'delta'
+        obj = delta_object(m, env, HUB)
+        check(obj['encoding'] == 'base64' and obj['sha'] == m['patch_blob'] and obj['size'] == m['patch_size'])
+        delta = base64.b64decode(''.join(obj['content'].split()), validate=True)
+        stage = 'checkout'
+        with tempfile.TemporaryDirectory() as tmp:
+            checkout(tmp, m['expected_head'], env['SOURCE_READ'])
+            stage = 'apply-and-build'
+            result['build'] = isolated_build(tmp, m['expected_head'], m, delta, live, authorized)
+        stage = 'head-recheck'
+        check(live(SOURCE, m['branch']) == m['expected_head'])
+        stage = 'completed'
+        check(result['build'] == 'PASS')
+    except Exception:
+        raise SystemExit('FC011 stopped at ' + stage) from None
+    finally:
+        result['stage'] = stage
+        Path('owner-receipt.json').write_text(json.dumps(result, sort_keys=True))
+        print(json.dumps(result, sort_keys=True))
+
+
+if __name__ == '__main__':
+    main()
