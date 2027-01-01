@@ -77,7 +77,7 @@ for name,filename,field,key,allowed in (
         items=raw[field]
         if isinstance(items,dict): items=list(items.values())
         if not isinstance(items,list): raise ValueError("registry shape")
-        registry[name]={"total":len(items),"states":counts(items,key,allowed)}
+        registry[name]={"total":len(items),"states":counts(items,key,allowed),"entries":[{"id":str(x.get("block_id" if name=="blocks" else "request_id",""))[:100],"state":x.get(key) if x.get(key) in allowed else "OTHER"} for x in items if isinstance(x,dict)]}
     except (OSError,ValueError,KeyError,TypeError):
         registry[name]={"status":"UNAVAILABLE"}
 try:
