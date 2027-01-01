@@ -31,27 +31,43 @@ def emit(event):
         print('FC_API_BUDGET_WRITE_FAILED', file=__import__('sys').stderr)
 
 
+def warn():
+    try:
+        print('FC_API_BUDGET_OBSERVATION_FAILED', file=__import__('sys').stderr)
+    except Exception:
+        pass
+
+
 @contextmanager
 def observe(component, request, token):
-    """Wrap one existing transport attempt; caller supplies its response."""
-    if not os.getenv("FC_API_BUDGET_FILE"):
+    """Observe transport without altering its return or exception."""
+    try:
+        if not os.getenv('FC_API_BUDGET_FILE'):
+            event = None
+        else:
+            parts = urlsplit(request.full_url).path.split('/')
+            event = dict(component=component, credentials=aliases(token),
+                         node=os.getenv('GITHUB_REPOSITORY'), run=os.getenv('GITHUB_RUN_ID'),
+                         trigger=os.getenv('GITHUB_EVENT_NAME'), method=request.get_method(),
+                         repository='/'.join(parts[2:4]) if parts[1:2] == ['repos'] else None)
+            start = time.monotonic()
+    except Exception:
+        warn()
+        event = None
+    if event is None:
         yield lambda resp: None
         return
-    parts = urlsplit(request.full_url).path.split('/')
-    event = dict(component=component, credentials=aliases(token),
-                 node=os.getenv('GITHUB_REPOSITORY'), run=os.getenv('GITHUB_RUN_ID'),
-                 trigger=os.getenv('GITHUB_EVENT_NAME'), method=request.get_method(),
-                 repository='/'.join(parts[2:4]) if parts[1:2] == ['repos'] else None)
-    start = time.monotonic()
+
     def response(resp):
-        event['status'] = getattr(resp, 'code', getattr(resp, 'status', None))
-        event['observed_ns'] = time.time_ns()
         try:
+            event['status'] = getattr(resp, 'code', getattr(resp, 'status', None))
+            event['observed_ns'] = time.time_ns()
             headers = getattr(resp, 'headers', None) or {}
             event['quota'] = {k.lower(): headers.get('X-RateLimit-' + k)
                               for k in ('Resource', 'Limit', 'Remaining', 'Used', 'Reset')}
         except Exception:
-            event['telemetry_error'] = 'headers_unavailable'
+            event['telemetry_error'] = 'response_unavailable'
+            warn()
     try:
         yield response
     except BaseException as exc:
@@ -60,8 +76,11 @@ def observe(component, request, token):
             response(exc)
         raise
     finally:
-        event['duration_ms'] = round((time.monotonic() - start) * 1000)
-        emit(event)
+        try:
+            event['duration_ms'] = round((time.monotonic() - start) * 1000)
+            emit(event)
+        except Exception:
+            warn()
 
 
 def summarize(path):
