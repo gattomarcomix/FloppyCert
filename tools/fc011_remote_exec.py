@@ -419,7 +419,10 @@ def download_patch_artifact(node, suffix):
         headers={'Authorization': 'Bearer ' + token, 'User-Agent': 'FloppyCert-FCE',
                  'Accept': 'application/vnd.github+json'})
     try:
-        response = opener.open(req, timeout=30)
+        from fc_api_budget import observe
+        with observe('fc011_download_api', req, token) as record:
+            response = opener.open(req, timeout=30)
+            record(response)
     except urllib.error.HTTPError as error:
         with error:
             if error.code != 302:
@@ -499,7 +502,10 @@ def download_patch_step_log(node, suffix):
         headers={'Authorization': 'Bearer ' + token, 'User-Agent': 'FloppyCert-FCE',
                  'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2026-03-10'})
     try:
-        response = opener.open(req, timeout=30)
+        from fc_api_budget import observe
+        with observe('fc011_download_api', req, token) as record:
+            response = opener.open(req, timeout=30)
+            record(response)
     except urllib.error.HTTPError as error:
         with error:
             if error.code != 302:
