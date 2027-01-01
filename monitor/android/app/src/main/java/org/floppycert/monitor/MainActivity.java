@@ -50,9 +50,14 @@ public class MainActivity extends Activity {
  }
  private void enterToken(String slot){
   EditText field=new EditText(this);field.setSingleLine(true);field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);field.setHint("Token GitHub");field.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
-  android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("Token esistente").setMessage("Preferisci un token con sola lettura. Il token viene conservato cifrato sul dispositivo, mai inviato alla dashboard pubblica. L'app non effettua scritture.").setView(field).setNegativeButton("Annulla",null).setPositiveButton("Usa token",(d,w)->{String value=field.getText().toString().trim();field.setText("");if(value.isEmpty()||value.length()>512||!value.matches("[A-Za-z0-9_]+")){Toast.makeText(this,"Token non valido",Toast.LENGTH_LONG).show();return;}if(slot.equals("chat")){invalidateMemory();vault().edit().remove("iv").remove("data").commit();long attempt=sessions.beginAuthentication();sessions.completeAuthentication(attempt,value);updateConnection();}accessEpoch++;if(privateStatsView!=null)privateStatsView.setText("Statistiche private · tocca per aggiornare");rememberCredential(slot,value);Toast.makeText(this,"Credenziale acquisita; accesso da verificare",Toast.LENGTH_LONG).show();}).create();
+  android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("Token esistente").setMessage("Preferisci un token con sola lettura. Il token viene conservato cifrato sul dispositivo, mai inviato alla dashboard pubblica. L'app non effettua scritture.").setView(field).setNegativeButton("Annulla",null).setPositiveButton("Usa token",(d,w)->{String value=field.getText().toString().trim();field.setText("");if(value.isEmpty()||value.length()>512||!value.matches("[A-Za-z0-9_]+")){Toast.makeText(this,"Token non valido",Toast.LENGTH_LONG).show();return;}if(slot.equals("chat")){invalidateMemory();vault().edit().remove("iv").remove("data").commit();long attempt=sessions.beginAuthentication();sessions.completeAuthentication(attempt,value);updateConnection();}accessEpoch++;synchronized(commitCache){commitCache.clear();}if(privateStatsView!=null)privateStatsView.setText("Statistiche private · tocca per aggiornare");rememberCredential(slot,value);Toast.makeText(this,"Credenziale acquisita; accesso da verificare",Toast.LENGTH_LONG).show();}).create();
   dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
  }
+ private static final class CommitSnapshot {
+  final String head;final java.time.Instant since;final java.util.Map<String,java.time.Instant> dates;
+  CommitSnapshot(String h,java.time.Instant s,java.util.Map<String,java.time.Instant> d){head=h;since=s;dates=d;}
+ }
+ private final java.util.Map<String,CommitSnapshot> commitCache=new java.util.HashMap<>();
  private static final class StatsPage {final org.json.JSONArray rows;final boolean more;StatsPage(org.json.JSONArray r,boolean m){rows=r;more=m;}}
  private StatsPage statsGet(String path,String token)throws Exception{
   javax.net.ssl.HttpsURLConnection conn=(javax.net.ssl.HttpsURLConnection)new java.net.URL("https://api.github.com/repos/gattomarcomix/FloppyC/"+path).openConnection();
@@ -126,7 +131,7 @@ public class MainActivity extends Activity {
   }).start();
  }
  private boolean statisticsRunning;
- private long accessEpoch;
+ private volatile long accessEpoch;
  private void privateStatistics(TextView target){
   if(statisticsRunning)return;
   final String token=readCredential("repo");
@@ -137,20 +142,28 @@ public class MainActivity extends Activity {
    try{
     String since=java.time.Instant.now().minus(24,java.time.temporal.ChronoUnit.HOURS).toString();
     java.util.HashSet<String> ids=new java.util.HashSet<>();
-    java.util.LinkedHashSet<String> branches=new java.util.LinkedHashSet<>();branches.add("main");
+    java.util.LinkedHashSet<String> branches=new java.util.LinkedHashSet<>();branches.add("main");java.util.Map<String,String> heads=new java.util.HashMap<>();
     boolean partial=false;int verified=0,failed=0;
     for(int page=1;page<=3;page++){
      StatsPage response=statsGet("branches?per_page=100&page="+page,token);
-     for(int i=0;i<response.rows.length();i++){String name=response.rows.getJSONObject(i).getString("name");if(name.startsWith("line/")||name.startsWith("plan/")||name.startsWith("ci/group-"))branches.add(name);}
+     for(int i=0;i<response.rows.length();i++){org.json.JSONObject row=response.rows.getJSONObject(i);String name=row.getString("name");if(name.equals("main")||name.startsWith("line/")||name.startsWith("plan/")||name.startsWith("ci/group-")){branches.add(name);heads.put(name,row.getJSONObject("commit").getString("sha"));}}
      if(!response.more)break;if(page==3)partial=true;
     }
     int attempted=0;
     for(String branch:branches){
-     if(Thread.currentThread().isInterrupted())throw new InterruptedException();
+     if(Thread.currentThread().isInterrupted()||epoch!=accessEpoch)throw new InterruptedException();
      if(attempted++>=32){partial=true;break;}
      try{
-      StatsPage response=statsGet("commits?sha="+java.net.URLEncoder.encode(branch,"UTF-8")+"&since="+java.net.URLEncoder.encode(since,"UTF-8")+"&per_page=100",token);
-      for(int i=0;i<response.rows.length();i++)ids.add(response.rows.getJSONObject(i).getString("sha"));
+      String head=heads.get(branch);java.time.Instant threshold=java.time.Instant.parse(since);
+      CommitSnapshot cached;synchronized(commitCache){cached=commitCache.get(branch);}
+      if(head!=null&&cached!=null&&head.equals(cached.head)&&!threshold.isBefore(cached.since)){
+       for(java.util.Map.Entry<String,java.time.Instant> item:cached.dates.entrySet())if(!item.getValue().isBefore(threshold))ids.add(item.getKey());
+       verified++;continue;
+      }
+      StatsPage response=statsGet("commits?sha="+java.net.URLEncoder.encode(head==null?branch:head,"UTF-8")+"&since="+java.net.URLEncoder.encode(since,"UTF-8")+"&per_page=100",token);
+      java.util.Map<String,java.time.Instant> dates=new java.util.HashMap<>();
+      for(int i=0;i<response.rows.length();i++){org.json.JSONObject item=response.rows.getJSONObject(i);String id=item.getString("sha");dates.put(id,java.time.Instant.parse(item.getJSONObject("commit").getJSONObject("committer").getString("date")));ids.add(id);}
+      synchronized(commitCache){if(epoch==accessEpoch&&head!=null&&!response.more){if(commitCache.size()>=32&&!commitCache.containsKey(branch))commitCache.clear();commitCache.put(branch,new CommitSnapshot(head,threshold,dates));}}
       verified++;partial|=response.more;
      }catch(Exception e){failed++;partial=true;}
     }
@@ -173,6 +186,6 @@ public class MainActivity extends Activity {
  private void chooseReport(){String[] groups={"LINE-0","LINE-1","LINE-2","LINE-3","LINE-4","LINE-5","LINE-6","LINE-7","PLAN-001-A","PLAN-001-B","PLAN-001-C","PLAN-001-D","PLAN-002-A","PLAN-002-B","PLAN-002-C"};new android.app.AlertDialog.Builder(this).setTitle("Report privati").setItems(groups,(d,i)->readReport(groups[i])).setNegativeButton("Chiudi",null).setNeutralButton("Disconnetti",(d,w)->cancelAuth()).show();}
  private void readReport(String group){if(reportThread!=null&&reportThread.isAlive())return;final long reportSession=sessions.currentSession();final String token=sessions.tokenFor(reportSession);if(token==null)return;reportThread=new Thread(()->{String result;try{result=PrivateReports.latest(group,token);}catch(PrivateReports.AccessException e){result=e.status==401||e.status==403||e.status==404?"Accesso non verificabile (HTTP "+e.status+"). Non significa report assente.":"GitHub HTTP "+e.status;}catch(Exception e){result="Lettura non completata";}final String body=result;runOnUiThread(()->{if(destroyed||!sessions.isCurrent(reportSession)||sessions.tokenFor(reportSession)!=token)return;TextView text=new TextView(this);text.setText(body);text.setTextIsSelectable(true);text.setPadding(24,16,24,16);ScrollView scroll=new ScrollView(this);scroll.addView(text);privateDialog=new android.app.AlertDialog.Builder(this).setTitle(group).setView(scroll).setPositiveButton("Chiudi",null).show();});});reportThread.start();}
  private void cancelAuth(){forgetSession();invalidateMemory();}
- private void invalidateMemory(){synchronized(blockCache){sessions.logout();blockCache.clear();}accessEpoch++;if(chatStatsView!=null)chatStatsView.setText("Attività chat · tocca per verificare");if(privateStatsView!=null)privateStatsView.setText("Statistiche private · tocca per aggiornare");uiAttempt=-1;if(privateDialog!=null){privateDialog.dismiss();privateDialog=null;}updateConnection();if(reportThread!=null)reportThread.interrupt();if(authThread!=null)authThread.interrupt();}
+ private void invalidateMemory(){synchronized(blockCache){sessions.logout();blockCache.clear();}accessEpoch++;synchronized(commitCache){commitCache.clear();}if(chatStatsView!=null)chatStatsView.setText("Attività chat · tocca per verificare");if(privateStatsView!=null)privateStatsView.setText("Statistiche private · tocca per aggiornare");uiAttempt=-1;if(privateDialog!=null){privateDialog.dismiss();privateDialog=null;}updateConnection();if(reportThread!=null)reportThread.interrupt();if(authThread!=null)authThread.interrupt();}
  @Override protected void onDestroy(){destroyed=true;invalidateMemory();if(web!=null){web.destroy();web=null;}super.onDestroy();}
 }
