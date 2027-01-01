@@ -52,6 +52,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 monitor/collect.py
+      - name: Validate FloppyMonitor before deployment
+        run: python3 monitor/validate.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
