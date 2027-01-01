@@ -9,13 +9,18 @@ def request_digest(request):
 
 def admit(request, registry, lookup_authenticated):
     """No authority is derived from request fields alone. No write side effects."""
-    if type(request) is not dict:
+    if (type(request) is not dict or request.get("service") != "DEV_TEST"
+            or request.get("test") != "patch_exec_private_build"
+            or request.get("source_policy", "branch_head") != "branch_head"
+            or "execution" in request):
         return False
     rid = request.get("id")
     if type(rid) is not str or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,99}", rid):
         return False
     manifest = request.get("patch_exec")
-    if type(manifest) is not dict or manifest.get("publication_authorized") is not True:
+    if type(manifest) is not dict or manifest.get("publication_authorized") is not False:
+        return False
+    if manifest.get("request_id") != rid:
         return False
     actor = request.get("requester")
     repo, branch = manifest.get("repository"), manifest.get("branch")
