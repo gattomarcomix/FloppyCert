@@ -61,13 +61,37 @@ jobs:
           FC008_OWNER_APPROVED: ${{ github.event_name == 'issue_comment' && github.event.issue.number == 1 && !github.event.issue.pull_request && github.event.action == 'created' && github.event.comment.body == '/fc008 poll' && github.event.comment.user.id == 94183109 && github.actor == github.repository_owner }}
           FLOPPYC_REPO_TOKEN: ${{ secrets.FLOPPYC_REPO_TOKEN }}
         run: python3 tools/fc011_remote_exec.py process
+      - name: Validate candidate alignment cache
+        id: alignment_cache_test
+        if: ${{ vars.FC_ALIGNMENT_CACHE_CANDIDATE == '1' }}
+        continue-on-error: true
+        env:
+          FC_API_BUDGET_FILE: ""
+        run: python3 -m unittest discover -s tools -p 'test_fc_alignment_tree_cache.py' -v
+      - name: Restore candidate alignment cache
+        id: alignment_cache_restore
+        if: ${{ steps.alignment_cache_test.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/fc-alignment-tree-cache
+          key: fc-alignment-tree-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: fc-alignment-tree-v1-
       - name: Discover FloppyC branches and request SHA-pinned R3
         id: r5_tick
         env:
+          FC_ALIGNMENT_TREE_CACHE: ${{ steps.alignment_cache_restore.outcome == 'success' && format('{0}/fc-alignment-tree-cache', runner.temp) || '' }}
           FLOPPYCERT_DISPATCH_TOKEN: ${{ secrets.FLOPPYCERT_DISPATCH_TOKEN }}
           FLOPPYC_REPO_TOKEN: ${{ secrets.FLOPPYC_REPO_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 -u tools/federated_poller.py
+      - name: Save candidate alignment cache
+        if: ${{ always() && steps.alignment_cache_restore.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/fc-alignment-tree-cache
+          key: fc-alignment-tree-v1-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Commit registry updates if any
         if: always()
         env:
