@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - 'registry/fc011-owner-build.json'
+      - 'registry/fc011-owner-requests/*.json'
+      - 'tools/fc011_owner_build.py'
+      - 'tools/test_fc011_owner_build.py'
       - '.github/workflows/fc011-private-build-check.yml'
       - 'tools/*fc011_private_build.py'
       - 'tools/fc011_production_*.py'
