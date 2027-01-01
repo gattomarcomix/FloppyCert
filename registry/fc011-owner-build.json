@@ -1,0 +1,18 @@
+{
+  "patch_version": 2,
+  "publication_authorized": false,
+  "preimage": "0058d6da30db8f851248b39464a5ea92c8123925",
+  "expected_postimage": "cea9c6042cb882ccf79a8c6ee901ab624c6b6cb1",
+  "patch_sha256": "46da9c0c84f06e248ffbf58d06a753366d0717b96c9aea3850418a1b2f0064c3",
+  "patch_size": 147,
+  "requester": "gattomarcomix",
+  "branch_owner": "LINE-1",
+  "branch": "line/1-core",
+  "repository": "gattomarcomix/FloppyC",
+  "expected_head": "87443e339a8645ca1e6cfe9727f25d7a5217442e",
+  "worker_parent": "c7ce686ca026f5e22cdcae0c55c091398c8c9a0a",
+  "service": "DEV_TEST",
+  "test": "patch_exec_private_build",
+  "patch_repository": "gattomarcomix/FloppyChat",
+  "patch_blob": "b3915a173dd3b474696d5aa6a1b733680dc08afc"
+}
