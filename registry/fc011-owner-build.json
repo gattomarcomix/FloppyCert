@@ -10,9 +10,10 @@
   "branch": "line/1-core",
   "repository": "gattomarcomix/FloppyC",
   "expected_head": "87443e339a8645ca1e6cfe9727f25d7a5217442e",
-  "worker_parent": "c7ce686ca026f5e22cdcae0c55c091398c8c9a0a",
+  "worker_parent": "f3c4648a541e3943d2a91c829764db5ae656202d",
   "service": "DEV_TEST",
   "test": "patch_exec_private_build",
   "patch_repository": "gattomarcomix/FloppyChat",
-  "patch_blob": "b3915a173dd3b474696d5aa6a1b733680dc08afc"
+  "patch_blob": "b3915a173dd3b474696d5aa6a1b733680dc08afc",
+  "append_comment": "/* FC011 disposable build probe */"
 }
