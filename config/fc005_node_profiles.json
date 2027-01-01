@@ -23,7 +23,9 @@
         "public-evidence-test.yml",
         "public-sanitizer-smoke.yml",
         "floppyc-perf-gate-experimental.yml",
-        "fc011-profile-regression.yml"
+        "fc011-profile-regression.yml",
+        "fc011-private-build-check.yml",
+        "fc011-private-dispatch.yml"
       ],
       "manual_only": [
         "floppycert-public-diagnostic.yml",
@@ -62,7 +64,10 @@
       "push_only": [],
       "scheduled_push": false,
       "scoped_fc008_push": false,
-      "fc008_repository": "gattomarcomix/FloppyCert-C"
+      "fc008_repository": "gattomarcomix/FloppyCert-C",
+      "receipt_only": [
+        "fc011-private-receipt.yml"
+      ]
     },
     "FloppyCert-A": {
       "cron": "2-59/5 * * * *",
@@ -84,7 +89,9 @@
         "public-evidence-test.yml",
         "public-sanitizer-smoke.yml",
         "floppyc-perf-gate-experimental.yml",
-        "fc011-profile-regression.yml"
+        "fc011-profile-regression.yml",
+        "fc011-private-build-check.yml",
+        "fc011-private-dispatch.yml"
       ],
       "manual_only": [
         "encrypted-multifile-prototype.yml",
@@ -118,7 +125,10 @@
       "push_only": [],
       "scheduled_push": true,
       "scoped_fc008_push": true,
-      "fc008_repository": "gattomarcomix/FloppyCert-C"
+      "fc008_repository": "gattomarcomix/FloppyCert-C",
+      "receipt_only": [
+        "fc011-private-receipt.yml"
+      ]
     },
     "FloppyCert-B": {
       "cron": "3-59/5 * * * *",
@@ -148,7 +158,9 @@
         "ci-b068-parameterized-four-mode-perf.yml",
         "ci-b070-perf-methodology-compliant.yml",
         "ci-b075-perf-margin-replay.yml",
-        "fc011-profile-regression.yml"
+        "fc011-profile-regression.yml",
+        "fc011-private-build-check.yml",
+        "fc011-private-dispatch.yml"
       ],
       "manual_only": [
         "encrypted-multifile-prototype.yml",
@@ -193,7 +205,10 @@
       ],
       "scheduled_push": true,
       "scoped_fc008_push": true,
-      "fc008_repository": "gattomarcomix/FloppyCert-C"
+      "fc008_repository": "gattomarcomix/FloppyCert-C",
+      "receipt_only": [
+        "fc011-private-receipt.yml"
+      ]
     },
     "FloppyCert-C": {
       "cron": "4-59/5 * * * *",
@@ -216,7 +231,9 @@
         "public-evidence-test.yml",
         "public-sanitizer-smoke.yml",
         "floppyc-perf-gate-experimental.yml",
-        "fc011-profile-regression.yml"
+        "fc011-profile-regression.yml",
+        "fc011-private-build-check.yml",
+        "fc011-private-dispatch.yml"
       ],
       "manual_only": [
         "encrypted-multifile-prototype.yml",
@@ -250,7 +267,10 @@
       "push_only": [],
       "scheduled_push": true,
       "scoped_fc008_push": true,
-      "fc008_repository": "gattomarcomix/FloppyCert-C"
+      "fc008_repository": "gattomarcomix/FloppyCert-C",
+      "receipt_only": [
+        "fc011-private-receipt.yml"
+      ]
     }
   }
 }
