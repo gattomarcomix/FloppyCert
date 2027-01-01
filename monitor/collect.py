@@ -8,6 +8,7 @@ def gh(path):
         status=re.search(r"HTTP (\d{3})",e.stderr or "")
         print("API failure", "logs" if path.endswith("/logs") else "jobs" if path.endswith("/jobs") else "runs", status.group(1) if status else "unknown")
         raise
+previous={}
 samples=[]
 # Recover only previously published sanitized samples, never raw logs.
 try:
@@ -99,6 +100,7 @@ except (OSError,ValueError,KeyError,TypeError):
 registry["pick_pack"]={"status":"UNAVAILABLE"}
 # Federated owner receipts: public evidence, not proof of patch application.
 owner_receipts={}
+old_receipts={(x.get('node'),x.get('blob')):x for x in previous.get('registries',{}).get('owner_devtest',{}).get('receipts',[]) if isinstance(x,dict) and x.get('node') in ('HUB','A','B','C') and re.fullmatch(r'[0-9a-f]{40}',str(x.get('blob',''))) and type(x.get('run_id')) is int and x.get('build') in ('PASS','FAIL','OTHER')}
 owner_coverage={}
 for node,suffix in (("HUB",""),("A","-A"),("B","-B"),("C","-C")):
     repo="gattomarcomix/FloppyCert"+suffix
@@ -122,12 +124,16 @@ for node,suffix in (("HUB",""),("A","-A"),("B","-B"),("C","-C")):
                     break
                 observed+=1
                 try:
+                    cached=old_receipts.get((node,file["sha"]))
+                    if cached:
+                        owner_receipts[(node,cached["run_id"])]=dict(cached)
+                        continue
                     blob=json.loads(gh(f"repos/{repo}/git/blobs/{file['sha']}"))
                     import base64
                     receipt=json.loads(base64.b64decode(blob["content"]))
                     if receipt.get("service")!="DEV_TEST" or type(receipt.get("run_id")) is not int or not isinstance(receipt.get("request_id"),str) or not re.fullmatch(r"[0-9a-f]{64}",receipt.get("request_sha256","")): raise ValueError("receipt")
-                    key=(node,receipt["run_id"],receipt["request_sha256"])
-                    owner_receipts[key]={"node":node,"run_id":receipt["run_id"],"build":receipt.get("build") if receipt.get("build") in ("PASS","FAIL") else "OTHER"}
+                    key=(node,receipt["run_id"])
+                    owner_receipts[key]={"node":node,"blob":file["sha"],"run_id":receipt["run_id"],"build":receipt.get("build") if receipt.get("build") in ("PASS","FAIL") else "OTHER"}
                 except (ValueError,KeyError,TypeError,subprocess.SubprocessError):
                     partial=True
             if observed>=20:
@@ -165,6 +171,23 @@ for node,suffix in (("HUB",""),("A","-A"),("B","-B"),("C","-C")):
         coverage[node]={"status":"UNAVAILABLE"}
 d["execution_census"]={"as_of":now.isoformat(),"coverage":coverage,"runs":list({(x["node"],x["id"]):x for x in census}.values())}
 
+# Read the actual poller dispatch lease, not the unrelated coordination bootstrap.
+d["leadership"]={"status":"UNAVAILABLE"}
+try:
+    import base64, hashlib
+    item=json.loads(gh("repos/gattomarcomix/FloppyCert/contents/authority.json?ref=r5-poller"))
+    raw=base64.b64decode(item["content"])
+    if hashlib.sha1(b"blob %d\\0"%len(raw)+raw).hexdigest()!=item["sha"]: raise ValueError("blob")
+    authority=json.loads(raw)
+    import sys
+    sys.path.insert(0,str(pathlib.Path("tools").resolve()))
+    from fc_r5_leader import validate, FLEET
+    validate(authority)
+    observed=datetime.datetime.now(datetime.timezone.utc)
+    owner=authority["owner"]
+    d["leadership"]={"status":"OBSERVED","node":dict(zip(FLEET,("HUB","A","B","C"))).get(owner),"epoch":authority["epoch"],"expires_at":authority["until"],"observed_at":observed.isoformat()}
+except (OSError,ValueError,KeyError,TypeError,RuntimeError,subprocess.SubprocessError):
+    pass
 p.write_text(json.dumps(d,indent=2))
 print("FloppyMonitor telemetry samples:",len(samples),"new:",new_count)
 for node in ("HUB","A","B","C"):
