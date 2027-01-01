@@ -35,6 +35,26 @@ def validate(event, env, request, registry):
     return True
 
 
+def rehydrate(root, m):
+    """Expand a public comment-only append from a private base, retaining exact unified-diff identity."""
+    import difflib
+    from fc_blob_identity import git_blob_sha
+    check(re.fullmatch(r'/\* [A-Za-z0-9 ._-]{1,80} \*/', m['append_comment']))
+    hits = [x for x in git(root, 'ls-tree', '-r', '-z', 'HEAD').split(b'\0')
+            if x.startswith(b'100644 blob ' + m['preimage'].encode() + b'\t')]
+    check(len(hits) == 1)
+    name = hits[0].split(b'\t',1)[1]
+    check(name.endswith((b'.c',b'.h')))
+    before = git(root, 'cat-file', 'blob', m['preimage'])
+    check(before.endswith(b'\n') and len(before) <= 524288)
+    after = before + m['append_comment'].encode() + b'\n'
+    check(git_blob_sha(after) == m['expected_postimage'])
+    delta = b''.join(difflib.diff_bytes(difflib.unified_diff, before.splitlines(True),
+                     after.splitlines(True), fromfile=b'a/'+name, tofile=b'b/'+name))
+    check(git_blob_sha(delta) == m['patch_blob'] and hashlib.sha256(delta).hexdigest() == m['patch_sha256'])
+    return delta
+
+
 def main():
     env = os.environ
     stage = 'identity'
@@ -60,13 +80,18 @@ def main():
         meta = api('GET', '/repos/'+SOURCE, env['SOURCE_READ'])
         check(meta['private'] is True and meta['full_name'] == SOURCE and meta['fork'] is False)
         check(live(SOURCE, m['branch']) == m['expected_head'])
-        stage = 'delta'
-        obj = delta_object(m, env, HUB)
-        check(obj['encoding'] == 'base64' and obj['sha'] == m['patch_blob'] and obj['size'] == m['patch_size'])
-        delta = base64.b64decode(''.join(obj['content'].split()), validate=True)
+        delta = None
+        if 'append_comment' not in m:
+            stage = 'delta'
+            obj = delta_object(m, env, HUB)
+            check(obj['encoding'] == 'base64' and obj['sha'] == m['patch_blob'] and obj['size'] == m['patch_size'])
+            delta = base64.b64decode(''.join(obj['content'].split()), validate=True)
         stage = 'checkout'
         with tempfile.TemporaryDirectory() as tmp:
             checkout(tmp, m['expected_head'], env['SOURCE_READ'])
+            if delta is None:
+                stage = 'delta-reconstruction'
+                delta = rehydrate(tmp, m)
             stage = 'apply-and-build'
             result['build'] = isolated_build(tmp, m['expected_head'], m, delta, live, authorized)
         stage = 'head-recheck'
