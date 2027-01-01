@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
 const html=fs.readFileSync('monitor/index.html','utf8');
-const start=html.indexOf('let leaderSnapshot='),end=html.indexOf('async function load()',start);
+const start=html.indexOf('let leadershipHistory='),end=html.indexOf('async function load()',start);
 assert(start>=0&&end>start);
 let now=1800000000000,reply,fail=false,calls=0;
 const cards=['HUB','A','B','C'].map(node=>({dataset:{node},classes:new Set(),classList:{add(x){this.owner.classes.add(x)},remove(...xs){xs.forEach(x=>this.owner.classes.delete(x))}},querySelector(){return null}}));
@@ -25,5 +25,8 @@ function authority(node,epoch,ttl=900){return {anchor:'b8c0d400aa8190ac8376ee0c1
  now+=120000;fail=true;await refresh();assert.deepEqual(active(),[]);
  now+=120000;ctx.document.hidden=true;let before=calls;await refresh();assert.equal(calls,before);
  ctx.document.hidden=false;fail=false;reply=authority('B',5);await refresh();assert.deepEqual(active(),['B']);
- console.log('Leadership regression: 10 assertions PASS');
+ vm.runInContext(\"leadershipHistory=[];recordLeadership({node:'A',epoch:10,observed_at:new Date().toISOString()});recordLeadership({node:'A',epoch:10,observed_at:new Date().toISOString()});recordLeadership({node:'C',epoch:13,observed_at:new Date().toISOString()})\",ctx);
+ const history=vm.runInContext('leadershipHistory',ctx);assert.equal(history.length,2);assert.equal(history[0].node,'C');assert.equal(history[0].gap,2);assert.equal(history[0].previous,'A');
+ vm.runInContext(\"recordLeadership({node:'HUB',epoch:13,observed_at:new Date().toISOString()})\",ctx);assert.equal(vm.runInContext('leadershipHistory.length',ctx),2);
+ console.log('Leadership regression: 14 assertions PASS');
 })().catch(e=>{console.error(e);process.exitCode=1});
