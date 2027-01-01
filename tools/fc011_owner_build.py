@@ -74,6 +74,7 @@ def main():
         check(git('.', 'diff', '--name-only', '-z', 'HEAD^', 'HEAD') == request_path.encode()+b'\0')
         if 'patch_exec' in m:
             row = m
+            result['request_id'] = row['id']
             check(request_path == 'registry/fc011-owner-requests/' + row['id'] + '.json')
             check(row['worker_parent'] == event['before'])
             check(git('.', 'diff', '--diff-filter=A', '--name-only', '-z', 'HEAD^', 'HEAD') == request_path.encode()+b'\0')
