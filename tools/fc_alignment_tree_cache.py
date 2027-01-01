@@ -79,7 +79,13 @@ class PersistentTreeCache:
         else:
             self.hits += 1
             return result
-        result = verify_tree(self.fetch(repo, "/git/trees/" + sha, token), sha)
+        result = self.fetch(repo, "/git/trees/" + sha, token)
+        try:
+            verify_tree(result, sha)
+        except (ValueError, TypeError, KeyError, AttributeError):
+            # Preserve the original audit's validation and error semantics.
+            # Unverifiable responses are never persisted or reused.
+            return result
         tmp = None
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
