@@ -24,8 +24,13 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
       - name: Build APK
+        env:
+          FLOPPYMONITOR_GITHUB_CLIENT_ID: ${{ vars.FLOPPYMONITOR_GITHUB_CLIENT_ID }}
         working-directory: monitor/android
         run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - name: Verify APK signature
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs monitor/android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: FloppyMonitor-Android-debug
