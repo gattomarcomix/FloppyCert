@@ -49,3 +49,21 @@ def deployment_approval_lookup(root, trusted_environment):
         raise ValueError("approval_trust_root_not_configured")
     path = Path(root) / "config" / "fc011_approval_index.json"
     return load_pinned_approval_index(path.read_bytes(), digest)
+
+
+def permits_patch(entry, row):
+    """Eligibility only. G3 verifies the independent live pin and exact scope."""
+    if type(entry) is not dict or entry.get('revoked') is not False:
+        return False
+    if entry.get('authority') == 'LINE 0':
+        return entry.get('decision') == 'APPROVED'
+    manifest = row.get('patch_exec')
+    return (entry.get('authority') == 'OWNER_PIN'
+            and entry.get('decision') == 'REQUIRE_LIVE_PIN'
+            and type(manifest) is dict and manifest.get('patch_version') == 2
+            and type(manifest.get('patch_version')) is int
+            and manifest.get('publication_authorized') is False
+            and manifest.get('repository') == 'gattomarcomix/FloppyCert'
+            and manifest.get('branch') == 'main'
+            and isinstance(manifest.get('path'), str)
+            and re.fullmatch(r'tools/test_fc_alignment_[a-z0-9_]+\.py', manifest['path']) is not None)

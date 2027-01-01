@@ -239,7 +239,7 @@ def acquire_patch_authority(r, ctx):
     """Use deployment-pinned FC011 approval; never trust a caller boolean."""
     import hashlib
     from datetime import datetime, timezone
-    from fc011_approval_provider import deployment_approval_lookup
+    from fc011_approval_provider import deployment_approval_lookup, permits_patch
     from fc011_manifest_acquisition import read_public_patch
     from fc_remote_cas import observe_remote_file
     from fc_blob_identity import git_blob_sha
@@ -274,8 +274,7 @@ def acquire_patch_authority(r, ctx):
     lookup = deployment_approval_lookup(Path(__file__).resolve().parent.parent, os.environ)
     approval = lookup(r['id'])
     if (type(approval) is not dict or type(approval.get('schema_version')) is not int
-            or approval['schema_version'] != 1 or approval.get('authority') != 'LINE 0'
-            or approval.get('decision') != 'APPROVED' or approval.get('revoked') is not False):
+            or approval['schema_version'] != 1 or not permits_patch(approval, r)):
         raise ValueError('PATCH_EXEC_AUTHORITY_APPROVAL')
     expiry = datetime.strptime(approval['expires_at'], '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc)
     if datetime.now(timezone.utc) >= expiry:
@@ -917,10 +916,10 @@ def valid_cert_manifest(request):
 
 def patch_poll_filter(checkout, env):
     """Negative filter only. An eligible row must still pass live G3 and CAS."""
-    from fc011_approval_provider import deployment_approval_lookup
+    from fc011_approval_provider import deployment_approval_lookup, permits_patch
     from fc011_patch_g3 import INDEX, PIN, pertinent
     document = json.loads((checkout / REGISTRY).read_bytes())
-    pending = {r['id'] for r in document['requests'] if pertinent(r)}
+    pending = {r['id']: r for r in document['requests'] if pertinent(r)}
     if not pending:
         return set(), 'IDLE'
     index = json.loads((checkout / INDEX).read_bytes())
@@ -932,8 +931,7 @@ def patch_poll_filter(checkout, env):
     ready = set()
     for rid in pending:
         entry = lookup(rid)
-        if (entry and entry.get('authority') == 'LINE 0'
-                and entry.get('decision') == 'APPROVED' and entry.get('revoked') is False):
+        if permits_patch(entry, pending[rid]):
             ready.add(rid)
     return ready, 'VERIFY_LIVE' if ready else 'WAIT_APPROVAL'
 
