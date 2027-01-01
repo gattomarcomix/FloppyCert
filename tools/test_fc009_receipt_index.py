@@ -49,3 +49,21 @@ class ReceiptIndexTest(unittest.TestCase):
                 load_snapshot(path, "B/R3")
             final, cursor = apply_changes(restored, changes[1:], cursor, complete=True)
             self.assertEqual((final, cursor), ({}, 9))
+
+
+    def test_refresh_fallback(self):
+        from fc009_receipt_index import refresh_index
+        row = {"id": 1, "display_title": "PERF SHA " + "c" * 40}
+        index = index_receipts([row])
+        calls = []
+        def scan():
+            calls.append(1)
+            return [row]
+        self.assertEqual(refresh_index(index, 4, changes=[], full_scan=scan),
+                         (index, None, "full_scan"))
+        self.assertEqual(refresh_index(index, 4, changes=[], authoritative=True, full_scan=scan),
+                         (index, 4, "incremental"))
+        self.assertEqual(refresh_index(index, 4, changes=[{"sequence": 6}],
+                                        authoritative=True, full_scan=scan),
+                         (index, None, "full_scan"))
+        self.assertEqual(len(calls), 2)
