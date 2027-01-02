@@ -26,3 +26,17 @@ def admit(manifest, actor, registry, selectors):
     allowed = ("id", "request_id", "requester", "repository", "branch", "sha",
                "service", "test", "state", "execution", "source_policy")
     return {k: manifest[k] for k in allowed if k in manifest}
+
+def enqueue(manifest, actor, registry, selectors, read_queue, cas_write):
+    """Insert once; CAS conflicts propagate so caller can retry from fresh state."""
+    row = admit(manifest, actor, registry, selectors)
+    queue, version = read_queue()
+    matches = [r for r in queue["requests"] if r["id"] == row["id"]]
+    if matches:
+        if len(matches) != 1 or any(matches[0].get(k) != v for k, v in row.items()
+                                    if k != "state"):
+            raise ValueError("FC011_INGRESS_ID_CONFLICT")
+        return "ALREADY_PRESENT"
+    updated = dict(queue, requests=[*queue["requests"], row])
+    cas_write(updated, version)
+    return "INSERTED"
