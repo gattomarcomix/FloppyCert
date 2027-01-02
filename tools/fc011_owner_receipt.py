@@ -30,7 +30,7 @@ def unpack(data, digest):
         return json.loads(archive.read('owner-receipt.json'))
 
 
-def verify(run, jobs, artifact, raw, receipt, registry):
+def verify(run, jobs, artifact, raw, receipt, registry, *, private=False):
     row = json.loads(raw)
     rid = row['id']
     patch = row['patch_exec']
@@ -57,8 +57,12 @@ def verify(run, jobs, artifact, raw, receipt, registry):
             and receipt['service'] == row['service'] == 'DEV_TEST'
             and receipt['stage'] == 'completed' and receipt['publication_authorized'] is False
             and receipt['request_sha256'] == hashlib.sha256(raw).hexdigest()
-            and receipt['source_sha'] == row['sha'] == patch['expected_head']
-            and receipt['patch_sha256'] == patch['patch_sha256'])
+            and row['sha'] == patch['expected_head'])
+    if private:
+        require('source_sha' not in receipt and 'patch_sha256' not in receipt
+                and patch['repository'] == row['repository'] and patch['branch'] == row['branch'])
+    else:
+        require(receipt['source_sha'] == row['sha'] and receipt['patch_sha256'] == patch['patch_sha256'])
     build = receipt['build']
     expected = {'PASS': 'success', 'FAIL': 'failure'}[build]
     require(run['conclusion'] == expected and len(jobs) == 2
@@ -134,6 +138,9 @@ def deliver(result, call=chat_api):
     require(base64.b64decode(call(path + '?ref=main')['content']) == raw)
 
 
+from fc011_private_pointer import PREFIX as LINE_PREFIX, resolve, unique
+
+
 def main():
     require(os.environ['GITHUB_REPOSITORY'] == HUB)
     number = int(os.environ['SOURCE_RUN'])
@@ -142,18 +149,24 @@ def main():
     require(run['id'] == number and re.fullmatch('[a-f0-9]{40}', run['head_sha']))
     commit = api('/commits/' + run['head_sha'])
     file, = commit['files']
-    require(file['status'] == 'added' and file['filename'].startswith(PREFIX))
+    require(file['status'] == 'added' and file['filename'].startswith((PREFIX, LINE_PREFIX)))
     raw = base64.b64decode(api('/contents/' + file['filename'] + '?ref=' + run['head_sha'])['content'])
+    private = file['filename'].startswith(LINE_PREFIX)
+    if private:
+        pointer = json.loads(raw, object_pairs_hook=unique)
+        parent, = commit['parents']
+        raw = resolve(pointer, parent['sha'], chat_api)
     row = json.loads(raw)
-    require(file['filename'] == PREFIX + row['id'] + '.json'
+    require(file['filename'] == (LINE_PREFIX if private else PREFIX) + row['id'] + '.json'
             and [p['sha'] for p in commit['parents']] == [row['worker_parent']])
     art, = api(path + '/artifacts?name=fc011-owner-receipt')['artifacts']
     require(art['size_in_bytes'] <= 16384)
     data = api('/actions/artifacts/' + str(art['id']) + '/zip', binary=True)
     jobs = api(path + '/attempts/1/jobs')['jobs']
     result = verify(run, jobs, art, raw, unpack(data, art['digest']),
-                   json.loads(Path('registry/authorized_branches.json').read_bytes()))
-    publish(result)
+                   json.loads(Path('registry/authorized_branches.json').read_bytes()), private=private)
+    if not private:
+        publish(result)
     deliver(result)
 
 

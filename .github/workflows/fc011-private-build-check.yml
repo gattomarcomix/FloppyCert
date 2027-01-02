@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
     paths:
+      - 'registry/fc011-line-requests/*.json'
+      - 'tools/fc011_private_pointer.py'
       - 'registry/fc011-owner-build.json'
       - 'registry/fc011-owner-requests/*.json'
       - 'tools/fc011_owner_build.py'

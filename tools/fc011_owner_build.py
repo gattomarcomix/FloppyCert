@@ -56,8 +56,13 @@ def rehydrate(root, m):
     return delta
 
 
+from fc011_private_pointer import PREFIX, CHAT, resolve, unique
+from fc011_line_ingress import owner_push_actor
+
+
 def main():
     env = os.environ
+    private = False
     stage = 'identity'
     result = dict(run_id=env['GITHUB_RUN_ID'], revision=env['GITHUB_SHA'], publication_authorized=False,
                   service='DEV_TEST', build='NOT_RUN')
@@ -66,27 +71,37 @@ def main():
         changed = git('.', 'diff', '--name-only', '-z', 'HEAD^', 'HEAD').split(b'\0')
         check(len(changed) == 2 and changed[1] == b'')
         request_path = changed[0].decode('ascii')
-        check(request_path == REQUEST or re.fullmatch(r'registry/fc011-owner-requests/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\.json', request_path))
+        private = request_path.startswith(PREFIX)
+        check(private or request_path == REQUEST or re.fullmatch(r'registry/fc011-owner-requests/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\.json', request_path))
         raw = Path(request_path).read_bytes()
-        m = json.loads(raw)
+        m = json.loads(raw, object_pairs_hook=unique)
         registry = json.loads(Path('registry/authorized_branches.json').read_bytes())
         check(git('.', 'rev-parse', 'HEAD^').strip().decode() == event['before'])
         check(git('.', 'diff', '--name-only', '-z', 'HEAD^', 'HEAD') == request_path.encode()+b'\0')
+        if private:
+            pointer = m
+            check(owner_push_actor(pointer, event, env, [request_path]) == 'OWNER_DELEGATED')
+            check(git('.', 'diff', '--diff-filter=A', '--name-only', '-z', 'HEAD^', 'HEAD') == changed[0]+b'\0')
+            def current():
+                return resolve(pointer, event['before'],
+                               lambda path: api('GET', '/repos/'+CHAT+path, env['DELTA_READ']))
+            raw = current()
+            m = json.loads(raw)
         if 'patch_exec' in m:
             row = m
             result['request_id'] = row['id']
-            check(request_path == 'registry/fc011-owner-requests/' + row['id'] + '.json')
+            check(request_path == (PREFIX if private else 'registry/fc011-owner-requests/') + row['id'] + '.json')
             check(row['worker_parent'] == event['before'])
             check(git('.', 'diff', '--diff-filter=A', '--name-only', '-z', 'HEAD^', 'HEAD') == request_path.encode()+b'\0')
             def authorized():
-                return admit_owner_ingress(row, registry, event, env)
+                return admit_owner_ingress(row, registry, event, env) and (not private or current() == raw)
             m = row['patch_exec']
             check('append_comment' not in m and 'patch_base64' not in m and 'path' not in m)
         else:
             check(request_path == REQUEST)
             def authorized():
                 return validate(event, env, m, registry)
-        check(authorized())
+        check(admit_owner_ingress(row, registry, event, env) if private else authorized())
         result.update(request_sha256=hashlib.sha256(raw).hexdigest(),
                       patch_sha256=m['patch_sha256'], source_sha=m['expected_head'])
         stage = 'source'
@@ -113,11 +128,16 @@ def main():
             result['build'] = isolated_build(tmp, m['expected_head'], m, delta, live, authorized)
         stage = 'head-recheck'
         check(live(SOURCE, m['branch']) == m['expected_head'])
+        if private:
+            check(authorized())
         stage = 'completed'
         check(result['build'] == 'PASS')
     except Exception:
         raise SystemExit('FC011 stopped at ' + stage) from None
     finally:
+        if private:
+            result.pop('source_sha', None)
+            result.pop('patch_sha256', None)
         result['stage'] = stage
         Path('owner-receipt.json').write_text(json.dumps(result, sort_keys=True))
         print(json.dumps(result, sort_keys=True))

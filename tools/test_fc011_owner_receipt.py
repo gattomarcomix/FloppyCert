@@ -98,3 +98,39 @@ class Evidence(unittest.TestCase):
         self.assertFalse(msg['publication_authorized'])
         with self.assertRaises(ValueError):
             deliver(dict(result, build='FAIL'), call)
+
+    def test_private_pointer_to_redacted_receipt(self):
+        from fc011_private_pointer import resolve, QUEUE
+        run, jobs, art, raw, receipt, registry = fixture()
+        row = json.loads(raw)
+        rid = 'a'*32
+        row.update(id=rid, request_id=rid, state='PENDING', worker_parent='b'*40)
+        row['patch_exec'].update(request_id=rid, repository=row['repository'], branch=row['branch'])
+        raw = json.dumps(row, sort_keys=True, separators=(',', ':')).encode()
+        digest = hashlib.sha256(raw).hexdigest()
+        pointer = dict(schema_version=1, request_id=rid, private_ref=digest)
+        rows = [row]
+        def read(path):
+            if not path:
+                return dict(full_name=CHAT, private=True, fork=False)
+            self.assertEqual(path, '/contents/'+QUEUE+'?ref=main')
+            data = json.dumps(dict(requests=rows)).encode()
+            return dict(path=QUEUE, type='file', encoding='base64', content=base64.b64encode(data).decode())
+        self.assertEqual(resolve(pointer, 'b'*40, read), raw)
+        run['head_commit']['message'] = 'FC011 owner DEV_TEST '+rid
+        receipt.update(request_id=rid, request_sha256=digest)
+        receipt.pop('source_sha')
+        receipt.pop('patch_sha256')
+        result = verify(run, jobs, art, raw, receipt, registry, private=True)
+        self.assertEqual(result['source_sha'], row['sha'])
+        with self.assertRaises(ValueError):
+            verify(run, jobs, art, raw, dict(receipt, request_sha256='0'*64), registry, private=True)
+        with self.assertRaises(ValueError):
+            resolve(pointer, 'c'*40, read)
+        rows.append(row)
+        with self.assertRaises(ValueError):
+            resolve(pointer, 'b'*40, read)
+        rows.pop()
+        row['sha'] = 'd'*40
+        with self.assertRaises(ValueError):
+            resolve(pointer, 'b'*40, read)
