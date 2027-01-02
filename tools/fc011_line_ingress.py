@@ -41,22 +41,49 @@ def enqueue(manifest, actor, registry, selectors, read_queue, cas_write):
     cas_write(updated, version)
     return "INSERTED"
 
-def owner_push_actor(manifest, event, env, changed_paths):
-    """Owner-delegated submission, not proof of independent chat identity."""
+def owner_push_actor(pointer, event, env, changed_paths):
+    """Authenticate owner delegation for an opaque pointer only; never assert LINE identity."""
     try:
         sender, repo = event["sender"], event["repository"]
-        rid = manifest["id"]
-        if not (isinstance(rid, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,99}", rid)
-                and sender["login"] == env["GITHUB_ACTOR"] == "gattomarcomix"
-                and sender["id"] == repo["owner"]["id"]
-                and repo["full_name"] == env["GITHUB_REPOSITORY"]
-                and repo["full_name"] in {"gattomarcomix/FloppyCert"+s for s in ("", "-A", "-B", "-C")}
-                and repo["fork"] is False and repo["private"] is False
-                and env["GITHUB_EVENT_NAME"] == "push" and env["GITHUB_RUN_ATTEMPT"] == "1"
-                and event["ref"] == "refs/heads/main" and event["forced"] is False
-                and event["after"] == env["GITHUB_SHA"] == env["GITHUB_WORKFLOW_SHA"]
-                and changed_paths == ["registry/fc011-line-requests/"+rid+".json"]):
+        rid = pointer["request_id"]
+        digest = pointer["private_manifest_sha256"]
+        if (set(pointer) != {"request_id", "private_manifest_sha256", "schema_version"}
+                or pointer["schema_version"] != 1
+                or not isinstance(rid, str)
+                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,99}", rid)
+                or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                or sender["login"] != env["GITHUB_ACTOR"] or sender["login"] != "gattomarcomix"
+                or sender["id"] != repo["owner"]["id"]
+                or repo["full_name"] != env["GITHUB_REPOSITORY"]
+                or repo["full_name"] not in {"gattomarcomix/FloppyCert"+s for s in ("", "-A", "-B", "-C")}
+                or repo["fork"] is not False or repo["private"] is not False
+                or env["GITHUB_EVENT_NAME"] != "push" or env["GITHUB_RUN_ATTEMPT"] != "1"
+                or event["ref"] != "refs/heads/main" or event["forced"] is not False
+                or event["after"] != env["GITHUB_SHA"] or env["GITHUB_SHA"] != env["GITHUB_WORKFLOW_SHA"]
+                or changed_paths != ["registry/fc011-line-requests/"+rid+".json"]):
             raise ValueError("FC011_INGRESS_PUSH")
-        return manifest["requester"]
+        return "OWNER_DELEGATED"
     except (KeyError, TypeError):
         raise ValueError("FC011_INGRESS_PUSH") from None
+
+
+def build_synthetic_receipt(row, run):
+    """Build a terminal DEV_TEST receipt only from exact request/run evidence."""
+    if (not isinstance(row, dict) or row.get("service") != "DEV_TEST"
+            or row.get("state") not in ("PASS", "FAIL", "CANCELLED", "INFRA_FAIL")
+            or not re.fullmatch(r"[0-9a-f]{40}", row.get("sha", ""))
+            or not isinstance(row.get("id"), str)
+            or not isinstance(run, dict) or run.get("head_sha") != row["sha"]
+            or run.get("request_id") != row["id"]
+            or run.get("status") != "completed"
+            or run.get("conclusion") not in ("success", "failure", "cancelled")):
+        raise ValueError("FC011_RECEIPT_EVIDENCE")
+    expected = {"success": "PASS", "failure": "FAIL", "cancelled": "CANCELLED"}
+    state = expected[run["conclusion"]]
+    if row["state"] != state:
+        raise ValueError("FC011_RECEIPT_STATE")
+    return {"request_id": row["id"], "service": "DEV_TEST", "sha": row["sha"],
+            "requester": row["requester"], "run_id": run["run_id"],
+            "state": state, "test": row["test"], "branch": row["branch"],
+            "evidence": [{"run_id": run["run_id"], "head_sha": run["head_sha"],
+                          "status": run["status"], "conclusion": run["conclusion"]}]}
