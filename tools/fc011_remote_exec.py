@@ -167,13 +167,8 @@ def enqueue_authenticated_devtest(manifest, actor):
 
 
 def enqueue_authenticated_line(manifest, actor):
-    """Called only by an ingress transport that has authenticated the actor."""
-    from fc011_line_ingress import enqueue
-    registry_path = "registry/authorized_branches.json"
-    registry = json.loads((Path(__file__).resolve().parents[1] / registry_path).read_bytes())
-    return enqueue(manifest, actor, registry, DEV_TEST_SELECTORS,
-                   lambda: remote(REGISTRY),
-                   lambda data, version: write(REGISTRY, data, version))
+    """Private LINE/PLAN manifests must never enter the public legacy queue."""
+    raise ValueError("FC011_INGRESS_PRIVATE_BACKEND_REQUIRED")
 
 
 def publish(receipt):
