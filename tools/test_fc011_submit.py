@@ -1,5 +1,6 @@
 import base64
 import json
+import subprocess
 import unittest
 from fc011_submit import submit, encode, git_blob_sha, HUB, REPOSITORY, CHAT, QUEUE, PREFIX
 from fc011_private_pointer import resolve
@@ -58,6 +59,29 @@ class Submit(unittest.TestCase):
         self.assertEqual(submit(self.sha, self.delta, self.api), rid)
         self.assertEqual(len(self.public), 1)
         self.assertEqual(set(pointer), {'schema_version','request_id','private_ref'})
+
+    def lost_reply(self, path, body=None, method='GET'):
+        result = self.api(path, body, method)
+        if path == 'graphql':
+            raise subprocess.TimeoutExpired('gh', 60)
+        return result
+
+    def test_lost_reply_confirms_without_replay(self):
+        rid = submit(self.sha, self.delta, self.lost_reply)
+        raw, = self.public
+        self.assertEqual(json.loads(raw)['request_id'], rid)
+
+    def test_lost_reply_conflicting_pointer(self):
+        def conflict(path, body=None, method='GET'):
+            try:
+                return self.lost_reply(path, body, method)
+            except subprocess.TimeoutExpired:
+                key = PREFIX+json.loads(self.public[0])['request_id']+'.json'
+                self.files[key] = b'{}'
+                raise
+        with self.assertRaises(ValueError):
+            submit(self.sha, self.delta, conflict)
+        self.assertEqual(len(self.public), 1)
 
     def test_head_conflict_recovery(self):
         self.conflict = True

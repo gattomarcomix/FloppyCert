@@ -123,13 +123,21 @@ def submit(sha, delta, call=gh):
             body['sha'] = item['sha']
         require(call(url, body, 'PUT')['content']['sha'] == git_blob_sha(raw))
     pointer = dict(schema_version=1, request_id=rid, private_ref=request_digest(row))
+    raw_pointer = json.dumps(pointer).encode()
     request = dict(branch=dict(repositoryNameWithOwner=HUB, branchName='main'),
                    expectedHeadOid=parent, message=dict(headline='FC011 owner DEV_TEST '+rid),
                    fileChanges=dict(additions=[dict(path=pointer_path,
-                       contents=encode(json.dumps(pointer).encode()))]))
+                       contents=encode(raw_pointer))]))
     query = 'mutation($input:CreateCommitOnBranchInput!){createCommitOnBranch(input:$input){commit{oid}}}'
-    result = call('graphql', dict(query=query, variables=dict(input=request)), 'POST')
-    require(re.fullmatch('[a-f0-9]{40}', result['data']['createCommitOnBranch']['commit']['oid']))
+    try:
+        result = call('graphql', dict(query=query, variables=dict(input=request)), 'POST')
+        require(re.fullmatch('[a-f0-9]{40}', result['data']['createCommitOnBranch']['commit']['oid']))
+    except (subprocess.TimeoutExpired, OSError, ValueError, KeyError, TypeError):
+        # A lost response can follow a successful CAS. Never replay the mutation.
+        published = call(hub+'/contents/'+pointer_path+'?ref=main')
+        if published is None:
+            raise
+        require(decode(published, pointer_path) == raw_pointer)
     return rid
 
 
