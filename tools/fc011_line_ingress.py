@@ -1,0 +1,28 @@
+"""Pure admission for authenticated ordinary LINE/PLAN DEV_TEST manifests."""
+import re
+
+def admit(manifest, actor, registry, selectors):
+    """Actor must be supplied by authenticated transport, never by the manifest."""
+    if not isinstance(manifest, dict) or not re.fullmatch(r"(?:LINE-[0-7]|PLAN-00[12]\.[A-D])", actor):
+        raise ValueError("FC011_INGRESS_ACTOR")
+    rid = manifest.get("id")
+    if (not isinstance(rid, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,99}", rid)
+            or manifest.get("request_id", rid) != rid
+            or manifest.get("requester") != actor
+            or manifest.get("repository") != "gattomarcomix/FloppyC"
+            or manifest.get("service") != "DEV_TEST"
+            or manifest.get("state") != "PENDING"
+            or manifest.get("source_policy", "branch_head") != "branch_head"
+            or not isinstance(manifest.get("sha"), str)
+            or not re.fullmatch(r"[0-9a-f]{40}", manifest["sha"])
+            or manifest.get("test", "") not in selectors
+            or manifest.get("test") == "patch_exec_alignment_fixture"
+            or "patch_exec" in manifest):
+        raise ValueError("FC011_INGRESS_CONTRACT")
+    if not any(a["actor"] == actor and a["repository"] == manifest["repository"]
+               and manifest.get("branch") in a["authorized_branches"]
+               for a in registry["associations"]):
+        raise ValueError("FC011_INGRESS_BRANCH")
+    allowed = ("id", "request_id", "requester", "repository", "branch", "sha",
+               "service", "test", "state", "execution", "source_policy")
+    return {k: manifest[k] for k in allowed if k in manifest}
