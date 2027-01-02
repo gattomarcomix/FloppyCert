@@ -38,3 +38,10 @@ class PrivatePoll(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.poll([self.row])
         self.save.assert_called_once()
+
+    def test_malformed_entries_do_not_starve_valid_request(self):
+        rows = [None, {}, {"id": []}, dict(self.row, source_observation=None)]
+        self.poll(rows)
+        self.head.assert_called_once_with("line/1-core")
+        self.save.assert_called_once_with(dict(requests=rows), "blob")
+        self.assertEqual(rows[-1]["source_observation"]["status"], "MATCH")
