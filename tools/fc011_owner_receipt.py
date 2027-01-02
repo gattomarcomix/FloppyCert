@@ -97,6 +97,43 @@ def publish(result, call=api):
     require(base64.b64decode(call(path + '?ref=main')['content']) == raw)
 
 
+CHAT = 'gattomarcomix/FloppyChat'
+
+
+def chat_api(path, body=None):
+    token = os.environ.get('FLOPPYCHAT_TOKEN')
+    require(bool(token))
+    cmd = ['gh', 'api', 'repos/' + CHAT + path]
+    if body is not None:
+        cmd.extend(['--method', 'PUT', '--input', '-'])
+    raw = subprocess.check_output(cmd, input=None if body is None else json.dumps(body).encode(),
+                                  env=dict(os.environ, GH_TOKEN=token), timeout=40,
+                                  stderr=subprocess.DEVNULL)
+    return json.loads(raw)
+
+
+def deliver(result, call=chat_api):
+    # Only verified, immutable evidence. No patch, artifact contents or raw logs.
+    meta = call('')
+    require(meta.get('full_name') == CHAT and meta.get('private') is True)
+    actor = result['requester'].replace('.', '-')
+    rid = result['request_id']
+    path = '/contents/inbox/' + actor + '/FC011-' + rid + '.json'
+    summary = dict(author='FloppyCert', recipient=actor, request_id=rid,
+                   service='DEV_TEST', test='patch_exec_private_build',
+                   source_sha=result['source_sha'], build=result['build'],
+                   error=None if result['build'] == 'PASS' else 'BUILD_FAIL',
+                   publication_authorized=False, request_sha256=result['request_sha256'],
+                   logs='https://github.com/' + HUB + '/actions/runs/' + str(result['run_id']))
+    raw = (json.dumps(summary, sort_keys=True) + '\n').encode()
+    try:
+        call(path, dict(branch='main', message='FC011 build result ' + rid,
+                        content=base64.b64encode(raw).decode()))
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        pass
+    require(base64.b64decode(call(path + '?ref=main')['content']) == raw)
+
+
 def main():
     require(os.environ['GITHUB_REPOSITORY'] == HUB)
     number = int(os.environ['SOURCE_RUN'])
@@ -114,8 +151,10 @@ def main():
     require(art['size_in_bytes'] <= 16384)
     data = api('/actions/artifacts/' + str(art['id']) + '/zip', binary=True)
     jobs = api(path + '/attempts/1/jobs')['jobs']
-    publish(verify(run, jobs, art, raw, unpack(data, art['digest']),
-                   json.loads(Path('registry/authorized_branches.json').read_bytes())))
+    result = verify(run, jobs, art, raw, unpack(data, art['digest']),
+                   json.loads(Path('registry/authorized_branches.json').read_bytes()))
+    publish(result)
+    deliver(result)
 
 
 if __name__ == '__main__':

@@ -28,4 +28,5 @@ jobs:
       - run: python3 tools/fc011_owner_receipt.py
         env:
           GH_TOKEN: ${{ github.token }}
+          FLOPPYCHAT_TOKEN: ${{ secrets.FLOPPYCHAT_TOKEN }}
           SOURCE_RUN: ${{ github.event.workflow_run.id }}

@@ -7,7 +7,7 @@ import subprocess
 import unittest
 import zipfile
 
-from fc011_owner_receipt import HUB, WORKFLOW, publish, unpack, verify
+from fc011_owner_receipt import CHAT, deliver, HUB, WORKFLOW, publish, unpack, verify
 
 
 def fixture():
@@ -70,3 +70,31 @@ class Evidence(unittest.TestCase):
         self.assertEqual(unpack(data, 'sha256:'+hashlib.sha256(data).hexdigest()), {})
         with self.assertRaises(ValueError):
             unpack(data, 'sha256:bad')
+
+    def test_inbox_private_only(self):
+        for meta in [dict(full_name=CHAT, private=False), dict(full_name=HUB, private=True)]:
+            with self.assertRaises(ValueError):
+                deliver(verify(*fixture()), lambda path: meta)
+
+    def test_inbox_lost_response_replay_and_conflict(self):
+        result = verify(*fixture())
+        result['requester'] = 'PLAN-002.C'
+        state = {}
+        def call(path, body=None):
+            if not path:
+                return dict(full_name=CHAT, private=True)
+            self.assertTrue(path.startswith('/contents/inbox/PLAN-002-C/FC011-'))
+            if body is None:
+                return state[path.split('?')[0]]
+            self.assertNotIn('sha', body)
+            state.setdefault(path, body)
+            raise subprocess.TimeoutExpired('gh', 40)
+        deliver(result, call)
+        deliver(result, call)
+        self.assertEqual(len(state), 1)
+        msg = json.loads(base64.b64decode(next(iter(state.values()))['content']))
+        self.assertEqual(msg['source_sha'], result['source_sha'])
+        self.assertTrue(msg['logs'].endswith('/123'))
+        self.assertFalse(msg['publication_authorized'])
+        with self.assertRaises(ValueError):
+            deliver(dict(result, build='FAIL'), call)
