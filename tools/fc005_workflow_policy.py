@@ -31,7 +31,7 @@ def check_scheduler_dispatch(source, repository):
 
 
 def check_exact_trigger(source, expected, name):
-    blocks = re.findall(r"(?m)^on:\\n(?:[ \\t]+[^\\n]*\\n)+", source)
+    blocks = re.findall(r"(?m)^on:\n(?:[ \t]+[^\n]*\n)+", source)
     if len(blocks) != 1 or blocks[0] != expected:
         raise ValueError("FC005_MONITOR_TRIGGER_DRIFT:" + name)
 
