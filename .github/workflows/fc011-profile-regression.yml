@@ -5,6 +5,9 @@ on:
     paths:
       - 'registry/fc011_requests.json'
       - 'inbox/LINE-0/*.json'
+      - 'tools/fc005_workflow_policy.py'
+      - 'tools/test_fc005_workflow_policy.py'
+      - 'config/fc005_node_profiles.json'
       - 'tools/fc011_routine.py'
       - 'tools/fc_alignment_*.py'
       - 'tools/test_fc_alignment_*.py'
@@ -51,6 +54,12 @@ jobs:
           python3 -m unittest discover -s tools -p 'test_fc011_*.py' -v
           python3 -O -m unittest discover -s tools -p 'test_fc011_*.py' -v
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: FC005 exact-SHA policy and inventory
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 -m unittest discover -s tools -p 'test_fc005_workflow_policy.py' -v
+          python3 tools/fc005_workflow_policy.py
       - name: Universal candidate legacy compatibility
         run: |
           set -euo pipefail
