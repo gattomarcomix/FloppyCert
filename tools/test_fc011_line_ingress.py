@@ -42,3 +42,39 @@ class IngressTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             submit(dict(row, sha="b"*40))
         self.assertEqual(writes, ["v1"])
+
+    def test_public_owner_push_accepts_only_opaque_pointer(self):
+        from fc011_line_ingress import owner_push_actor
+        rid = "opaque-req-01"
+        pointer = {"schema_version": 1, "request_id": rid,
+                   "private_manifest_sha256": "b"*64}
+        event = {"sender": {"login": "gattomarcomix", "id": 94183109},
+                 "repository": {"full_name": "gattomarcomix/FloppyCert",
+                                "owner": {"id": 94183109}, "fork": False, "private": False},
+                 "ref": "refs/heads/main", "forced": False,
+                 "after": "a"*40}
+        env = {"GITHUB_ACTOR": "gattomarcomix", "GITHUB_REPOSITORY": "gattomarcomix/FloppyCert",
+               "GITHUB_EVENT_NAME": "push", "GITHUB_RUN_ATTEMPT": "1",
+               "GITHUB_SHA": "a"*40, "GITHUB_WORKFLOW_SHA": "a"*40}
+        self.assertEqual(owner_push_actor(pointer, event, env,
+                         ["registry/fc011-line-requests/"+rid+".json"]), "OWNER_DELEGATED")
+        for sensitive in ({"branch": "line/2-bytecode"}, {"sha": "a"*40},
+                          {"test": "smoke"}, {"patch_base64": "private"}):
+            with self.subTest(sensitive=sensitive), self.assertRaises(ValueError):
+                owner_push_actor(dict(pointer, **sensitive), event, env,
+                                 ["registry/fc011-line-requests/"+rid+".json"])
+
+    def test_synthetic_receipt_requires_exact_terminal_evidence(self):
+        from fc011_line_ingress import build_synthetic_receipt
+        row = dict(id="r1", requester="LINE-2", repository="gattomarcomix/FloppyC",
+                   branch="line/2-bytecode", sha="a"*40, service="DEV_TEST",
+                   test="smoke", state="PASS")
+        run = dict(request_id="r1", run_id=1234, head_sha="a"*40,
+                   status="completed", conclusion="success")
+        receipt = build_synthetic_receipt(row, run)
+        self.assertEqual(receipt["state"], "PASS")
+        self.assertEqual(receipt["sha"], "a"*40)
+        for changes in (dict(head_sha="b"*40), dict(request_id="r2"),
+                        dict(status="in_progress"), dict(conclusion="failure")):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                build_synthetic_receipt(row, dict(run, **changes))
