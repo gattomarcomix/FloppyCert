@@ -21,7 +21,7 @@ public class MainActivity extends Activity {
  WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
  web.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){Uri u=req.getUrl();if("https".equals(u.getScheme())&&"gattomarcomix.github.io".equals(u.getHost())&&u.getPath()!=null&&u.getPath().startsWith("/FloppyCert/monitor/"))return false;if("https".equals(u.getScheme()))try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(android.content.ActivityNotFoundException ignored){}return true;}});
  reload.setOnClickListener(v->refreshDashboard());web.loadUrl(HOME);
- TextView privateSummary=new TextView(this);privateStatsView=privateSummary;privateSummary.setText("Statistiche private · tocca per aggiornare");privateSummary.setTextColor(0xffb9d8ff);privateSummary.setPadding(dp(16),dp(10),dp(16),dp(10));root.addView(privateSummary,1);privateSummary.setOnClickListener(v->{if(!snapshotPending)privateStatistics(privateSummary);});
+ TextView privateSummary=new TextView(this);privateStatsView=privateSummary;privateSummary.setText("Statistiche private · tocca per aggiornare");privateSummary.setTextColor(0xffb9d8ff);privateSummary.setPadding(dp(16),dp(10),dp(16),dp(10));root.addView(privateSummary,1);privateSummary.setOnClickListener(v->{if(!snapshot.pending())privateStatistics(privateSummary);});
  chatStatsView=new TextView(this);chatStatsView.setText("Attività chat · tocca per verificare");chatStatsView.setTextColor(0xffb9d8ff);chatStatsView.setPadding(dp(16),dp(10),dp(16),dp(10));root.addView(chatStatsView,2);chatStatsView.setOnClickListener(v->chatStatistics());
  }
 
@@ -131,26 +131,23 @@ public class MainActivity extends Activity {
   return declaration;
  }
  private long chatRefresh, commitRefresh;
- private long snapshotEpoch=-1;
- private boolean snapshotPending;
- private String snapshotChat,snapshotCommits;
- private void abortSnapshot(){snapshotPending=false;snapshotChat=null;snapshotCommits=null;}
+ private final RefreshPair snapshot=new RefreshPair();
+ private void abortSnapshot(){snapshot.abort();}
  private void publishStatistic(boolean chat,String label){
-  if(snapshotPending&&snapshotEpoch!=accessEpoch)abortSnapshot();
-  if(!snapshotPending){(chat?chatStatsView:privateStatsView).setText(label);return;}
-  if(chat)snapshotChat=label;else snapshotCommits=label;
-  if(snapshotChat!=null&&snapshotCommits!=null){chatStatsView.setText(snapshotChat);privateStatsView.setText(snapshotCommits);abortSnapshot();}
+  if(!snapshot.pending()){(chat?chatStatsView:privateStatsView).setText(label);return;}
+  String[] pair=snapshot.accept(accessEpoch,chat,label);
+  if(pair!=null){chatStatsView.setText(pair[0]);privateStatsView.setText(pair[1]);}
  }
- private void refreshDashboard(){if(destroyed)return;web.reload();if(chatRunning||statisticsRunning||snapshotPending)return;snapshotEpoch=accessEpoch;snapshotPending=true;chatStatistics(false);privateStatistics(privateStatsView);}
+ private void refreshDashboard(){if(destroyed)return;web.reload();if(chatRunning||statisticsRunning||snapshot.pending())return;snapshot.begin(accessEpoch);chatStatistics(false);privateStatistics(privateStatsView);}
  private boolean chatRunning;
- private void chatStatistics(){if(!snapshotPending)chatStatistics(true);}
+ private void chatStatistics(){if(!snapshot.pending())chatStatistics(true);}
  private void chatStatistics(boolean showDetails){
   if(chatRunning)return;
   final long refresh=++chatRefresh;
   final long session=sessions.currentSession(),epoch=accessEpoch;
   final String token=sessions.tokenFor(session);
   if(token==null){publishStatistic(true,"Attività chat · accesso FloppyChat non configurato");return;}
-  chatRunning=true;if(!snapshotPending)chatStatsView.setText("Attività chat · verifica…");
+  chatRunning=true;if(!snapshot.pending())chatStatsView.setText("Attività chat · verifica…");
   new Thread(()->{
    String[] groups={"LINE-0","LINE-1","LINE-2","LINE-3","LINE-4","LINE-5","LINE-6","LINE-7","PLAN-001-A","PLAN-001-B","PLAN-001-C","PLAN-001-D","PLAN-002-A","PLAN-002-B","PLAN-002-C"};
    int recent=0,late=0,unknown=0,blocked=0,unclassified=0;StringBuilder detail=new StringBuilder();
@@ -179,7 +176,7 @@ public class MainActivity extends Activity {
   final long refresh=++commitRefresh;
   final String token=readCredential("repo");
   if(token==null){publishStatistic(false,"Commit FloppyC · credenziale non configurata");return;}
-  final long epoch=accessEpoch;statisticsRunning=true;if(!snapshotPending)target.setText("Commit FloppyC · aggiornamento…");
+  final long epoch=accessEpoch;statisticsRunning=true;if(!snapshot.pending())target.setText("Commit FloppyC · aggiornamento…");
   new Thread(()->{
    String result;
    try{
