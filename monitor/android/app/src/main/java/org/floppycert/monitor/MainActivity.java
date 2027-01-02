@@ -20,7 +20,7 @@ public class MainActivity extends Activity {
  web=new WebView(this);root.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
  WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
  web.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){Uri u=req.getUrl();if("https".equals(u.getScheme())&&"gattomarcomix.github.io".equals(u.getHost())&&u.getPath()!=null&&u.getPath().startsWith("/FloppyCert/monitor/"))return false;if("https".equals(u.getScheme()))try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(android.content.ActivityNotFoundException ignored){}return true;}});
- reload.setOnClickListener(v->web.reload());web.loadUrl(HOME);
+ reload.setOnClickListener(v->refreshDashboard());web.loadUrl(HOME);
  TextView privateSummary=new TextView(this);privateStatsView=privateSummary;privateSummary.setText("Statistiche private · tocca per aggiornare");privateSummary.setTextColor(0xffb9d8ff);privateSummary.setPadding(dp(16),dp(10),dp(16),dp(10));root.addView(privateSummary,1);privateSummary.setOnClickListener(v->privateStatistics(privateSummary));
  chatStatsView=new TextView(this);chatStatsView.setText("Attività chat · tocca per verificare");chatStatsView.setTextColor(0xffb9d8ff);chatStatsView.setPadding(dp(16),dp(10),dp(16),dp(10));root.addView(chatStatsView,2);chatStatsView.setOnClickListener(v->chatStatistics());
  }
@@ -130,9 +130,13 @@ public class MainActivity extends Activity {
   }
   return declaration;
  }
+ private long chatRefresh, commitRefresh;
+ private void refreshDashboard(){if(destroyed)return;web.reload();chatStatistics(false);privateStatistics(privateStatsView);}
  private boolean chatRunning;
- private void chatStatistics(){
+ private void chatStatistics(){chatStatistics(true);}
+ private void chatStatistics(boolean showDetails){
   if(chatRunning)return;
+  final long refresh=++chatRefresh;
   final long session=sessions.currentSession(),epoch=accessEpoch;
   final String token=sessions.tokenFor(session);
   if(token==null){chatStatsView.setText("Attività chat · accesso FloppyChat non configurato");return;}
@@ -155,13 +159,14 @@ public class MainActivity extends Activity {
    }
    final String summary="Chat · "+recent+" recenti · "+late+" in ritardo · "+unknown+" non verificabili · "+blocked+" blocchi dichiarati · "+unclassified+" non classificati";
    final String body=detail.toString();
-   runOnUiThread(()->{chatRunning=false;if(destroyed||epoch!=accessEpoch||!sessions.isCurrent(session))return;chatStatsView.setText(summary);privateDialog=new android.app.AlertDialog.Builder(this).setTitle("Attività delle 15 chat").setMessage(body+"\nIl ritardo del report non dimostra un blocco della chat. La classificazione riguarda soltanto dichiarazioni esplicite nei JSON dell’ultimo aggiornamento.").setPositiveButton("Chiudi",null).show();});
+   runOnUiThread(()->{if(refresh!=chatRefresh)return;chatRunning=false;if(destroyed||epoch!=accessEpoch||!sessions.isCurrent(session))return;chatStatsView.setText(summary);if(showDetails)privateDialog=new android.app.AlertDialog.Builder(this).setTitle("Attività delle 15 chat").setMessage(body+"\nIl ritardo del report non dimostra un blocco della chat. La classificazione riguarda soltanto dichiarazioni esplicite nei JSON dell’ultimo aggiornamento.").setPositiveButton("Chiudi",null).show();});
   }).start();
  }
  private boolean statisticsRunning;
  private volatile long accessEpoch;
  private void privateStatistics(TextView target){
   if(statisticsRunning)return;
+  final long refresh=++commitRefresh;
   final String token=readCredential("repo");
   if(token==null){target.setText("Commit FloppyC · credenziale non configurata");return;}
   final long epoch=accessEpoch;statisticsRunning=true;target.setText("Commit FloppyC · aggiornamento…");
@@ -198,7 +203,7 @@ public class MainActivity extends Activity {
     result=verified==0?"Commit FloppyC · non verificabili":"Commit FloppyC · 24h: "+(partial?"≥":"")+ids.size()+" · "+verified+"/"+branches.size()+" rami"+(partial?" (parziale)":"");
 
    }catch(Exception e){result="Commit FloppyC · lettura non riuscita";}
-   final String label=result;runOnUiThread(()->{statisticsRunning=false;if(!destroyed&&epoch==accessEpoch)target.setText(label);});
+   final String label=result;runOnUiThread(()->{if(refresh!=commitRefresh)return;statisticsRunning=false;if(!destroyed&&epoch==accessEpoch)target.setText(label);});
   }).start();
  }
 
@@ -216,6 +221,6 @@ public class MainActivity extends Activity {
  private void chooseReport(){String[] groups={"LINE-0","LINE-1","LINE-2","LINE-3","LINE-4","LINE-5","LINE-6","LINE-7","PLAN-001-A","PLAN-001-B","PLAN-001-C","PLAN-001-D","PLAN-002-A","PLAN-002-B","PLAN-002-C"};new android.app.AlertDialog.Builder(this).setTitle("Report privati").setItems(groups,(d,i)->readReport(groups[i])).setNegativeButton("Chiudi",null).setNeutralButton("Disconnetti",(d,w)->cancelAuth()).show();}
  private void readReport(String group){if(reportThread!=null&&reportThread.isAlive())return;final long reportSession=sessions.currentSession();final String token=sessions.tokenFor(reportSession);if(token==null)return;reportThread=new Thread(()->{String result;try{result=PrivateReports.latest(group,token);}catch(PrivateReports.AccessException e){result=e.status==401||e.status==403||e.status==404?"Accesso non verificabile (HTTP "+e.status+"). Non significa report assente.":"GitHub HTTP "+e.status;}catch(Exception e){result="Lettura non completata";}final String body=result;runOnUiThread(()->{if(destroyed||!sessions.isCurrent(reportSession)||sessions.tokenFor(reportSession)!=token)return;TextView text=new TextView(this);text.setText(body);text.setTextIsSelectable(true);text.setPadding(24,16,24,16);ScrollView scroll=new ScrollView(this);scroll.addView(text);privateDialog=new android.app.AlertDialog.Builder(this).setTitle(group).setView(scroll).setPositiveButton("Chiudi",null).show();});});reportThread.start();}
  private void cancelAuth(){invalidateMemory();vault().edit().remove("chat.iv").remove("chat.data").remove("iv").remove("data").commit();}
- private void invalidateMemory(){synchronized(blockCache){sessions.logout();blockCache.clear();}accessEpoch++;synchronized(commitCache){commitCache.clear();}if(chatStatsView!=null)chatStatsView.setText("Attività chat · tocca per verificare");if(privateStatsView!=null)privateStatsView.setText("Statistiche private · tocca per aggiornare");uiAttempt=-1;dismissAuthDialog();if(privateDialog!=null){privateDialog.dismiss();privateDialog=null;}updateConnection();if(reportThread!=null)reportThread.interrupt();if(authThread!=null)authThread.interrupt();}
+ private void invalidateMemory(){chatRefresh++;commitRefresh++;chatRunning=false;statisticsRunning=false;synchronized(blockCache){sessions.logout();blockCache.clear();}accessEpoch++;synchronized(commitCache){commitCache.clear();}if(chatStatsView!=null)chatStatsView.setText("Attività chat · tocca per verificare");if(privateStatsView!=null)privateStatsView.setText("Statistiche private · tocca per aggiornare");uiAttempt=-1;dismissAuthDialog();if(privateDialog!=null){privateDialog.dismiss();privateDialog=null;}updateConnection();if(reportThread!=null)reportThread.interrupt();if(authThread!=null)authThread.interrupt();}
  @Override protected void onDestroy(){destroyed=true;invalidateMemory();if(web!=null){web.destroy();web=null;}super.onDestroy();}
 }
