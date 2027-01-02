@@ -23,15 +23,15 @@ esac
 exit 90
 STUB
 chmod +x "$T/bin/gh"; export PATH="$T/bin:$PATH"
-"$ROOT/init-persistent-signing.sh" >/dev/null
+bash "$ROOT/init-persistent-signing.sh" >/dev/null
 test -f "$FLOPPYMONITOR_KEY_DIR/monitor.keystore"; test -f "$GH_STATE/pin"; test -f "$GH_STATE/secret"
 test "$(stat -c %a "$FLOPPYMONITOR_KEY_DIR")" = 700
 test "$(stat -c %a "$FLOPPYMONITOR_KEY_DIR/monitor.keystore")" = 600
 sha1=$(sha256sum "$FLOPPYMONITOR_KEY_DIR/monitor.keystore" | cut -d' ' -f1)
-"$ROOT/init-persistent-signing.sh" >/dev/null
+bash "$ROOT/init-persistent-signing.sh" >/dev/null
 sha2=$(sha256sum "$FLOPPYMONITOR_KEY_DIR/monitor.keystore" | cut -d' ' -f1); test "$sha1" = "$sha2"
-rm "$GH_STATE/secret"; "$ROOT/init-persistent-signing.sh" >/dev/null; test -f "$GH_STATE/secret"
-printf '%064d' 1 > "$GH_STATE/pin"; if "$ROOT/init-persistent-signing.sh" >/dev/null 2>&1; then exit 1; fi
+rm "$GH_STATE/secret"; bash "$ROOT/init-persistent-signing.sh" >/dev/null; test -f "$GH_STATE/secret"
+printf '%064d' 1 > "$GH_STATE/pin"; if bash "$ROOT/init-persistent-signing.sh" >/dev/null 2>&1; then exit 1; fi
 rm -rf "$FLOPPYMONITOR_KEY_DIR"; rm -f "$GH_STATE/pin"; touch "$GH_STATE/secret"
-if "$ROOT/init-persistent-signing.sh" >/dev/null 2>&1; then exit 1; fi
+if bash "$ROOT/init-persistent-signing.sh" >/dev/null 2>&1; then exit 1; fi
 echo 'PASS: fresh init, idempotency, same-key partial resume, mismatch refusal, orphan-secret refusal, file permissions.'
