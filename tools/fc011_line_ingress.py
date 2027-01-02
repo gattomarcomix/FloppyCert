@@ -3,7 +3,7 @@ import re
 
 def admit(manifest, actor, registry, selectors):
     """Actor must be supplied by authenticated transport, never by the manifest."""
-    if not isinstance(manifest, dict) or not re.fullmatch(r"(?:LINE-[0-7]|PLAN-00[12]\.[A-D])", actor):
+    if not isinstance(manifest, dict) or not isinstance(actor, str) or not re.fullmatch(r"(?:LINE-[0-7]|PLAN-001\.[A-D]|PLAN-002\.[A-C])", actor):
         raise ValueError("FC011_INGRESS_ACTOR")
     rid = manifest.get("id")
     if (not isinstance(rid, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,99}", rid)
@@ -19,9 +19,8 @@ def admit(manifest, actor, registry, selectors):
             or manifest.get("test") == "patch_exec_alignment_fixture"
             or "patch_exec" in manifest):
         raise ValueError("FC011_INGRESS_CONTRACT")
-    if not any(a["actor"] == actor and a["repository"] == manifest["repository"]
-               and manifest.get("branch") in a["authorized_branches"]
-               for a in registry["associations"]):
+    from fc011_production_scope import validate_scope
+    if not validate_scope(actor, manifest["repository"], manifest.get("branch"), registry):
         raise ValueError("FC011_INGRESS_BRANCH")
     allowed = ("id", "request_id", "requester", "repository", "branch", "sha",
                "service", "test", "state", "execution", "source_policy")
@@ -31,7 +30,7 @@ def enqueue(manifest, actor, registry, selectors, read_queue, cas_write):
     """Insert once; CAS conflicts propagate so caller can retry from fresh state."""
     row = admit(manifest, actor, registry, selectors)
     queue, version = read_queue()
-    matches = [r for r in queue["requests"] if r["id"] == row["id"]]
+    matches = [r for r in queue["requests"] if isinstance(r, dict) and r.get("id") == row["id"]]
     if matches:
         if len(matches) != 1 or any(matches[0].get(k) != v for k, v in row.items()
                                     if k != "state"):
