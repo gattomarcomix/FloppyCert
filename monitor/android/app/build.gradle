@@ -3,7 +3,7 @@ def githubClientId = System.getenv('FLOPPYMONITOR_GITHUB_CLIENT_ID') ?: ''
 if (githubClientId && !(githubClientId ==~ /[A-Za-z0-9_]{8,100}/)) throw new GradleException('Invalid public GitHub App client ID')
 android { buildFeatures { buildConfig true }
  namespace 'org.floppycert.monitor'; compileSdk 35
- defaultConfig { applicationId 'org.floppycert.monitor'; minSdk 26; targetSdk 34; versionCode 1; versionName '0.2'; buildConfigField 'String', 'GITHUB_CLIENT_ID', '"'+githubClientId+'"' }
+ defaultConfig { applicationId 'org.floppycert.monitor'; minSdk 26; targetSdk 34; versionCode 1; versionName '0.2'; buildConfigField 'boolean', 'PROVISIONAL_SIGNING', (System.getenv('FLOPPYMONITOR_PROVISIONAL_SIGNING') == 'true').toString(); buildConfigField 'String', 'GITHUB_CLIENT_ID', '"'+githubClientId+'"' }
 }
 
 dependencies { testImplementation 'junit:junit:4.13.2' }
