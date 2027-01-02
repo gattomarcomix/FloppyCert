@@ -23,6 +23,8 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Test owner signing bootstrap with stub gh
+        run: bash monitor/android/tools/test-init-persistent-signing.sh
       - name: Qualify Android code without signing
         env:
           FLOPPYMONITOR_GITHUB_CLIENT_ID: ${{ vars.FLOPPYMONITOR_GITHUB_CLIENT_ID }}
