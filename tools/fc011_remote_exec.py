@@ -194,6 +194,9 @@ def preflight_private(queue, version, pointers, registry, selectors, head, save)
     from fc011_line_ingress import admit
     from fc011_production_scope import validate_scope
     rows = queue["requests"]
+    # Malformed entries must not starve independent valid requests.
+    rows = [row for row in rows if isinstance(row, dict)
+            and isinstance(row.get("id"), str)]
     ids = Counter(row["id"] for row in rows)
     heads = {}
     changed = False
@@ -212,6 +215,8 @@ def preflight_private(queue, version, pointers, registry, selectors, head, save)
         branch = admitted["branch"]
         binding = dict(branch=branch, sha=admitted["sha"], requester=actor)
         prior = row.get("source_observation", {})
+        if not isinstance(prior, dict):
+            prior = {}
         if prior.get("binding") == binding and prior.get("status") in ("MATCH", "STALE"):
             continue
         if branch not in heads:
