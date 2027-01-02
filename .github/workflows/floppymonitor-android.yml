@@ -23,14 +23,44 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Restore persistent signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.FLOPPYMONITOR_DEBUG_KEYSTORE_B64 }}
+          EXPECTED_CERT: ${{ vars.FLOPPYMONITOR_SIGNER_SHA256 }}
+        run: |
+          set -eu
+          if [ -z "$KEYSTORE_B64" ] || ! [[ "$EXPECTED_CERT" =~ ^[a-f0-9]{64}$ ]]; then
+            echo "::error::Persistent signing key or pinned certificate missing; refusing ephemeral APK"
+            exit 1
+          fi
+          umask 077
+          mkdir -p "$HOME/.android"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$HOME/.android/debug.keystore"
+          keytool -exportcert -alias androiddebugkey -keystore "$HOME/.android/debug.keystore" -storepass android > "$RUNNER_TEMP/floppymonitor-cert.der"
+          actual=$(sha256sum "$RUNNER_TEMP/floppymonitor-cert.der" | cut -d' ' -f1)
+          test "$actual" = "$EXPECTED_CERT" || { echo "::error::Signing certificate mismatch"; exit 1; }
       - name: Build APK
         env:
           FLOPPYMONITOR_GITHUB_CLIENT_ID: ${{ vars.FLOPPYMONITOR_GITHUB_CLIENT_ID }}
         working-directory: monitor/android
         run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
       - name: Verify APK signature
+        env:
+          EXPECTED_CERT: ${{ vars.FLOPPYMONITOR_SIGNER_SHA256 }}
         run: |
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs monitor/android/app/build/outputs/apk/debug/app-debug.apk
+          set -eu
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs monitor/android/app/build/outputs/apk/debug/app-debug.apk > "$RUNNER_TEMP/floppymonitor-signature.txt"
+          cat "$RUNNER_TEMP/floppymonitor-signature.txt"
+          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/floppymonitor-signature.txt")
+          test "$actual" = "$EXPECTED_CERT"
+          if [ "$actual" = "d00150ce293e74cc09e7e5009ea60cf8cef078ce87e4b617c1678169741ca2c3" ]; then
+            echo "Build 25 signer continuity: MATCH"
+          else
+            echo "Build 25 signer continuity: DIFFERENT; one-time reinstall required"
+          fi
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$HOME/.android/debug.keystore" "$RUNNER_TEMP/floppymonitor-cert.der"
       - uses: actions/upload-artifact@v4
         with:
           name: FloppyMonitor-Android-debug
