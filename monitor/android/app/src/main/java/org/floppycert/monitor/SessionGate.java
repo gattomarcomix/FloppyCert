@@ -3,7 +3,7 @@ package org.floppycert.monitor;
 final class SessionGate {
  private long generation=0;
  private String token;
- synchronized long beginAuthentication(){return ++generation;}
+ synchronized long beginAuthentication(){token=null;return ++generation;}
  synchronized boolean completeAuthentication(long attempt,String value){
   if(attempt!=generation||value==null||value.isEmpty())return false;
   token=value;return true;
