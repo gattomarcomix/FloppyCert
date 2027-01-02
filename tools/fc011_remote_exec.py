@@ -130,7 +130,7 @@ def write(path, data, version):
         # Receipt and queue commits advance HEAD. Only allow identical worker code.
         if head["name"] != "main":
             raise RuntimeError("BG001")
-        for file in ("tools/fc011_remote_exec.py", ".github/workflows/fc011-devtest.yml", SELECTOR_CONFIG,
+        for file in ("tools/fc011_line_ingress.py", "registry/authorized_branches.json", "tools/fc011_remote_exec.py", ".github/workflows/fc011-devtest.yml", SELECTOR_CONFIG,
                      "tools/fc_cert_admission.py", "tools/fc011_profiles.py", PROFILE_CONFIG,
                      "tools/fc011_devtest_admission.sh", "tools/fc011_devtest_contract.py", "tools/fc011_devtest_queue.py", "tools/fc011_devtest_standard.sh",
                      "tools/fc011_devtest_a.sh", "tools/fc011_devtest_winapi.sh",
@@ -161,6 +161,16 @@ def enqueue_authenticated_devtest(manifest, actor):
         raise ValueError("FC011_INGRESS_TRANSPORT")
     registry = json.loads((Path(__file__).resolve().parents[1] /
                            "registry/authorized_branches.json").read_text(encoding="utf-8"))
+    return enqueue(manifest, actor, registry, DEV_TEST_SELECTORS,
+                   lambda: remote(REGISTRY),
+                   lambda data, version: write(REGISTRY, data, version))
+
+
+def enqueue_authenticated_line(manifest, actor):
+    """Called only by an ingress transport that has authenticated the actor."""
+    from fc011_line_ingress import enqueue
+    registry_path = "registry/authorized_branches.json"
+    registry = json.loads((Path(__file__).resolve().parents[1] / registry_path).read_bytes())
     return enqueue(manifest, actor, registry, DEV_TEST_SELECTORS,
                    lambda: remote(REGISTRY),
                    lambda data, version: write(REGISTRY, data, version))
