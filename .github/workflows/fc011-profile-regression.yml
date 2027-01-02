@@ -8,6 +8,7 @@ on:
       - 'tools/fc005_workflow_policy.py'
       - 'tools/test_fc005_workflow_policy.py'
       - 'config/fc005_node_profiles.json'
+      - 'tools/fc011_line_ingress.py'
       - 'tools/fc011_routine.py'
       - 'tools/fc_alignment_*.py'
       - 'tools/test_fc_alignment_*.py'
