@@ -8,7 +8,8 @@ final class RefreshPair {
  void abort(){pending=false;chat=null;commits=null;}
  String[] accept(long value,boolean isChat,String label){
   if(!pending||epoch!=value)return null;
-  if(isChat)chat=label;else commits=label;
+  if(label==null)return null;
+  if(isChat){if(chat!=null)return null;chat=label;}else{if(commits!=null)return null;commits=label;}
   if(chat==null||commits==null)return null;
   String[] result={chat,commits};abort();return result;
  }
