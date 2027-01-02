@@ -6,6 +6,7 @@ on:
     paths:
       - 'registry/fc011-line-requests/*.json'
       - 'tools/fc011_private_pointer.py'
+      - 'tools/*fc011_submit.py'
       - 'registry/fc011-owner-build.json'
       - 'registry/fc011-owner-requests/*.json'
       - 'tools/fc011_owner_build.py'
@@ -28,6 +29,7 @@ jobs:
       - run: FC011_CONTAINER_TEST=1 python3 -m unittest discover -s tools -p test_fc011_private_build.py -v
       - run: python3 -m unittest discover -s tools -p test_fc011_owner_build.py -v
       - run: python3 -m unittest discover -s tools -p test_fc011_owner_receipt.py -v
+      - run: python3 -O -m unittest discover -s tools -p test_fc011_submit.py -v
   owner-build:
     if: github.event_name == 'push' && github.actor == 'gattomarcomix' && github.repository == 'gattomarcomix/FloppyCert' && github.run_attempt == 1 && startsWith(github.event.head_commit.message, 'FC011 owner DEV_TEST ')
     needs: synthetic
