@@ -50,6 +50,14 @@ jobs:
           FLOPPYMONITOR_GITHUB_CLIENT_ID: ${{ vars.FLOPPYMONITOR_GITHUB_CLIENT_ID }}
         working-directory: monitor/android
         run: gradle --no-daemon :app:assembleDebug
+      - name: Verify APK package metadata
+        run: |
+          set -eu
+          apk=monitor/android/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/floppymonitor-badging.txt"
+          grep -q "^package: name='org.floppycert.monitor'" "$RUNNER_TEMP/floppymonitor-badging.txt"
+          grep -q "^sdkVersion:'26'" "$RUNNER_TEMP/floppymonitor-badging.txt"
+          grep -q "^launchable-activity: name='org.floppycert.monitor.MainActivity'" "$RUNNER_TEMP/floppymonitor-badging.txt"
       - name: Verify APK signature
         env:
           EXPECTED_CERT: ${{ vars.FLOPPYMONITOR_SIGNER_SHA256 }}
