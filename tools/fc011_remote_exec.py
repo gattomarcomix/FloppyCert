@@ -151,24 +151,37 @@ def write(path, data, version):
 
 
 def enqueue_authenticated_devtest(manifest, actor):
-    """Trusted ingress adapter; actor must come from authenticated caller."""
-    from fc011_line_ingress import enqueue
-    if (os.environ.get("GITHUB_REF") != "refs/heads/main"
-            or os.environ.get("GITHUB_REPOSITORY") not in
-            {"gattomarcomix/FloppyCert" + s for s in ("", "-A", "-B", "-C")}
-            or root != "/repos/" + os.environ["GITHUB_REPOSITORY"]
-            or not token or token != os.environ.get("GITHUB_TOKEN")):
-        raise ValueError("FC011_INGRESS_TRANSPORT")
-    registry = json.loads((Path(__file__).resolve().parents[1] /
-                           "registry/authorized_branches.json").read_text(encoding="utf-8"))
-    return enqueue(manifest, actor, registry, DEV_TEST_SELECTORS,
-                   lambda: remote(REGISTRY),
-                   lambda data, version: write(REGISTRY, data, version))
+    """Use only the private queue for authenticated LINE/PLAN submissions."""
+    return enqueue_authenticated_line(manifest, actor)
 
 
 def enqueue_authenticated_line(manifest, actor):
-    """Private LINE/PLAN manifests must never enter the public legacy queue."""
-    raise ValueError("FC011_INGRESS_PRIVATE_BACKEND_REQUIRED")
+    from fc011_line_ingress import enqueue
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    credential = os.environ.get("FLOPPYCHAT_TOKEN", "")
+    if (repo not in {"gattomarcomix/FloppyCert"+s for s in ("", "-A", "-B", "-C")}
+            or os.environ.get("GITHUB_REF") != "refs/heads/main" or not credential):
+        raise ValueError("FC011_INGRESS_TRANSPORT")
+    private = "/repos/gattomarcomix/FloppyChat"
+    meta = checked(api("GET", private, credential))
+    if meta.get("private") is not True or meta.get("full_name") != "gattomarcomix/FloppyChat":
+        raise ValueError("FC011_INGRESS_PRIVATE_BACKEND_REQUIRED")
+    path = private + "/contents/registry/fc011-private-queues/" + repo.split("/")[1] + ".json"
+    def read_queue():
+        item = api("GET", path + "?ref=main", credential)
+        if item.get("_status") == 404:
+            return {"requests": []}, None
+        checked(item)
+        return json.loads(base64.b64decode(item["content"])), item["sha"]
+    def cas_write(data, version):
+        body = dict(branch="main", message="FC011 private queue update",
+                    content=base64.b64encode(json.dumps(data).encode()).decode())
+        if version is not None:
+            body["sha"] = version
+        checked(api("PUT", path, credential, body))
+    registry = json.loads((Path(__file__).resolve().parents[1] /
+                           "registry/authorized_branches.json").read_text(encoding="utf-8"))
+    return enqueue(manifest, actor, registry, DEV_TEST_SELECTORS, read_queue, cas_write)
 
 
 def publish(receipt):
