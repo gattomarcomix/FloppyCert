@@ -155,8 +155,7 @@ def enqueue_authenticated_devtest(manifest, actor):
     return enqueue_authenticated_line(manifest, actor)
 
 
-def enqueue_authenticated_line(manifest, actor):
-    from fc011_line_ingress import enqueue
+def private_queue_transport():
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     credential = os.environ.get("FLOPPYCHAT_TOKEN", "")
     if (repo not in {"gattomarcomix/FloppyCert"+s for s in ("", "-A", "-B", "-C")}
@@ -179,9 +178,71 @@ def enqueue_authenticated_line(manifest, actor):
         if version is not None:
             body["sha"] = version
         checked(api("PUT", path, credential, body))
+    return read_queue, cas_write
+
+
+def enqueue_authenticated_line(manifest, actor):
+    from fc011_line_ingress import enqueue
+    read_queue, cas_write = private_queue_transport()
     registry = json.loads((Path(__file__).resolve().parents[1] /
                            "registry/authorized_branches.json").read_text(encoding="utf-8"))
     return enqueue(manifest, actor, registry, DEV_TEST_SELECTORS, read_queue, cas_write)
+
+
+def preflight_private(queue, version, pointers, registry, selectors, head, save):
+    """Cache source observations only. Never confer dispatch or publication authority."""
+    from fc011_line_ingress import admit
+    from fc011_production_scope import validate_scope
+    rows = queue["requests"]
+    ids = Counter(row["id"] for row in rows)
+    heads = {}
+    changed = False
+    for row in rows:
+        rid = row["id"]
+        if (rid not in pointers or ids[rid] != 1 or row.get("state") != "PENDING"
+                or row.get("dispatched_at") or row.get("run_id") or "patch_exec" in row):
+            continue
+        actor = row.get("requester")
+        if not validate_scope(actor, row.get("repository"), row.get("branch"), registry):
+            continue
+        try:
+            admitted = admit(row, actor, registry, selectors)
+        except (ValueError, TypeError):
+            continue
+        branch = admitted["branch"]
+        binding = dict(branch=branch, sha=admitted["sha"], requester=actor)
+        prior = row.get("source_observation", {})
+        if prior.get("binding") == binding and prior.get("status") in ("MATCH", "STALE"):
+            continue
+        if branch not in heads:
+            heads[branch] = head(branch)
+        observed = heads[branch]
+        if not re.fullmatch("[0-9a-f]{40}", observed):
+            raise ValueError("FC011_INVALID_SOURCE")
+        row["source_observation"] = dict(binding=binding, observed=observed,
+                                         status="MATCH" if observed == binding["sha"] else "STALE")
+        changed = True
+    if changed:
+        save(queue, version)
+
+
+def poll_private():
+    base = Path(__file__).resolve().parents[1] / "registry"
+    pointers = {p.stem for p in (base / "fc011-line-requests").glob("*.json")}
+    if not pointers:
+        return
+    read, save = private_queue_transport()
+    queue, version = read()
+    if version is None:
+        return
+    def head(branch):
+        path = "/repos/" + SOURCE + "/branches/" + urllib.parse.quote(branch, safe="")
+        result = checked(api("GET", path, os.environ["FLOPPYC_REPO_TOKEN"]))
+        if result["name"] != branch:
+            raise ValueError("FC011_INVALID_BRANCH")
+        return result["commit"]["sha"]
+    preflight_private(queue, version, pointers, json.loads((base / "authorized_branches.json").read_bytes()),
+                      DEV_TEST_SELECTORS, head, save)
 
 
 def publish(receipt):
@@ -1102,9 +1163,15 @@ def process():
 if __name__ == "__main__":
     import urllib.parse
     repo = os.environ["GITHUB_REPOSITORY"]
-    if (sys.argv[1:] != ["process"] or os.environ["GITHUB_REF"] != "refs/heads/main"
+    if (sys.argv[1:] not in (["process"], ["private-preflight"]) or os.environ["GITHUB_REF"] != "refs/heads/main"
             or repo not in {"gattomarcomix/FloppyCert" + suffix for suffix in ("", "-A", "-B", "-C")}):
         sys.exit("BG001")
-    root = "/repos/" + repo
-    token = os.environ["GITHUB_TOKEN"]
-    process()
+    if sys.argv[1] == "private-preflight":
+        try:
+            poll_private()
+        except Exception:
+            sys.exit("FC011 private preflight failed")
+    else:
+        root = "/repos/" + repo
+        token = os.environ["GITHUB_TOKEN"]
+        process()

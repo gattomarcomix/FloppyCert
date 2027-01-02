@@ -61,6 +61,12 @@ jobs:
           FC008_OWNER_APPROVED: ${{ github.event_name == 'issue_comment' && github.event.issue.number == 1 && !github.event.issue.pull_request && github.event.action == 'created' && github.event.comment.body == '/fc008 poll' && github.event.comment.user.id == 94183109 && github.actor == github.repository_owner }}
           FLOPPYC_REPO_TOKEN: ${{ secrets.FLOPPYC_REPO_TOKEN }}
         run: python3 tools/fc011_remote_exec.py process
+      - name: FC011 private source preflight
+        if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && hashFiles('registry/fc011-line-requests/*.json') != ''
+        env:
+          FLOPPYCHAT_TOKEN: ${{ secrets.FLOPPYCHAT_TOKEN }}
+          FLOPPYC_REPO_TOKEN: ${{ secrets.FLOPPYC_REPO_TOKEN }}
+        run: python3 tools/fc011_remote_exec.py private-preflight
       - name: Validate FC009 candidate components
         if: github.event_name == 'schedule'
         continue-on-error: true
