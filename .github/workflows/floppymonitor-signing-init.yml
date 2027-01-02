@@ -1,0 +1,47 @@
+name: FloppyMonitor signing initialization
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type INITIALIZE to create the first persistent signing key'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: floppymonitor-signing-init
+  cancel-in-progress: false
+jobs:
+  initialize:
+    if: inputs.confirm == 'INITIALIZE'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Initialize once
+        env:
+          GH_TOKEN: ${{ secrets.FLOPPYCERT_DISPATCH_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$GH_TOKEN"
+          secrets=$(gh api --paginate "repos/$GH_REPO/actions/secrets" --jq '.secrets[].name')
+          variables=$(gh api --paginate "repos/$GH_REPO/actions/variables" --jq '.variables[].name')
+          if grep -Fxq FLOPPYMONITOR_DEBUG_KEYSTORE_B64 <<< "$secrets" || grep -Fxq FLOPPYMONITOR_SIGNER_SHA256 <<< "$variables"; then
+            echo "::error::Existing signing configuration detected; refusing replacement"
+            exit 1
+          fi
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          keytool -genkeypair -keystore "$tmp/monitor.keystore" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=FloppyMonitor,O=FloppyC"
+          keytool -exportcert -keystore "$tmp/monitor.keystore" -storepass android -alias androiddebugkey > "$tmp/cert.der"
+          cert=$(sha256sum "$tmp/cert.der" | cut -d' ' -f1)
+          [[ "$cert" =~ ^[a-f0-9]{64}$ ]]
+          # Reserve the public pin first. A partial failure must stop future initialization.
+          gh api --method POST "repos/$GH_REPO/actions/variables" -f name=FLOPPYMONITOR_SIGNER_SHA256 -f value="$cert" >/dev/null
+          base64 -w0 "$tmp/monitor.keystore" | gh secret set FLOPPYMONITOR_DEBUG_KEYSTORE_B64 --repo "$GH_REPO"
+          echo "Persistent signing configuration initialized. Certificate SHA-256: $cert"
