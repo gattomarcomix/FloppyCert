@@ -13,8 +13,9 @@ class TriggerPolicyTests(unittest.TestCase):
             name = "fixture.yml"
             (root / name).write_text(source, encoding="utf-8")
             profile = policy.load_profile("gattomarcomix/FloppyCert")
-            for key in ("scheduled", "fc008_only", "push_allowed", "schedule_dispatch", "surveillance", "push_only"):
+            for key in ("scheduled", "fc008_only", "push_allowed", "schedule_dispatch", "surveillance", "push_only", "receipt_only"):
                 profile[key] = []
+            profile["workflow_contracts"] = {}
             profile["manual_only"] = [name]
             # R3 is mandatory in production profiles; use a separate fixture.
             profile["r3"] = "r3.yml"
@@ -50,6 +51,24 @@ class TriggerPolicyTests(unittest.TestCase):
 
     def test_nested_key_is_not_event(self):
         self.assertEqual(self.check_fixture("on:\n  workflow_dispatch:\n    inputs:\n      release:\n        required: true\njobs: {}\n"), 1)
+
+
+class MonitorContractTests(unittest.TestCase):
+    def test_exact_contracts(self):
+        contracts = policy.load_profile("gattomarcomix/FloppyCert")["workflow_contracts"]
+        self.assertEqual(len(contracts), 3)
+        for name, block in contracts.items():
+            policy.check_exact_trigger(block + "jobs: {}\n", block, name)
+            for changed in (block + "  release:\n", block + block,
+                            block + "\n  release:\n",
+                            block + "# separator\n  release:\n",
+                            block.replace("workflow_dispatch:", "repository_dispatch:")):
+                with self.assertRaisesRegex(ValueError, "FC005_MONITOR_TRIGGER_DRIFT"):
+                    policy.check_exact_trigger(changed + "jobs: {}\n", block, name)
+
+    def test_other_nodes_unchanged(self):
+        for suffix in ("-A", "-B", "-C"):
+            self.assertFalse(policy.load_profile("gattomarcomix/FloppyCert" + suffix).get("workflow_contracts"))
 
 
 class SchedulerDispatchTests(unittest.TestCase):
