@@ -31,7 +31,13 @@ def check_scheduler_dispatch(source, repository):
 
 
 def check_exact_trigger(source, expected, name):
-    blocks = re.findall(r"(?m)^on:\n(?:[ \t]+[^\n]*\n)+", source)
+    blocks = re.findall(r"(?m)^on:\n(?:[ \t]+[^\n]*\n|[ \t]*\n|#[^\n]*\n)*", source + "\n")
+    # Ignore only trailing blank/comment lines, never an intervening event.
+    if len(blocks) == 1:
+        lines = blocks[0].splitlines(keepends=True)
+        while lines and (not lines[-1].strip() or lines[-1].lstrip().startswith("#")):
+            lines.pop()
+        blocks = ["".join(lines)]
     if len(blocks) != 1 or blocks[0] != expected:
         raise ValueError("FC005_MONITOR_TRIGGER_DRIFT:" + name)
 
