@@ -46,12 +46,12 @@ def owner_push_actor(pointer, event, env, changed_paths):
     try:
         sender, repo = event["sender"], event["repository"]
         rid = pointer["request_id"]
-        digest = pointer["private_manifest_sha256"]
-        if (set(pointer) != {"request_id", "private_manifest_sha256", "schema_version"}
+        digest = pointer["private_ref"]
+        if (set(pointer) != {"request_id", "private_ref", "schema_version"}
                 or pointer["schema_version"] != 1
                 or not isinstance(rid, str)
                 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,99}", rid)
-                or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                or not isinstance(digest, str) or not re.fullmatch(r"[A-Za-z0-9_-]{22,64}", digest)
                 or sender["login"] != env["GITHUB_ACTOR"] or sender["login"] != "gattomarcomix"
                 or sender["id"] != repo["owner"]["id"]
                 or repo["full_name"] != env["GITHUB_REPOSITORY"]
@@ -70,7 +70,7 @@ def owner_push_actor(pointer, event, env, changed_paths):
 def build_synthetic_receipt(row, run):
     """Build a terminal DEV_TEST receipt only from exact request/run evidence."""
     if (not isinstance(row, dict) or row.get("service") != "DEV_TEST"
-            or row.get("state") not in ("PASS", "FAIL", "CANCELLED", "INFRA_FAIL")
+            or row.get("state") not in ("PASS", "FAIL", "CANCELLED")
             or not re.fullmatch(r"[0-9a-f]{40}", row.get("sha", ""))
             or not isinstance(row.get("id"), str)
             or not isinstance(run, dict) or run.get("head_sha") != row["sha"]
