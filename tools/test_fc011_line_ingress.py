@@ -7,7 +7,7 @@ class IngressTests(unittest.TestCase):
         row = dict(id="r1", requester=actor, repository="gattomarcomix/FloppyC",
                    branch="line/2-bytecode", sha="a"*40, service="DEV_TEST",
                    test="smoke", state="PENDING")
-        registry = dict(associations=[dict(actor=actor, repository=row["repository"],
+        registry = dict(schema_version=1, reserved=[], associations=[dict(actor=actor, repository=row["repository"],
                                          authorized_branches=[row["branch"]])])
         self.assertEqual(admit(row, actor, registry, {"smoke"}), row)
         self.assertEqual(admit(dict(row, run_id=123), actor, registry, {"smoke"}), row)
@@ -19,6 +19,10 @@ class IngressTests(unittest.TestCase):
                 admit(dict(row, **changes), actor, registry, {"smoke"})
         with self.assertRaises(ValueError):
             admit(row, "LINE-1", registry, {"smoke"})
+        for invalid in (dict(registry, reserved=[row["branch"]]),
+                        dict(registry, associations=registry["associations"] * 2)):
+            with self.assertRaises(ValueError):
+                admit(row, actor, invalid, {"smoke"})
 
     def test_cas_idempotence(self):
         from fc011_line_ingress import enqueue
@@ -26,7 +30,7 @@ class IngressTests(unittest.TestCase):
         row = dict(id="r1", requester=actor, repository="gattomarcomix/FloppyC",
                    branch="line/2-bytecode", sha="a"*40, service="DEV_TEST",
                    test="smoke", state="PENDING")
-        registry = dict(associations=[dict(actor=actor, repository=row["repository"],
+        registry = dict(schema_version=1, reserved=[], associations=[dict(actor=actor, repository=row["repository"],
                                          authorized_branches=[row["branch"]])])
         snapshot = [dict(requests=[]), "v1"]
         writes = []
@@ -85,7 +89,7 @@ class IngressTests(unittest.TestCase):
         row = dict(id="synthetic-plan001a-01", requester=actor,
                    repository="gattomarcomix/FloppyC", branch="plan/001-a-linear",
                    sha="c"*40, service="DEV_TEST", test="smoke", state="PENDING")
-        registry = dict(associations=[dict(actor=actor, repository=row["repository"],
+        registry = dict(schema_version=1, reserved=[], associations=[dict(actor=actor, repository=row["repository"],
                                          authorized_branches=[row["branch"]])])
         snapshot = [dict(requests=[]), "cas-0"]
         def cas_write(updated, version):
