@@ -150,6 +150,22 @@ def write(path, data, version):
     return result["content"]["sha"]
 
 
+def enqueue_authenticated_devtest(manifest, actor):
+    """Trusted ingress adapter; actor must come from authenticated caller."""
+    from fc011_line_ingress import enqueue
+    if (os.environ.get("GITHUB_REF") != "refs/heads/main"
+            or os.environ.get("GITHUB_REPOSITORY") not in
+            {"gattomarcomix/FloppyCert" + s for s in ("", "-A", "-B", "-C")}
+            or root != "/repos/" + os.environ["GITHUB_REPOSITORY"]
+            or not token or token != os.environ.get("GITHUB_TOKEN")):
+        raise ValueError("FC011_INGRESS_TRANSPORT")
+    registry = json.loads((Path(__file__).resolve().parents[1] /
+                           "registry/authorized_branches.json").read_text(encoding="utf-8"))
+    return enqueue(manifest, actor, registry, DEV_TEST_SELECTORS,
+                   lambda: remote(REGISTRY),
+                   lambda data, version: write(REGISTRY, data, version))
+
+
 def publish(receipt):
     path = RECEIPTS + "/" + receipt["request_id"] + ".json"
     old, version = remote(path)
