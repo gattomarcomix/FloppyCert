@@ -1,18 +1,25 @@
-name: Public runner diagnostic
+name: FC005 candidate qualification (temporary)
 on:
   workflow_dispatch:
-permissions: {}
+  push:
+    branches: [candidate/floppymonitor-fc005-three]
+    paths:
+      - '.github/workflows/floppycert-public-diagnostic.yml'
+permissions:
+  contents: read
 jobs:
-  diagnostic:
+  qualification:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
-      - name: Shell and compiler availability only
+      - uses: actions/checkout@v4
+        with:
+          ref: 8b99d087ceda7cb8f661e1a57a7e6fed16406af9
+          persist-credentials: false
+      - name: Exact candidate inventory and regressions
         run: |
-          echo "scope=public shell and compiler only runner=ubuntu-latest"
-          echo "workflow=$GITHUB_WORKFLOW_REF sha=$GITHUB_SHA run=$GITHUB_RUN_ID"
-          cc --version
-          printf 'int main(void){return 0;}\n' | cc -x c - -o "$RUNNER_TEMP/probe"
-          "$RUNNER_TEMP/probe"
-      - if: always()
-        run: echo "conclusion=${{ job.status }}"
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "8b99d087ceda7cb8f661e1a57a7e6fed16406af9"
+          python3 tools/fc005_workflow_policy.py
+          python3 -m unittest discover -s tools -p test_fc005_workflow_policy.py -v
+          test "$(git rev-parse HEAD)" = "8b99d087ceda7cb8f661e1a57a7e6fed16406af9"
