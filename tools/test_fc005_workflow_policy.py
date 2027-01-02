@@ -60,6 +60,8 @@ class MonitorContractTests(unittest.TestCase):
         for name, block in contracts.items():
             policy.check_exact_trigger(block + "jobs: {}\n", block, name)
             for changed in (block + "  release:\n", block + block,
+                            block + "\n  release:\n",
+                            block + "# separator\n  release:\n",
                             block.replace("workflow_dispatch:", "repository_dispatch:")):
                 with self.assertRaisesRegex(ValueError, "FC005_MONITOR_TRIGGER_DRIFT"):
                     policy.check_exact_trigger(changed + "jobs: {}\n", block, name)
