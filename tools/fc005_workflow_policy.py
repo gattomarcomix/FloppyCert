@@ -30,6 +30,12 @@ def check_scheduler_dispatch(source, repository):
         raise ValueError("FC005_SCHEDULER_DISPATCH_DRIFT")
 
 
+def check_exact_trigger(source, expected, name):
+    blocks = re.findall(r"(?m)^on:\\n(?:[ \\t]+[^\\n]*\\n)+", source)
+    if len(blocks) != 1 or blocks[0] != expected:
+        raise ValueError("FC005_MONITOR_TRIGGER_DRIFT:" + name)
+
+
 def check(repository=None, root=None, profile=None):
     repository = repository or os.environ.get("GITHUB_REPOSITORY")
     profile = load_profile(repository) if profile is None else profile
@@ -44,7 +50,8 @@ def check(repository=None, root=None, profile=None):
     RECEIPT_ONLY = set(profile.get("receipt_only", []))
     R3 = profile["r3"]
     EXPECTED_CRON = profile["cron"]
-    EXPECTED = SCHEDULED | FC008_ONLY | PUSH_ALLOWED | MANUAL_ONLY | SCHEDULE_DISPATCH | SURVEILLANCE | PUSH_ONLY | RECEIPT_ONLY | {R3}
+    CONTRACTS = profile.get("workflow_contracts", {})
+    EXPECTED = set(CONTRACTS) | SCHEDULED | FC008_ONLY | PUSH_ALLOWED | MANUAL_ONLY | SCHEDULE_DISPATCH | SURVEILLANCE | PUSH_ONLY | RECEIPT_ONLY | {R3}
     scoped_push = PUSH_ALLOWED | (SCHEDULED if profile["scheduled_push"] else set()) | (FC008_ONLY if profile["scoped_fc008_push"] else set())
     files = {p.name: p for p in root.glob("*.yml")}
     if set(files) != EXPECTED:
@@ -53,6 +60,9 @@ def check(repository=None, root=None, profile=None):
             sort_keys=True))
     for name, path in sorted(files.items()):
         source = path.read_text(encoding="utf-8")
+        if name in CONTRACTS:
+            check_exact_trigger(source, CONTRACTS[name], name)
+            continue
         if name.startswith("floppycert-poller-sched-"):
             check_scheduler_dispatch(source, repository)
         if not re.search(r"(?m)^on:\s*$", source):

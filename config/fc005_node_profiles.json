@@ -68,7 +68,12 @@
       "receipt_only": [
         "fc011-private-receipt.yml",
         "fc011-owner-receipt.yml"
-      ]
+      ],
+      "workflow_contracts": {
+        "floppymonitor-android.yml": "on:\n  workflow_dispatch:\n  push:\n    branches: [main]\n    paths:\n      - 'monitor/android/**'\n      - '.github/workflows/floppymonitor-android.yml'\n",
+        "floppymonitor-pages.yml": "on:\n  workflow_dispatch:\n  schedule:\n    - cron: '17 * * * *'\n  push:\n    branches: [main]\n    paths:\n      - 'monitor/**'\n      - '.github/workflows/floppymonitor-pages.yml'\n",
+        "floppymonitor-signing-init.yml": "on:\n  workflow_dispatch:\n    inputs:\n      confirm:\n        description: 'Type INITIALIZE to create the first persistent signing key'\n        required: true\n        type: string\n"
+      }
     },
     "FloppyCert-A": {
       "cron": "2-59/5 * * * *",
