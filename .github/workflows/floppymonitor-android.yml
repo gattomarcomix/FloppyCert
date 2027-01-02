@@ -76,6 +76,22 @@ jobs:
           else
             echo "Build 25 signer continuity: DIFFERENT; one-time reinstall required"
           fi
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and launch APK on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install monitor/android/app/build/outputs/apk/debug/app-debug.apk
+            adb shell am start -W -n org.floppycert.monitor/.MainActivity
+            sleep 5
+            adb shell pidof org.floppycert.monitor
       - name: Remove signing key
         if: always()
         run: rm -f "$HOME/.android/debug.keystore" "$RUNNER_TEMP/floppymonitor-cert.der"
