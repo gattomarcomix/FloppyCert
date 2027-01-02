@@ -56,4 +56,13 @@ public class SessionGateTest {
   ui.remove().run();assertEquals("current",gate.tokenFor(current));
   assertNull(gate.tokenFor(old));
  }
+ @Test public void newAuthenticationCannotRelabelOldCredential(){
+  SessionGate gate=new SessionGate();long old=gate.beginAuthentication();
+  assertTrue(gate.completeAuthentication(old,"old"));
+  long next=gate.beginAuthentication();
+  assertEquals(-1,gate.currentSession());
+  assertNull(gate.tokenFor(next));assertFalse(gate.isCurrent(old));
+  assertTrue(gate.completeAuthentication(next,"new"));
+  assertEquals("new",gate.tokenFor(next));
+ }
 }
