@@ -31,6 +31,9 @@ def check_scheduler_dispatch(source, repository):
 
 
 def check_exact_trigger(source, expected, name):
+    headers = re.findall(r"""(?m)^(?:on|'on'|"on")[ \\t]*:""", source)
+    if len(headers) != 1 or headers[0] != "on:":
+        raise ValueError("FC005_MONITOR_TRIGGER_DRIFT:" + name)
     blocks = re.findall(r"(?m)^on:\n(?:[ \t]+[^\n]*\n|[ \t]*\n|#[^\n]*\n)*", source + "\n")
     # Ignore only trailing blank/comment lines, never an intervening event.
     if len(blocks) == 1:

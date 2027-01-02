@@ -66,6 +66,20 @@ class MonitorContractTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "FC005_MONITOR_TRIGGER_DRIFT"):
                     policy.check_exact_trigger(changed + "jobs: {}\n", block, name)
 
+    def test_duplicate_quoted_and_inline_on_headers(self):
+        contracts = policy.load_profile("gattomarcomix/FloppyCert")["workflow_contracts"]
+        mutations = (
+            "'on':\\n  workflow_dispatch:\\n",
+            '"on":\\n  workflow_dispatch:\\n',
+            "'on': {}\\n",
+            '"on": {}\\n',
+        )
+        for name, block in contracts.items():
+            for mutation in mutations:
+                with self.subTest(workflow=name, mutation=mutation):
+                    with self.assertRaisesRegex(ValueError, "FC005_MONITOR_TRIGGER_DRIFT"):
+                        policy.check_exact_trigger(block + mutation + "jobs: {}\\n", block, name)
+
     def test_other_nodes_unchanged(self):
         for suffix in ("-A", "-B", "-C"):
             self.assertFalse(policy.load_profile("gattomarcomix/FloppyCert" + suffix).get("workflow_contracts"))
